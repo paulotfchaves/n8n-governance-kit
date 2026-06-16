@@ -1,59 +1,41 @@
 # IMPORT-SPEC — isaque-v1
 
-> Algoritmo **mecânico** (zero ID hardcoded) para plantar o template num n8n recém-provisionado.
-> Adaptado do cliente-b. Cada passo é idempotente (recurso existe → reusa/skip).
+> Algoritmo **mecânico** para plantar o template num n8n recém-provisionado. Modelo de **placeholders**:
+> os 18 JSONs em `workflows/` já estão sanitizados (0 segredo) e usam `{{CRED:slug}}`, `{{WF:slug}}` e
+> `{{CONFIG}}`. O `import-template.mjs` resolve tudo. `manifest.yaml` é a fonte de verdade.
+
+## Estado: ✅ DADO PRONTO
+18 workflows exportados do prod vivo + sanitizados (mecânico + LLM adversarial + scan final; JSON 18/18
+válido; residual 0). `INSTALL.md` cobre o que o @n8n-ops faz à mão. Falta só o **smoke E2E num n8n real**.
 
 ## Ordem invariante
 
 ```
-1. credentials  → cria as credenciais (manifest.required_credentials), resolvendo valores do
-                  provisionamento (postgres/redis do Railway) e dos inputs do onboarding (openai/zapi)
-2. schema       → aplica schema.sql no Postgres da loja
-3. seeds        → carrega seeds (ex: faq.sql gerado no onboarding)
-4. workflows    → importa os JSONs + ID-REMAP (2 passos, abaixo)
-5. activate     → ativa os workflows marcados como ativos no manifest
-6. smoke        → roda o smoke_test do manifest (E2E REAL — SDK validation não conta)
+1. credentials → cria as 6 credenciais (manifest.required_credentials); guarda slug → id-novo
+2. schema      → aplica DDL das tabelas (manifest.required_tables)  [DDL exportado à parte]
+3. pass-1      → por workflow: resolve {{CRED:slug}}→id e {{CONFIG}}→valor-do-tenant; importa;
+                 guarda {{WF:slug}} → id-novo
+4. pass-2      → por workflow: resolve {{WF:slug}}→id-novo; REMOVE/ignora nós com {{WF:_test_inert}};
+                 PUT update
+5. activate    → ativa os workflows com active:true (manifest.install_order)
+6. post-install→ webhook Z-API, tags WhatsApp, errorWorkflow (ver INSTALL.md)
+7. smoke       → E2E REAL (manifest.smoke_test)
 ```
 
-Falhar em qualquer passo → aborta e reporta (o passo é re-executável com idempotência).
+## Por que placeholders (e não ids de origem)
 
-## ID-REMAP (o que torna o template reusável, sem IDs chumbados)
+Sanitização exige **0 dado de tenant** no template. Então cred-ids e wf-refs viram placeholders por
+**slug/nome lógico** (estáveis), e o importer resolve por slug → id-novo. Bônus: zero id de origem,
+zero risco de colisão, e o template é legível/auditável.
 
-Workflows exportados carregam IDs do ambiente de origem (credenciais + referências cruzadas entre
-workflows). Trocar por busca-e-substitui quebra. O algoritmo correto é em **2 passos**:
+## Categorias de placeholder
 
-```
-Passo 1 — importar e mapear:
-  para cada workflow JSON:
-    - troque cada referência de credencial: <id-origem> → <novo-id> (lookup por SLUG, ver manifest)
-    - POST o workflow → guarde logical_name → novo_id
-Passo 2 — religar referências cruzadas:
-  para cada workflow importado:
-    - encontre nós que apontam para outro workflow (executeWorkflow / toolWorkflow):
-        workflowId.value <id-origem> → novo_id (lookup pelo logical_name)
-    - PUT o workflow atualizado
-```
+| Prefixo | Resolvido por | Quando |
+|---|---|---|
+| `{{CRED:slug}}` | id da credencial criada | pass-1 (antes do import) |
+| `{{WF:slug}}` | id do workflow importado | pass-2 (depois de todos importados) |
+| `{{WF:_test_inert}}` | — | nó-rota de teste: **remover/ignorar** |
+| `{{ZAPI_*}}` `{{STORE_*}}` `{{NUVEMSHOP_STORE_ID}}` `{{CLIENT*}}` `{{TENANT_PHONE}}` `{{WEBHOOK_PATH}}` | valor do tenant (onboarding) | pass-1 |
 
-Resultado: **0 IDs de origem** sobram. Funciona em qualquer instância.
-
-## Credenciais — resolução por slug (não por id)
-
-O manifest mapeia `<slug> → <id-de-origem>`. Na importação, cada referência de credencial no JSON é
-trocada pelo id NOVO criado neste n8n para aquele slug. Slugs do isaque-v1:
-
-| slug | tipo | origem do valor |
-|------|------|-----------------|
-| postgres-loja | postgres | extraído de `DATABASE_PUBLIC_URL` (Railway) |
-| redis-loja | redis | extraído de `REDIS_PUBLIC_URL` (Railway) |
-| openai-loja | openAiApi | input do onboarding |
-| zapi-loja | httpHeaderAuth | input do onboarding (Z-API client token) |
-| n8n-api-internal | httpHeaderAuth | API key gerada nesta instância |
-
-## ⚠️ Passo de DADO pendente
-
-`workflows/*.json` (os fluxos do Isaque) ainda **não** estão neste diretório. Eles precisam ser:
-1. **Exportados** do n8n de produção via `@n8n-ops` (operação governada: backup/export).
-2. **Sanitizados** pelo protocolo (`docs/sanitization-protocol.md`): IDs/telefones/instância → placeholders.
-3. Colocados em `workflows/` com `logical_name` batendo no `manifest.workflows`.
-
-Até isso, o `import-template.mjs` roda só em `--dry-run` (valida o plano, não importa).
+## Dependência externa
+`{{WF:correios-get-token}}` → `[Correios] Get Token` **não** está no set. Importar antes (ver INSTALL.md).

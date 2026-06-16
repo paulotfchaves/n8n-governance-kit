@@ -1,32 +1,84 @@
-# manifest.yaml — isaque-v1 (template golden do catálogo)
-# Assistente de atendimento WhatsApp + IA + memória. Consumido por import-template.mjs.
+# manifest.yaml — isaque-v1 (template golden, exportado do prod vivo + sanitizado 2026-06-16)
+# Fonte de verdade para o import-template.mjs e para o @n8n-ops.
 template: isaque-v1
-description: Assistente de atendimento via WhatsApp com IA (gpt-5) e memória de conversa.
+description: Assistente de atendimento WhatsApp com IA (gpt-5) + memória, multi-workflow (18 fluxos).
+workflows_dir: workflows/
+sanitized: true
+sanitized_note: "exportado de produção e sanitizado: cred-ids→{{CRED:slug}}, wf-refs→{{WF:slug}}, Z-API/Nuvemshop/store/PII→placeholders. JSON 18/18 válido, residual 0 (triplo-verificado)."
 
+# ── CREDENCIAIS (criar ANTES de importar; o importer resolve {{CRED:slug}} → id novo) ──
 required_credentials:
-  - { slug: postgres-loja,     type: postgres,        from: railway:DATABASE_PUBLIC_URL }
-  - { slug: redis-loja,        type: redis,           from: railway:REDIS_PUBLIC_URL }
-  - { slug: openai-loja,       type: openAiApi,       from: input:openai_key }
-  - { slug: zapi-loja,         type: httpHeaderAuth,  from: input:zapi_token }
-  - { slug: n8n-api-internal,  type: httpHeaderAuth,  from: generated }
+  - { slug: postgres-loja,        type: postgres,       from: "railway:DATABASE_PUBLIC_URL", note: "DB principal — usada por ~todos os fluxos" }
+  - { slug: redis-loja,           type: redis,          from: "railway:REDIS_PUBLIC_URL",    note: "memória/fila — Inbound/Orchestrator/Formatter/Handoff" }
+  - { slug: openai-loja,          type: openAiApi,      from: "input:openai_key",            note: "Orchestrator, Health Monitor, Comparar Produtos" }
+  - { slug: openai-inbound-loja,  type: openAiApi,      from: "input:openai_key",            note: "Inbound (separada — pode ser mesma key ou modelo distinto)" }
+  - { slug: zapi-loja,            type: httpHeaderAuth, from: "input:zapi_client_token",     note: "header Client-Token Z-API" }
+  - { slug: nuvemshop-loja,       type: httpHeaderAuth, from: "input:nuvemshop_token",       note: "auth Nuvemshop (Authentication header)" }
 
+# ── CONFIG POR-TENANT (o importer substitui {{KEY}} → valor; coletados no onboarding) ──
+# Z-API tem segredos HARDCODED em URLs/Code/Set (não só na credencial) — todos viram placeholder:
+config_values:
+  ZAPI_INSTANCE_ID:    { wf: 9, required: true,  source: "input:zapi_instance_id" }
+  ZAPI_TOKEN:          { wf: 9, required: true,  source: "input:zapi_token" }
+  ZAPI_CLIENT_TOKEN:   { wf: 3, required: true,  source: "input:zapi_client_token" }
+  NUVEMSHOP_STORE_ID:  { wf: 5, required: true,  source: "input:nuvemshop_store_id" }
+  WEBHOOK_PATH:        { wf: 1, required: true,  source: "derived:{{CLIENT}}-suporte", note: "path do webhook Inbound" }
+  N8N_INSTANCE_URL:    { wf: 1, required: true,  source: "provision:n8n_url" }
+  CLIENT:              { wf: 11, required: true, source: "input:client_slug" }
+  CLIENT_NAME:         { wf: 0, required: false, source: "input:store_name" }
+  CLIENT_CHAT_TABLE:   { wf: 0, required: true,  source: "derived:n8n_chat_histories_{{CLIENT}}" }
+  TENANT_PHONE:        { wf: 6, required: true,  source: "input:store_phone" }
+  STORE_ADDRESS:       { wf: 3, required: true,  source: "input:store_address" }
+  STORE_CEP:           { wf: 4, required: true,  source: "input:store_cep", note: "CEP de ORIGEM (frete)" }
+  STORE_LAT:           { wf: 2, required: true,  source: "input:store_lat" }
+  STORE_LNG:           { wf: 2, required: true,  source: "input:store_lng" }
+  STORE_HOURS:         { wf: 1, required: true,  source: "input:store_hours" }
+  STORE_EMAIL:         { wf: 4, required: false, source: "input:store_email" }
+
+# ── DEPENDÊNCIA EXTERNA (NÃO está no set — instalar ANTES) ──
+external_dependencies:
+  - { logical_name: "[Correios] Get Token", placeholder: "{{WF:correios-get-token}}", needed_by: "isaque-v2-tool-calcular-frete", note: "exportar+sanitizar à parte; é um workflow [Correios] compartilhado" }
+
+# ── TABELAS POSTGRES (schema DDL deve ser exportado à parte — não está nos JSONs) ──
 required_tables:
-  - schema.sql            # app_config, faq, chat memory (n8n_chat_histories), etc.
+  - isaque_conversations    # status de conversa (handoff gate)
+  - isaque_handoffs
+  - isaque_messages
+  - isaque_tool_calls       # telemetria (Health Monitor)
+  - faq                     # FAQ Lookup
+  - "{{CLIENT_CHAT_TABLE}}" # memória de chat (n8n_chat_histories_*)
+  - app_config              # config da loja (se usado)
 
-seeds:
-  - seeds/faq.sql         # gerado a partir do FAQ coletado no onboarding (opcional)
+# ── WORKFLOWS (18) + ordem de import (deps primeiro; entrypoint por último) + ID-remap ──
+# active: estado de produção. O importer resolve {{WF:slug}} → id novo (2º passo).
+# refs [TEST] foram neutralizadas como {{WF:_test_inert}} → o importer ignora/remove esses nós-rota.
+install_order:
+  - { slug: isaque-v2-z-api-send-helper,            logical: "[Isaque] V2 Z-API Send Helper",            active: true,  calls: [] }
+  - { slug: isaque-v2-tool-faq-lookup,              logical: "[Isaque] V2 Tool FAQ Lookup",              active: true,  calls: [] }
+  - { slug: isaque-v2-tool-calcular-frete,          logical: "[Isaque] V2 Tool Calcular Frete",          active: true,  calls: ["{{WF:correios-get-token}}"] }
+  - { slug: isaque-v2-tool-comparar-produtos,       logical: "[Isaque] V2 Tool Comparar Produtos",       active: true,  calls: [] }
+  - { slug: isaque-v2-tool-nuvemshop-get-order,     logical: "[Isaque] V2 Tool Nuvemshop Get Order",     active: true,  calls: [] }
+  - { slug: isaque-v2-tool-nuvemshop-search-products, logical: "[Isaque] V2 Tool Nuvemshop Search Products", active: true, calls: [] }
+  - { slug: isaque-v2-tool-send-product-image-by-id, logical: "[Isaque] V2 Tool Send Product Image (By ID)", active: true, calls: [] }
+  - { slug: isaque-v2-tool-send-product-image,      logical: "[Isaque] V2 Tool Send Product Image",      active: true,  calls: [] }
+  - { slug: isaque-v2-tool-send-contact-card,       logical: "[Isaque] V2 Tool Send Contact Card",       active: true,  calls: [] }
+  - { slug: isaque-v2-tool-send-location,           logical: "[Isaque] V2 Tool Send Location",           active: true,  calls: [] }
+  - { slug: isaque-v2-tool-handoff-address-change,  logical: "[Isaque] V2 Tool Handoff Address Change",  active: true,  calls: ["{{WF:isaque-v2-z-api-send-helper}}"] }
+  - { slug: isaque-v2-orchestrator,                 logical: "[Isaque] V2 Orchestrator",                 active: true,  calls: ["6 tools acima"] }
+  - { slug: isaque-v2-formatter-sender,             logical: "[Isaque] V2 Formatter Sender",             active: true,  calls: ["{{WF:isaque-v2-z-api-send-helper}}"] }
+  - { slug: isaque-v2-handoff,                      logical: "[Isaque] V2 Handoff",                      active: true,  calls: ["{{WF:isaque-v2-z-api-send-helper}}"] }
+  - { slug: isaque-v2-handoff-tag-reconcile,        logical: "[Isaque] V2 Handoff Tag Reconcile",        active: true,  calls: [] }
+  - { slug: isaque-v2-inbound,                      logical: "[Isaque] V2 Inbound",                      active: true,  calls: ["orchestrator","formatter","handoff"], entrypoint: true, webhook: "{{WEBHOOK_PATH}}" }
+  - { slug: isaque-error-handler,                   logical: "[Isaque] Error Handler",                   active: true,  calls: ["{{WF:isaque-v2-z-api-send-helper}}"], error_handler: true }
+  - { slug: isaque-tool-health-monitor-3h,          logical: "[Isaque] Tool Health Monitor (3h)",        active: true,  calls: [], cron: "every 3h" }
 
-config_keys:              # app_config (Postgres) — preenchido no onboarding
-  - agent.name
-  - store.description
-  - store.hours
-  - shipping.cep_origem
+# ── PÓS-INSTALL (fora dos JSONs — o @n8n-ops faz à mão) ──
+post_install:
+  - "Apontar o webhook do Z-API (dashboard) para o Inbound em {{N8N_INSTANCE_URL}}/webhook/{{WEBHOOK_PATH}}"
+  - "Recriar as tags de WhatsApp Business (Suporte/Em Atendimento/Aguardando) — IDs hardcoded quebram em conta nova"
+  - "Anexar [Isaque] Error Handler como settings.errorWorkflow nos fluxos ativados"
 
-workflows:                # ordem de import; logical_name = nome no JSON. JSONs = DATA STEP pendente.
-  - { logical_name: "[Isaque] Inbound",  file: workflows/inbound.json,  active: true }
-  - { logical_name: "[Isaque] Agent",    file: workflows/agent.json,    active: false }
-  - { logical_name: "[Isaque] Handoff",  file: workflows/handoff.json,  active: true }
-
-smoke_test:               # E2E REAL — SDK/pin não conta
-  - { name: send-text,      expect: "Z-API send-text retorna 200" }
-  - { name: inbound-roundtrip, expect: "webhook inbound → agente responde no WhatsApp" }
+smoke_test:
+  - { name: send-text,         expect: "Z-API send-text retorna 200" }
+  - { name: inbound-roundtrip, expect: "webhook inbound → orchestrator responde no WhatsApp" }
+  - { name: handoff-gate,      expect: "status isaque_conversations bloqueia bot sobre humano" }

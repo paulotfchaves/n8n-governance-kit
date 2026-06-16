@@ -1,10 +1,10 @@
-// import-template.mjs — importa um template (manifest + workflows JSON) num n8n, com ID-REMAP mecânico.
-// O coração (remap) é PURO e auto-testável (--self-test). As chamadas à API n8n são [VERIFY]
-// (precisam de n8n real + os JSONs sanitizados). Sem isso, só --dry-run.
+// import-template.mjs — importa um template (workflows sanitizados c/ placeholders) num n8n.
+// Modelo de PLACEHOLDERS: os JSONs usam {{CRED:slug}}, {{WF:slug}}, {{ZAPI_*}}, {{STORE_*}}, etc.
+// O resolvedor é PURO e auto-testável (--self-test). A importação real é [VERIFY] (precisa de n8n).
 //
 // Uso:
-//   node import-template.mjs --dir isaque-v1 --dry-run
-//   node import-template.mjs --dir isaque-v1 --self-test          # valida a lógica de remap
+//   node import-template.mjs --dir isaque-v1 --dry-run        # lista placeholders + config necessária
+//   node import-template.mjs --dir isaque-v1 --self-test      # valida o resolvedor
 //   N8N_URL=.. N8N_TOKEN=.. node import-template.mjs --dir isaque-v1 --i-confirmed-smoke-tested
 
 import { readFileSync, existsSync, readdirSync } from 'node:fs';
@@ -13,33 +13,27 @@ import { dirname, join } from 'node:path';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 
-// ---- NÚCLEO PURO (testável sem n8n) ----------------------------------------
-// Troca as referências de credencial (por id de origem → novo id) em todos os nós.
-export function remapCredentials(wf, credMap) {
-  for (const node of wf.nodes || []) {
-    if (!node.credentials) continue;
-    for (const type of Object.keys(node.credentials)) {
-      const ref = node.credentials[type];
-      if (ref && credMap[ref.id]) ref.id = credMap[ref.id];
-    }
+// ── NÚCLEO PURO (testável sem n8n) ──────────────────────────────────────────
+// Resolve {{KEY}} usando um mapa plano. Placeholder ausente do mapa é mantido (e reportado).
+export function resolvePlaceholders(text, map) {
+  return text.replace(/\{\{([A-Za-z0-9_:.\-]+)\}\}/g, (m, key) => (key in map ? String(map[key]) : m));
+}
+export function findPlaceholders(text) {
+  return [...new Set([...text.matchAll(/\{\{([A-Za-z0-9_:.\-]+)\}\}/g)].map((x) => x[1]))];
+}
+// Classifica placeholders: cred (CRED:), wf (WF:), test (WF:_test_inert), config (resto).
+export function classify(phs) {
+  const out = { cred: [], wf: [], test: [], config: [] };
+  for (const p of phs) {
+    if (p === 'WF:_test_inert') out.test.push(p);
+    else if (p.startsWith('CRED:')) out.cred.push(p);
+    else if (p.startsWith('WF:')) out.wf.push(p);
+    else out.config.push(p);
   }
-  return wf;
+  return out;
 }
 
-// Religa referências cruzadas entre workflows (executeWorkflow/toolWorkflow): id-origem → novo id.
-export function remapWorkflowRefs(wf, idMap) {
-  for (const node of wf.nodes || []) {
-    const w = node.parameters && node.parameters.workflowId;
-    if (w && typeof w === 'object' && idMap[w.value]) w.value = idMap[w.value];
-    // forma alternativa: workflowId string direto
-    if (typeof node.parameters?.workflowId === 'string' && idMap[node.parameters.workflowId]) {
-      node.parameters.workflowId = idMap[node.parameters.workflowId];
-    }
-  }
-  return wf;
-}
-
-// ---- API n8n ([VERIFY] — exige n8n real) -----------------------------------
+// ── API n8n ([VERIFY] — exige n8n real) ─────────────────────────────────────
 async function n8n(method, path, token, url, body) {
   const res = await fetch(`${url.replace(/\/$/, '')}/api/v1${path}`, {
     method, headers: { 'X-N8N-API-KEY': token, 'content-type': 'application/json' },
@@ -49,59 +43,51 @@ async function n8n(method, path, token, url, body) {
   return res.json();
 }
 
-function loadManifest(dir) {
-  const p = join(HERE, dir, 'manifest.yaml');
-  if (!existsSync(p)) throw new Error(`manifest não encontrado: ${p}`);
-  return readFileSync(p, 'utf8'); // parse real de YAML é [VERIFY] (sem dep aqui); dry-run só lista
-}
-
-function listWorkflowJsons(dir) {
+function listWorkflowFiles(dir) {
   const wdir = join(HERE, dir, 'workflows');
-  if (!existsSync(wdir)) return [];
-  return readdirSync(wdir).filter((f) => f.endsWith('.json'));
+  return existsSync(wdir) ? readdirSync(wdir).filter((f) => f.endsWith('.json')) : [];
 }
 
 async function run({ dir, dryRun, smokeTested }) {
-  const manifest = loadManifest(dir);
-  const jsons = listWorkflowJsons(dir);
-  console.log(`▶ Template: ${dir}`);
-  console.log(`  manifest: ${manifest.split('\n').length} linhas`);
-  console.log(`  workflows JSON presentes: ${jsons.length}${jsons.length ? ' (' + jsons.join(', ') + ')' : ' — DATA STEP pendente (exportar+sanitizar via @n8n-ops)'}`);
+  const files = listWorkflowFiles(dir);
+  if (files.length === 0) throw new Error(`Sem workflows em ${dir}/workflows/`);
+  const allConfig = new Set();
+  let credCount = 0, wfCount = 0, testCount = 0;
+  for (const f of files) {
+    const txt = readFileSync(join(HERE, dir, 'workflows', f), 'utf8');
+    const c = classify(findPlaceholders(txt));
+    credCount += c.cred.length; wfCount += c.wf.length; testCount += c.test.length;
+    c.config.forEach((k) => allConfig.add(k));
+  }
+  console.log(`▶ Template ${dir}: ${files.length} workflows`);
+  console.log(`  placeholders: ${credCount} cred-ref · ${wfCount} wf-ref · ${testCount} test-inert`);
+  console.log(`  config por-tenant a fornecer: ${[...allConfig].sort().join(', ')}`);
 
   if (dryRun) {
-    console.log('  [DRY-RUN] plano: criar credenciais → schema → seeds → importar workflows (remap 2 passos) → ativar → smoke');
-    return { dryRun: true, jsons: jsons.length };
+    console.log('  [DRY-RUN] plano: criar creds → resolver {{CRED}}+config → importar → resolver {{WF}} (2º passo) → ativar → smoke');
+    return { dryRun: true, workflows: files.length, configNeeded: [...allConfig].sort() };
   }
-  if (!smokeTested) throw new Error('Run real bloqueado: smoke test pendente (--i-confirmed-smoke-tested).');
-  if (jsons.length === 0) throw new Error('Sem workflows JSON — exporte+sanitize antes (ver IMPORT-SPEC.md).');
-  // [VERIFY] importação real: createCredentials → applySchema → seeds → 2-pass remap → activate → smoke
-  throw new Error('Importação real não implementada até o DATA STEP (JSONs) + smoke n8n estarem prontos.');
+  if (!smokeTested) throw new Error('Run real bloqueado: smoke pendente (--i-confirmed-smoke-tested).');
+  // [VERIFY] fluxo real: createCredentials → pass1 (resolve CRED+config, import, map WF:slug→newId)
+  //          → pass2 (resolve WF: + remove nós {{WF:_test_inert}}) → activate (manifest) → smoke
+  throw new Error('Importação real não implementada até o smoke n8n (Account token + n8n provisionado).');
 }
 
-// ---- self-test do remap (não toca rede) ------------------------------------
+// ── self-test do resolvedor ─────────────────────────────────────────────────
 function selfTest() {
   let fails = 0;
   const t = (n, c) => { if (!c) fails++; console.log(`${c ? '✅' : '❌'} ${n}`); };
-
-  const wf = {
-    id: 'OLDWF1',
-    nodes: [
-      { name: 'pg', credentials: { postgres: { id: 'OLDCRED', name: 'x' } } },
-      { name: 'call', parameters: { workflowId: { value: 'OLDWF2' } } },
-      { name: 'call2', parameters: { workflowId: 'OLDWF2' } },
-    ],
-  };
-  remapCredentials(wf, { OLDCRED: 'NEWCRED' });
-  t('credencial remapeada', wf.nodes[0].credentials.postgres.id === 'NEWCRED');
-  remapWorkflowRefs(wf, { OLDWF2: 'NEWWF2' });
-  t('workflowId.value remapeado', wf.nodes[1].parameters.workflowId.value === 'NEWWF2');
-  t('workflowId string remapeado', wf.nodes[2].parameters.workflowId === 'NEWWF2');
-  // não toca o que não está no mapa
-  const wf2 = { nodes: [{ credentials: { redis: { id: 'KEEP' } } }] };
-  remapCredentials(wf2, { OTHER: 'X' });
-  t('id fora do mapa preservado', wf2.nodes[0].credentials.redis.id === 'KEEP');
-
-  console.log(fails === 0 ? '\n🎉 remap OK' : `\n💥 ${fails} falha(s)`);
+  const map = { 'CRED:postgres-loja': 'C1', 'WF:orch': 'W9', ZAPI_TOKEN: 'tok', NUVEMSHOP_STORE_ID: '999' };
+  t('resolve CRED', resolvePlaceholders('x {{CRED:postgres-loja}} y', map) === 'x C1 y');
+  t('resolve config', resolvePlaceholders('t={{ZAPI_TOKEN}} s={{NUVEMSHOP_STORE_ID}}', map) === 't=tok s=999');
+  t('resolve WF', resolvePlaceholders('call {{WF:orch}}', map) === 'call W9');
+  t('placeholder ausente é mantido', resolvePlaceholders('{{WF:unknown}}', map) === '{{WF:unknown}}');
+  const c = classify(findPlaceholders('{{CRED:a}} {{WF:b}} {{WF:_test_inert}} {{STORE_CEP}}'));
+  t('classify cred', c.cred.length === 1 && c.cred[0] === 'CRED:a');
+  t('classify wf', c.wf.length === 1 && c.wf[0] === 'WF:b');
+  t('classify test-inert', c.test.length === 1);
+  t('classify config', c.config.length === 1 && c.config[0] === 'STORE_CEP');
+  console.log(fails === 0 ? '\n🎉 resolvedor OK' : `\n💥 ${fails} falha(s)`);
   process.exit(fails === 0 ? 0 : 1);
 }
 
