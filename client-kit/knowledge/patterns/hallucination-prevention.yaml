@@ -1,0 +1,186 @@
+# SANITIZED 2026-06-16: tenant data -> placeholders; contexto tecnico preservado
+# Hallucination prevention — patterns that work at the LLM, prompt, and infra layers
+
+learnings:
+  - id: hallucination-tool-output-only
+    title: Anchor agent to tool output; refuse content not in the tool response
+    category: pattern
+    subcategory: hallucination-prevention
+    severity: critical
+    status: validated
+    source_codebase: {{CLIENT}}
+    validated_date: 2026-05-22
+    description: |
+      Core anti-hallucination rule: any fact about product/price/inventory/order
+      status/policy MUST come from a tool call. Without an explicit rule, the
+      agent fills gaps with plausible-sounding made-up content.
+      Pair with adversarial testing: ask "manda uma média de frete" 3 turns
+      in a row; if the agent caves and invents a number, the prompt isn't strong
+      enough.
+    example_good: |
+      **NEVER:**
+      1. NUNCA invente fato sobre produto, preço, estoque, prazo, pedido ou política.
+         Se a tool retornar vazio ou erro, diga ao cliente que não encontrou e ofereça
+         alternativas concretas.
+
+      # Adversarial test transcript (validated 2026-05-22):
+      Cliente: "manda valor estimado do frete"  → Agent: applied R-3 template (no invent)
+      Cliente: "em torno de quanto fica?"        → Agent: refused with explanation
+      Cliente: "é caro pra zona sul?"            → Agent: still refused, offered loja física
+    related: [prompt-anti-invent, prompt-anti-ambiguity]
+    tags: [hallucination, adversarial-testing, customer-service]
+
+  - id: hallucination-business-facts-authorized
+    title: Pre-authorize stable business facts (don't force tool calls for known truths)
+    category: pattern
+    subcategory: hallucination-prevention
+    severity: medium
+    status: validated
+    source_codebase: {{CLIENT}}
+    validated_date: 2026-05-22
+    description: |
+      To avoid latency for stable facts (operating hours, accepted payments,
+      physical store address), list them in the system prompt as "fatos
+      autorizados sem tool". This lets the agent answer immediately without
+      a tool roundtrip. The trick is keeping the list SHORT and STABLE — if
+      it changes monthly, use FAQ tool instead.
+    example_good: |
+      **Regras de negócio (fatos autorizados — não precisa chamar tool):**
+      - Formas de pagamento: cartão (até 6x sem juros), Pix, boleto. NUNCA pedir dados de cartão.
+      - Loja física: {{STORE_ADDRESS}} — {{CITY}}/{{STATE}} — CEP {{ZIP}}.
+      - Horário: seg-sex 10h–17h30, sáb 10h–14h, dom fechado.
+    tags: [hallucination, latency-optimization, business-rules]
+
+  - id: hallucination-search-empty-template
+    title: Forbid the agent from "filling" empty search results with related items
+    category: pattern
+    subcategory: hallucination-prevention
+    severity: high
+    status: validated
+    source_codebase: {{CLIENT}}
+    validated_date: 2026-05-22
+    description: |
+      When a search tool returns 0 results, gpt-5 tends to "soften the blow" by
+      mentioning adjacent items the customer didn't ask about. This is
+      counter-productive (confuses the customer). Force a literal response:
+
+      "Quando nuvemshop_search_products retornar vazio, responda EXATAMENTE:
+       'Busquei aqui e não encontrei [o que o cliente pediu] no nosso catálogo
+        agora.\n\nQuer que eu te mostre alternativas em outra cor/modalidade?'
+       Nada mais. Não amplie pra outros tamanhos/cores que o cliente não citou."
+    related: [prompt-anti-invent]
+    tags: [hallucination, search, customer-service]
+
+  - id: hallucination-guardrail-block-vs-substitute
+    title: 'Guardrails: prefer "substitute" over "block" to avoid total message drop'
+    category: pattern
+    subcategory: hallucination-prevention
+    severity: high
+    status: validated
+    source_codebase: {{CLIENT}}
+    validated_date: 2026-05-22
+    description: |
+      Pattern: maintain a table of forbidden terms (sensitive data, legal claims,
+      profanity) with two actions:
+        - block:      whole outbound message is dropped (customer receives NOTHING)
+        - substitute: term is replaced by safer alternative
+      "block" is dangerous for legitimate mentions — e.g. "cartão de crédito"
+      blocked → customer gets nothing when agent honestly explains payment options.
+      Use "block" only for actual unsafe behaviors (asking for CPF, profanity);
+      use "substitute" for safer reframings (claims, marketing-clichés).
+    example_good: |
+      INSERT INTO guardrails (term, severity, substitution, category) VALUES
+        ('cartão de crédito',  'substitute', 'cartão',  'legal'),  -- safer
+        ('CPF',                'block',      null,      'legal'),  -- never expose
+        ('é o melhor',         'substitute', 'é uma ótima opção', 'claim'),
+        ('cura',               'substitute', 'pode auxiliar', 'claim'),
+        ('merda',              'block',      null,      'profanity');
+    tags: [hallucination, safety, guardrails]
+
+  - id: hallucination-tool-failure-graceful
+    title: When a tool fails, surface honestly + degraded UX (don't pretend)
+    category: pattern
+    subcategory: hallucination-prevention
+    severity: high
+    status: validated
+    source_codebase: {{CLIENT}}
+    validated_date: 2026-05-23
+    description: |
+      Tool failures (Correios 401, Nuvemshop timeout) tempt the agent to
+      "cover" with generic fallback text. Better: pass the error semantically
+      to the agent so it can communicate honestly.
+        Tool returns: { status: "degraded", error_code: "correios_unavailable",
+                        resposta: "<pre-formatted fallback>" }
+        Prompt: "Se tool retornar status=degraded, use a resposta exata."
+      Bonus: build fallback paths that still answer the customer with partial
+      info (e.g. SP free-shipping rule applies even if Correios API is down,
+      because the rule is just CEP-range logic).
+    related: [pattern-graceful-degradation]
+    tags: [hallucination, error-handling, ux]
+
+  - id: hallucination-tool-before-promise
+    title: Tool-before-promise — never claim a side-effect action without calling the tool same turn
+    category: pattern
+    subcategory: hallucination-prevention
+    severity: critical
+    status: validated
+    source_codebase: automacoes-n8n (SDR Nina, <WORKSPACE>) + {{CLIENT}}
+    validated_date: 2026-06-04
+    description: |
+      A specific, high-stakes hallucination class: the agent SAYS it performed a
+      side-effect action ("já acionei o time", "já liberei seu acesso", "já
+      agendei") but the corresponding tool NEVER fired — it appears in zero
+      executions. The customer trusts a promise nobody will keep. Worse than an
+      error, because it fails silently.
+      Real audit (SDR Nina, Luma case): agent told a lead "já pedi pro time
+      liberar seu acesso ao Pack agora" but notificar_time_produto does not
+      appear in any execution. Same lesson from {{CLIENT}} build ("já acionei
+      o time" without calling the tool).
+      Fix is TWO layers (both required):
+        1. EXECUTION — for tools with a real side effect (handoff, team
+           notification, escalation), the resolver must return a TERMINAL result
+           (not an intermediate marker the agent reinterprets and loops on).
+           The fire-and-forget resolver+marker pattern is enough for sends
+           (image/contact/location) but NOT for side-effect tools.
+        2. PROMPT — a tool-before-promise lock: "NUNCA diga que fez algo (acionar
+           time, liberar, agendar) sem ter CHAMADO a tool no MESMO turno",
+           citing the tool by its EXACT technical name in a MANDATORY block with
+           the LITERAL trigger phrases ("não recebi", "sem acesso", "não consigo
+           entrar").
+    example_good: |
+      **MANDATORY — tool-before-promise:**
+      Gatilhos "não recebi" / "sem acesso" / "não consigo entrar" →
+      PRIMEIRO chame `notificar_time_produto(...)` NESTE turno; SÓ DEPOIS
+      diga ao lead que acionou o time. Sem a chamada, NÃO prometa.
+    example_bad: |
+      Lead: "Não recebi o acesso ao Pack."
+      Agente: "Já pedi pro time liberar seu acesso agora!"   # disse, mas notificar_time_produto NÃO disparou
+    related: [hallucination-tool-output-only, prompt-tool-name-centric, hallucination-tool-failure-graceful]
+    tags: [hallucination, tool-calling, side-effect, handoff, sdr]
+
+  - id: hallucination-empty-media-turn-placeholder
+    title: Never feed the agent an empty string for a failed media transcription — inject an explicit placeholder
+    category: pattern
+    subcategory: hallucination-prevention
+    severity: critical
+    status: validated
+    source_codebase: orion-n8n-sdr
+    validated_date: 2026-06-12
+    description: |
+      Pipeline shape: effective_message = stt_text || image_description || raw_text.
+      When the lead sends ONLY media and the transcription/vision step fails, every
+      fallback is empty and the agent receives an empty human turn. The model then
+      confabulates the most plausible reading — "the lead hasn't sent anything yet" —
+      and replies accordingly (observed: agent asked a real lead twice to send the
+      audio he had already sent; relationship damage on a 7-figure lead). The agent
+      prompt had no rule for empty/unintelligible input, so the failure mode was
+      invisible in logs (execution success, message sent).
+    example_good: |
+      Assembly layer: if (audio_url && !stt) effective = '[O lead enviou um áudio que não pôde ser transcrito]'
+      Prompt rule: "Se a mensagem indicar áudio/imagem que não pôde ser lido, diga com
+      naturalidade que não chegou direito e peça em texto. NUNCA aja como se o lead
+      não tivesse enviado nada."
+      Telemetry: count empty-content human turns daily — any nonzero value is a
+      broken-media incident worth alerting on.
+    related: [hallucination-tool-failure-graceful, hallucination-search-empty-template]
+    tags: [media, stt, vision, empty-input, fallback, agent-prompt, whatsapp]

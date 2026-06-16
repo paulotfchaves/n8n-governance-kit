@@ -1,0 +1,38 @@
+# SANITIZED 2026-06-16: tenant data -> placeholders; contexto tecnico preservado
+# Auto-generated index for ~/.claude/knowledge-base/apis/
+# Use this to grep for relevant entries; load full file for details.
+
+domain: apis
+files:
+  - file: correios.yaml
+    entries:
+    - correios-bearer-token-cache
+    - correios-prazo-preco-endpoints
+    - correios-product-codes
+    - correios-tp-objeto-2
+    - correios-use-biggest-product-dimensions
+    - correios-grande-sp-free-shipping-pattern
+  - file: nuvemshop.yaml
+    entries:
+    - nuvemshop-no-permalink-field
+    - nuvemshop-q-not-filter-by-number
+    - nuvemshop-orders-by-email
+    - nuvemshop-name-object-multilingual
+    - nuvemshop-cdn-webp-jpg-interchangeable
+    - nuvemshop-product-dimensions
+    - nuvemshop-auth-header-auth
+    - nuvemshop-store-id-in-path
+  - file: openai.yaml
+    entries:
+    - gpt-5-no-temperature-param
+    - gpt-5-conservative-by-default
+    - gpt-5-tool-arg-packing
+    - gpt-5-input-key-magic
+  - file: z-api.yaml
+    entries:
+    - zapi-send-image-webp-render
+    - zapi-send-image-ghost-200
+    - zapi-reply-to-messageid
+    - zapi-chat-tags
+    - zapi-instance-token-pattern
+    - zapi-payload-fields

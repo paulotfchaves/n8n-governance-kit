@@ -1,0 +1,933 @@
+# SANITIZED 2026-06-16: tenant data -> placeholders; contexto tecnico preservado
+# n8n platform — non-obvious behaviors and pitfalls
+# Validated against n8n self-hosted (community) on Easypanel, queue mode
+
+learnings:
+  - id: n8n-postgres-queryreplacement-csv
+    title: Postgres node queryReplacement splits values by comma (CSV)
+    category: platform
+    subcategory: n8n
+    severity: critical
+    status: validated
+    source_codebase: {{CLIENT}}
+    validated_date: 2026-05-21
+    description: |
+      n8n's Postgres node with operation=executeQuery has an option "queryReplacement"
+      that's documented as "comma-separated list of values". The implementation
+      LITERALLY splits the string by commas — so any value containing a comma
+      (user-supplied text, body field, address, JSON) splits into the wrong number
+      of parameters → "invalid input syntax".
+    workaround: |
+      Build a literal SQL string in a Code node BEFORE the Postgres node:
+        const esc = s => String(s == null ? '' : s).replace(/'/g, "''");
+        const sql = `INSERT INTO ... VALUES ('${esc(userInput)}'::text, ...) RETURNING id`;
+        return { json: { sql } };
+      Then in Postgres node: query="={{ $json.sql }}" with no queryReplacement.
+    tags: [n8n, postgres, sql, csv, query-injection]
+
+  - id: n8n-postgres-queryreplacement-empty-no-param
+    title: Postgres executeQuery — queryReplacement that resolves to empty string drops the positional param ("there is no parameter $1")
+    category: platform
+    subcategory: n8n
+    severity: critical
+    status: validated
+    source_codebase: orion-advisory
+    validated_date: 2026-06-12
+    description: |
+      Postgres node (executeQuery, v2.x) with a parameterized query like
+      `... WHERE col = $1` and option queryReplacement={{ expr }}: when `expr`
+      resolves to an EMPTY string (''), the node registers ZERO replacements, so
+      `$1` has no binding and it throws "there is no parameter $1" — the whole
+      execution dies (empty != NULL; it never reaches a NULL compare).
+      When that query sits on the only forward path for a recurrent item (e.g. the
+      oldest row in a polled/cron queue with limit=1), it becomes a head-of-line /
+      poison-pill block: every tick re-selects the same bad item and crashes,
+      silently halting the entire pipeline (no sends, looks like the cron died).
+    workaround: |
+      Guard the empty value BEFORE the query:
+        - Insert an IF node (leftValue={{ expr }}, operator string notEmpty) ahead
+          of the Postgres node; route the empty branch to a skip/dismiss path that
+          REMOVES the item from the pool, so the next tick picks a different one
+          (just not-erroring isn't enough — the poison item must leave the queue).
+        - Symptom signature: cron executions flip to `error` exactly when the
+          gating window opens (before the window they end `success` without doing
+          work, masking the bug).
+    tags: [n8n, postgres, queryReplacement, poison-pill, head-of-line, sql]
+    related: [n8n-postgres-queryreplacement-csv]
+
+  - id: n8n-node-syntax-not-callable
+    title: $node["X"].first() is NOT a function — use $('X').first() instead
+    category: platform
+    subcategory: n8n
+    severity: high
+    status: validated
+    source_codebase: {{CLIENT}}
+    validated_date: 2026-05-23
+    description: |
+      n8n has two referencing syntaxes for accessing other nodes' output:
+        - $node["Name"].json.field    (legacy, single value scalar — works READ-ONLY)
+        - $node["Name"].first()       → TypeError "first is not a function"
+        - $('Name').first().json.X     (modern, full Item access)
+        - $('Name').all()              (all items as array)
+      When porting from V1 (which often used $node[...]) to V2, do a universal
+      regex pass: $node['X'] OR $node["X"] → $('X')
+      Cover EVERY expression site: Code jsCode, HTTP jsonBody, Set assignments,
+      IF conditions, header values, query parameters.
+    example_good: |
+      const cep = $('Sanitiza CEP').first().json.cep;
+      const all = $('Multi Items Source').all();
+    tags: [n8n, expressions, migration, syntax]
+
+  - id: n8n-set-node-cross-branch-first-fails
+    title: Node errors when referencing a sibling-branch node that didn't run on this path
+    category: platform
+    subcategory: n8n
+    severity: medium
+    status: validated
+    source_codebase: {{CLIENT}}
+    validated_date: 2026-05-28
+    description: |
+      A node that references another node which was bypassed on the current
+      execution path fails hard. Two observed symptoms:
+      - Set node "={{ $('Other Node').first().json.foo }}" → "first() is only
+        callable on type Array".
+      - IF node condition "={{ $node['Other Node'].json.foo }}" → "Node 'Other
+        Node' hasn't been executed" (NodeOperationError, pairedItem).
+      Common shape: two branches (e.g. "Has Agent image_url?" TRUE→HEAD-check,
+      FALSE→lookup→Extract) both feed a SHARED downstream node whose expression
+      hardcodes ONE branch's node name. Whichever branch didn't run → crash.
+      (2026-05-28: this was a latent bug in send_product_image's "Image URL
+      Valid?" IF, only escaping prod because prod always took the lookup branch.)
+    workaround: |
+      - Converge both branches into ONE node that reads the immediate predecessor
+        ($json) instead of naming a specific branch node — make both branches emit
+        the same output shape so $json is uniform.
+      - When you must reference parallel branches, use a Merge node first.
+      - In Code nodes, use optional chaining / isExecuted guard:
+        $('Node').first()?.json?.foo ?? null, or {{ $if($('Node').isExecuted, ..., '') }}
+      - Prefer linear data flow; avoid cross-branch references in Set/IF nodes.
+    tags: [n8n, set-node, if-node, branches, defensive-coding]
+
+  - id: n8n-toolworkflow-static-fields
+    title: AI Agent toolWorkflow does NOT reliably propagate static fields
+    category: platform
+    subcategory: n8n
+    severity: critical
+    status: validated
+    source_codebase: {{CLIENT}}
+    validated_date: 2026-05-22
+    description: |
+      In @n8n/n8n-nodes-langchain.toolWorkflow node, the workflowInputs.value
+      mapping has TWO kinds of expressions:
+        (a) $fromAI("name", "desc", "type")  → evaluated per-call from LLM args
+        (b) $node["Trigger"].json.X          → static, references outer workflow
+      Pitfall: (b) static expressions evaluate to NULL in the sub-workflow's
+      Tool Trigger context. They look like they'll work but silently produce nulls.
+    workaround: |
+      Options:
+      1. Use $fromAI for everything the LLM should know — instruct it to extract
+         from a prefix like "[ctx conv_id=X whatsapp_id=Y]" injected into agent's text
+      2. Design sub-workflow to do DB lookups internally (e.g. recent conv for phone)
+      3. For non-critical fields (conv_id, msg_id, tool_call_id used only for logging),
+         keep static — the logging will just skip cleanly via isUuid guards
+    related: [n8n-toolworkflow-input-mapping]
+    tags: [n8n, langchain, ai-agent, tool-workflow]
+
+  - id: n8n-toolworkflow-input-mapping
+    title: Multiple $fromAI fields confuse single-arg LLM — keep ONE; use "query" magic
+    category: platform
+    subcategory: n8n
+    severity: high
+    status: validated
+    source_codebase: {{CLIENT}}
+    validated_date: 2026-05-22
+    description: |
+      A toolWorkflow with multiple $fromAI() declarations breaks when the LLM
+      calls it as single-arg (which it often does). The agent passes {input: "value"}
+      and n8n's mapping fails to route the value correctly. Empirically:
+        - $fromAI("query", ...) reliably receives single-string LLM calls
+        - Other names ($fromAI("product_name")) often return null
+      Best pattern: ONE $fromAI per tool, named "query". For multi-arg cases,
+      do internal lookups in the sub-workflow (e.g., agent passes product NAME,
+      tool queries the catalog API for image_url).
+    example_good: |
+      # Orchestrator side
+      workflowInputs:
+        value:
+          query: "={{ $fromAI('query', 'product name', 'string') }}"
+          conversation_id: "={{ $node['Orchestrator Trigger'].json.conversation_id }}"  # static, expect null
+          message_id: "={{ $node['Orchestrator Trigger'].json.message_id }}"            # static, expect null
+          tool_call_id: "={{ $execution.id + ':search' }}"
+
+      # Sub-workflow Tool Trigger schema
+      values:
+        - {name: query, type: string}
+        - {name: input, type: string}    # safety net — sometimes agent sends "input"
+        - {name: conversation_id, type: string}
+        - {name: message_id, type: string}
+        - {name: tool_call_id, type: string}
+
+      # Inside sub-workflow read with fallback
+      const value = $('Tool Trigger').first().json.input
+                 || $('Tool Trigger').first().json.query
+                 || '';
+    related: [gpt-5-tool-arg-packing, gpt-5-input-key-magic]
+    tags: [n8n, langchain, ai-agent, tool-workflow, gpt-5]
+
+  - id: n8n-memory-subnode-session-key-syntax
+    title: memoryPostgresChat sessionKey requires $('Name') syntax, NOT $node[...]
+    category: platform
+    subcategory: n8n
+    severity: high
+    status: validated
+    source_codebase: {{CLIENT}}
+    validated_date: 2026-05-22
+    description: |
+      In @n8n/n8n-nodes-langchain.memoryPostgresChat (and other memory subnodes),
+      the sessionKey expression must use $('Trigger Name').first().json.field
+      syntax. Using $node["Trigger Name"].json.field throws
+      "connect Postgres Chat Memory to Trigger Name" error at runtime.
+      This is the OPPOSITE of some n8n core nodes that accept $node[...].
+    example_good: |
+      sessionKey: "={{ $('Orchestrator Trigger').first().json.whatsapp_id }}"
+      tableName: "isaque_v2_chat_memory"
+      contextWindowLength: 25
+    tags: [n8n, langchain, memory, syntax]
+
+  - id: n8n-memory-langchain-table-schema
+    title: memoryPostgresChat table schema (LangChain-standard)
+    category: platform
+    subcategory: n8n
+    severity: info
+    status: validated
+    source_codebase: {{CLIENT}}
+    validated_date: 2026-05-22
+    description: |
+      The Postgres backing table for LangChain chat memory needs this schema:
+        CREATE TABLE chat_memory (
+          id BIGSERIAL PRIMARY KEY,
+          session_id TEXT NOT NULL,
+          message JSONB NOT NULL
+        );
+        CREATE INDEX idx_session_id ON chat_memory(session_id);
+        CREATE INDEX idx_id_desc ON chat_memory(id DESC);
+      Each row stores one message (human or ai). Memory subnode auto-inserts and
+      auto-reads up to contextWindowLength most recent rows.
+    tags: [n8n, langchain, memory, postgres]
+
+  - id: n8n-on-delete-cascade-essential
+    title: Use ON DELETE CASCADE generously — conv resets clean up dependents
+    category: platform
+    subcategory: n8n
+    severity: low
+    status: validated
+    source_codebase: {{CLIENT}}
+    validated_date: 2026-05-22
+    description: |
+      For chat agent schemas, define foreign keys with ON DELETE CASCADE so
+      "reset conversation" can be a single DELETE on the parent table that
+      cleans up messages, tool_calls, handoffs, etc. automatically. Saves
+      complex transactional reset code.
+    example_good: |
+      CREATE TABLE isaque_messages (
+        id uuid primary key default gen_random_uuid(),
+        conversation_id uuid not null
+          REFERENCES isaque_conversations(id) ON DELETE CASCADE,
+        ...
+      );
+    tags: [n8n, postgres, schema, cascade]
+
+  - id: n8n-formatter-chunk-by-double-newline
+    title: WhatsApp chunking via \n\n in agent output → multiple sends
+    category: platform
+    subcategory: n8n
+    severity: medium
+    status: validated
+    source_codebase: {{CLIENT}}
+    validated_date: 2026-05-22
+    description: |
+      Best pattern for splitting an agent's long response into multiple WhatsApp
+      messages: agent emits text with \n\n between intended message boundaries.
+      Formatter splits by /\n{2,}/, sends each as separate Z-API call with 1s pacing.
+      KEY: don't merge paragraphs back into chunks of 1000 chars — keep them
+      separate so the agent's intent (info block vs CTA question) is preserved.
+    example_good: |
+      // Formatter Code node
+      const paragraphs = text.split(/\n{2,}/).map(p => p.trim()).filter(p => p);
+      const MAX = 1000;
+      const chunks = [];
+      for (const p of paragraphs) {
+        if (p.length <= MAX) chunks.push(p);
+        else for (let i = 0; i < p.length; i += MAX) chunks.push(p.slice(i, i + MAX));
+      }
+      return chunks.map((body, i) => ({ json: { chunk_body: body, chunk_index: i } }));
+    related: [n8n-formatter-preserve-urls]
+    tags: [n8n, formatter, chunking, whatsapp]
+
+  - id: n8n-formatter-preserve-urls
+    title: Formatter regex must PRESERVE markdown-link URLs, not strip them
+    category: platform
+    subcategory: n8n
+    severity: high
+    status: validated
+    source_codebase: {{CLIENT}}
+    validated_date: 2026-05-22
+    description: |
+      A common copy-paste pattern strips markdown from LLM output before sending
+      to WhatsApp. Watch out: the rule for [text](url) is often
+      .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1') — this DROPS the URL entirely.
+      You want the text + URL: .replace(/\[([^\]]+)\]\(([^)]+)\)/g, '$1: $2')
+    tags: [n8n, formatter, markdown, urls]
+
+  - id: n8n-public-api-no-execute-endpoint
+    title: n8n public API does NOT have an execute workflow endpoint
+    category: platform
+    subcategory: n8n
+    severity: medium
+    status: validated
+    source_codebase: {{CLIENT}}
+    validated_date: 2026-05-22
+    description: |
+      Despite the older docs / community posts, POST /api/v1/executions and
+      POST /api/v1/workflows/{id}/run both return 405 Method Not Allowed.
+      To trigger a manual workflow from outside, you MUST add a webhook trigger
+      to it and call the webhook URL. There's no API to fire executeWorkflowTrigger
+      from outside.
+    workaround: |
+      Extend a "helper" workflow with a Webhook trigger + Switch on body.action
+      to multiplex multiple ad-hoc operations through one endpoint.
+    tags: [n8n, public-api, automation, limitations]
+
+  - id: n8n-update-workflow-strict-settings
+    title: PUT /workflows accepts only a whitelist of settings keys
+    category: platform
+    subcategory: n8n
+    severity: low
+    status: validated
+    source_codebase: {{CLIENT}}
+    validated_date: 2026-05-22
+    description: |
+      When you GET a workflow and PUT it back, n8n's API returns 400 with
+      "settings must NOT have additional properties" if you include keys like
+      "availableInMCP" outside the standard set. Whitelist before sending:
+        {executionOrder, executionTimeout, saveExecutionProgress,
+         saveManualExecutions, saveDataErrorExecution, saveDataSuccessExecution,
+         timezone, errorWorkflow, callerPolicy, callerIds, availableInMCP}
+    tags: [n8n, public-api, validation]
+
+  - id: n8n-rest-put-preserves-http-creds-vs-sdk
+    title: Edit a credential-bound workflow via REST PUT, not SDK update — PUT preserves HTTP cred bindings
+    category: platform
+    subcategory: n8n
+    severity: high
+    status: validated
+    validated_date: 2026-06-07
+    description: |
+      Workflows with many HTTP Request nodes using predefinedCredentialType
+      (e.g. a Pipedrive/REST API cred) lose their cred bindings when patched via
+      the n8n Workflow SDK update (draft round-trip strips/forgets the manual
+      cred refs). Editing by GET → mutate JSON locally → PUT /api/v1/workflows/{id}
+      preserves every existing node's `credentials` block verbatim, including
+      newly added HTTP nodes whose cred you set explicitly in the JSON.
+    workaround: |
+      GET the live workflow, edit nodes/connections in code, filter settings to
+      the whitelisted keys, PUT it back. After PUT, assert no httpRequest node with
+      authentication=predefinedCredentialType has an empty `credentials`. The public
+      API PUT also preserves server-side settings keys you omit (e.g. binaryMode)
+      even though it 400s if you SEND them — so omit unknown keys, don't fear losing them.
+    tags: [n8n, public-api, credentials, http-request]
+
+  - id: n8n-temp-gate-bypass-cron-refire
+    title: Temporarily bypassing a send-gate for a test leaves the active cron re-firing on the bypassed condition
+    category: platform
+    subcategory: n8n
+    severity: medium
+    status: validated
+    validated_date: 2026-06-07
+    description: |
+      To E2E-test a scheduled outbound workflow off-hours, a common harness sets the
+      window/cap gate to a constant pass (e.g. can_send="yes"). But the schedule
+      trigger keeps firing on its interval — so every cron tick now passes the gate
+      and re-acts on the test target (e.g. re-greets the same locked lead, because the
+      lock fetch returns the deal regardless of stage). Result: duplicate openers /
+      polluted test mid-conversation.
+    workaround: |
+      Revert the gate bypass immediately after the single manual trigger that kicks
+      off the test, or deactivate the scheduled workflow for the duration of the test.
+      Don't leave a bypassed gate live on an active cron.
+    tags: [n8n, scheduling, testing, cron]
+
+  - id: n8n-pool-limit1-filter-misses-target
+    title: Filtering a limit=1 fetch pool to target one record fails — fetch the target entity directly
+    category: platform
+    subcategory: n8n
+    severity: medium
+    status: validated
+    validated_date: 2026-06-07
+    description: |
+      A cadence that fetches "next lead" via GET ...?limit=1 (oldest-first) and then
+      filters that 1-item pool to a specific record (e.g. a test-lock person id) almost
+      always yields empty — the target is rarely the single oldest row. Symptom: the
+      workflow stops at the "has item?" gate even though the record exists.
+    workaround: |
+      When you need to target a specific entity, fetch it directly (e.g. GET
+      /persons/{id}/deals) instead of filtering a limited list query. Keep the
+      direct-fetch node always in the chain with a harmless fallback id (||'0')
+      and neverError so production (no lock) is unaffected.
+    tags: [n8n, http-request, pagination, testing]
+
+  - id: n8n-selector-silent-abort-poison-pill
+    title: A queue-selector that orders by age + a downstream silent abort = head-of-line block (poison pill)
+    category: platform
+    subcategory: n8n
+    severity: high
+    status: validated
+    validated_date: 2026-06-08
+    description: |
+      Pattern: a cron picks the single most-overdue item from a SQL selector
+      (ORDER BY last_activity ASC LIMIT 1), hands it to a sub-workflow that
+      re-validates against an external system (e.g. Pipedrive deal still open?)
+      and ABORTS on an IF-false branch that writes nothing. If the selector's
+      eligibility doesn't depend on that external state, the same item is
+      re-picked every tick, aborts again, and blocks the entire queue — only
+      items processed before it rose to the top ever complete. Symptom: the
+      cadence "stops" after N sends with the cron still firing (short, no-op runs).
+    workaround: |
+      Make the abort STICK: on the guard's false branch, write a terminal marker
+      the selector already excludes (e.g. INSERT a row with a status the selector
+      treats as terminated). Then the poisoned item drops out next tick and the
+      queue resumes. Unblock existing stuck items by inserting that terminal row
+      manually. Lesson: any silent abort in a re-entrant selector loop must
+      record state, or it becomes a permanent head-of-line block.
+    tags: [n8n, scheduling, queue, state-machine, follow-up]
+
+  - id: n8n-postgres-undefined-value-column-shift
+    title: A Postgres insert (defineBelow) mapped value that resolves to undefined drops/misaligns columns — "there is no parameter $N"
+    category: platform
+    subcategory: n8n
+    severity: high
+    status: validated
+    validated_date: 2026-06-08
+    description: |
+      In the Postgres node (v2.x, operation insert, mappingMode defineBelow),
+      if a mapped column value EXPRESSION resolves to `undefined` (e.g.
+      $('Node').item.json.someField where the field is missing/null upstream),
+      the node omits that column and the generated parameterized query
+      misaligns — surfacing as "there is no parameter $4" (the Nth column) OR
+      silently writing values into the wrong columns (decision landing in the
+      phone column, etc.). Root cause is upstream data producing undefined, but
+      the node fails loudly/corruptly instead of inserting NULL.
+    workaround: |
+      Coerce every mapped value to a defined fallback so it's never undefined:
+      `={{ $('X').item.json.f || '' }}`, `|| null`, `|| 'default'`. This keeps
+      all columns present and aligned. Separately, fix the upstream source of the
+      undefined value — the misalignment is a symptom.
+    tags: [n8n, postgres, insert, data-mapping]
+
+  - id: n8n-log-node-on-send-path-drops-response
+    title: A logging node placed BEFORE the send node drops the user's response when it errors — use onError=continueRegularOutput
+    category: platform
+    subcategory: n8n
+    severity: high
+    status: validated
+    validated_date: 2026-06-08
+    description: |
+      A conversational/agent workflow had its analytics logging node wired ON the
+      critical path: save-reply -> LOG -> format -> send. When the log node errored
+      (a Postgres column issue), the execution halted before the send node — so the
+      bot generated a reply, saved it, but never delivered it. The reply was lost
+      silently; only the execution status (error) hinted at it. "Just telemetry" was
+      actually dropping real user turns.
+    workaround: |
+      A non-essential side-effect node (logging, analytics) on a delivery path must
+      never be able to halt delivery. Set onError='continueRegularOutput' so a
+      logging failure passes through and the send still fires; and/or move the log
+      OFF the critical path (parallel branch after the send). Audit error executions
+      by failing-node to find these — an error at a "log" node often means lost output.
+    tags: [n8n, error-handling, conversational, reliability]
+
+  - id: n8n-set-node-complex-expression-flaky-use-code
+    title: Non-trivial JS (loops, let-reassignment, multi-statement IIFE) in a Set-node expression evaluates to undefined intermittently — use a Code node
+    category: platform
+    subcategory: n8n
+    severity: high
+    status: validated
+    validated_date: 2026-06-08
+    description: |
+      A Set node assignment computed a value via a multi-statement IIFE
+      (a for-loop extracting digits + a conditional `let` reassignment to
+      reformat a phone number). The logic was provably correct (passed in plain
+      Node), but n8n's EXPRESSION engine returned `undefined` for it
+      NON-DETERMINISTICALLY — the same input produced the field present in some
+      executions and absent in others (Set v3.4 silently OMITS a field whose
+      expression yields undefined). Downstream nodes referencing that field then
+      got undefined, causing Postgres "$N" param errors, mis-keyed inserts, and
+      a mis-keyed Redis guard. The failures clustered on the code branch with the
+      `let` reassignment, but were intermittent, not deterministic.
+    workaround: |
+      Never put non-trivial JS (loops, reassignment, multi-statement IIFEs) in a
+      Set-node `={{ }}` expression — n8n's expression sandbox is unreliable for it.
+      Move the computation to a Code node (full deterministic JS runtime) placed
+      upstream that adds the field, then have the Set node reference it with a
+      trivial `={{ $json.theField }}`. This keeps all downstream references intact
+      (zero rewiring) while making the value reliable. Symptom to grep for: a field
+      that is present in MOST executions but absent in a few, with no pattern in the
+      input data.
+    tags: [n8n, expressions, set-node, code-node, reliability]
+
+  - id: n8n-handoff-needs-z-api-tag
+    title: Handoff record in DB ≠ visibility for human agent — must tag chat in Z-API
+    category: platform
+    subcategory: n8n
+    severity: critical
+    status: validated
+    source_codebase: {{CLIENT}}
+    validated_date: 2026-05-24
+    description: |
+      A "handoff_human" workflow that only writes to isaque_handoffs DB and
+      sends the customer a confirmation message is INVISIBLE to the human team.
+      Required: ALSO tag the WhatsApp chat in Z-API via
+      PUT /chats/{phone}/tags/{tag_id}/add so the chat appears in WhatsApp
+      Business's "needs attention" filter.
+    related: [zapi-chat-tags]
+    tags: [n8n, handoff, whatsapp, integration]
+
+  - id: n8n-toolworkflow-boundary-bidirectional-block
+    title: langchain toolWorkflow boundary blocks context BOTH ways (inputs null, output unreadable)
+    category: platform
+    subcategory: n8n
+    severity: critical
+    status: validated
+    source_codebase: {{CLIENT}}
+    validated_date: 2026-05-28
+    description: |
+      When an AI Agent calls a sub-workflow via @n8n/n8n-nodes-langchain.toolWorkflow,
+      the boundary blocks deterministic context passing in BOTH directions:
+        IN  — non-$fromAI mappings in workflowInputs.value (e.g. whatsapp_id,
+              conversation_id, tool_call_id) arrive NULL at the sub-workflow's
+              Tool Trigger, EVEN with a typed workflowInputs.values schema AND
+              $('Trigger').first().json syntax. Only $fromAI('query') (the magic
+              key) reliably propagates in. Proof: the tool-call log table stayed
+              EMPTY because isUuid() guards skipped inserts on null conversation_id.
+        OUT — a main-flow node in the parent that references the tool node
+              ($('send_product_image').first().json) THROWS
+              "TypeError: Cannot assign to read only property ...". So the parent
+              orchestrator cannot read a tool's resolved output deterministically.
+      Consequence: you cannot pass per-message context (recipient id, resolved
+      URLs) across this boundary without involving the LLM.
+    workaround: |
+      - Anything the side-effect needs (e.g. the WhatsApp recipient) must be
+        sourced on a REGULAR executeWorkflow boundary (inbound→orchestrator→formatter),
+        which DOES propagate workflowInputs deterministically. Do the actual send
+        in the formatter (it has whatsapp_id from the webhook payload), not inside
+        the langchain tool.
+      - To get tool-resolved data (image_url) out to the formatter, the only
+        channel is the agent's own text: instruct the agent to emit a marker like
+        [[IMG:url|caption]] that a downstream formatter parses. This is minimal
+        AI dependence (copy a URL it just received); recipient stays deterministic.
+    related: [n8n-toolworkflow-static-fields, n8n-toolworkflow-input-mapping]
+    tags: [n8n, langchain, ai-agent, tool-workflow, propagation]
+
+  - id: n8n-if-node-requires-nested-conditions
+    title: IF node v2.x needs NESTED parameters.conditions; flat structure breaks at runtime
+    category: platform
+    subcategory: n8n
+    severity: critical
+    status: validated
+    source_codebase: {{CLIENT}}
+    validated_date: 2026-05-28
+    description: |
+      When building an n8n-nodes-base.if (typeVersion 2.x) via the API, the
+      conditions MUST be nested:
+        parameters: { conditions: { options:{...}, conditions:[...], combinator:"and" } }
+      A FLAT shape — parameters:{ options:{...}, conditions:[...], combinator:"and" } —
+      is ACCEPTED by the PUT/POST API (no validation error) but the IF misbehaves
+      at runtime (branch evaluates wrong / errors), silently breaking the flow.
+      This caused a production outage: a hand-built IF in the send path stopped all
+      replies even though executions reported "success".
+    workaround: |
+      Always nest under parameters.conditions. Mirror an existing working IF in the
+      same instance. For a boolean-expression condition, the boolean "true" operator
+      may also need singleValue:true — but the most robust pattern is explicit
+      operator:{type:"string",operation:"equals"} conditions with combinator "or".
+      Also: mcp__n8n-api__n8n_get_execution returns NO node-level data, so these
+      runtime IF failures are invisible via that MCP — inspect in the n8n UI or use
+      n8n-native.
+    related: [n8n-node-syntax-not-callable]
+    tags: [n8n, if-node, conditions, api, runtime-failure]
+
+  - id: n8n-credential-rotation-no-update-endpoint
+    title: n8n public API has NO credential update — rotate a secret via create-new + rewire refs (delete often deny-blocked)
+    category: platform
+    subcategory: n8n
+    severity: high
+    status: validated
+    source_codebase: automacoes-n8n
+    validated_date: 2026-05-28
+    description: |
+      The n8n public API exposes only POST /credentials (create) and DELETE
+      /credentials/{id} — there is NO PATCH/PUT to change an existing credential's
+      secret, and no GET to read it back. So you cannot edit a token in place via API.
+      Three rotation paths:
+        1. n8n UI — open the credential, paste new secret. Keeps the same id → zero
+           rewiring. Simplest; secret never transits the agent.
+        2. delete + create — blocked when n8n_delete_credential is in settings.json
+           deny rules (common in governed repos).
+        3. create-new + rewire — create a fresh credential (new id), then PUT each
+           workflow swapping nodes[].credentials.<type>.{id,name} from old→new id;
+           leave the old credential orphaned for a human to delete in the UI.
+      Gotchas hit during a real httpQueryAuth (Apify token) rotation:
+        - create httpQueryAuth REQUIRES the field allowedHttpRequestDomains (set "all");
+          omitting it → 400 "request.body.data requires property allowedDomains".
+        - PUT /workflows/{id} accepts ONLY {name, nodes, connections, settings} and
+          rejects extra settings keys — e.g. binaryMode → 400 "settings must NOT have
+          additional properties". Strip unknown settings keys before PUT. (availableInMCP
+          and errorWorkflow are accepted.)
+        - PUT preserves the workflow's active state; the node-level cached credential
+          NAME can differ across workflows (stale) but the id is the source of truth —
+          match/swap by id, not name.
+    workaround: |
+      Path 3 recipe: GET each workflow → jq '{name,nodes:[swap cred id],connections,
+      settings:(.settings|del(.binaryMode))}' → PUT. Verify with a re-GET counting
+      refs to OLD (must be 0) and NEW. Backup+commit all workflows before mutating
+      (governance). To CONFIRM a new query-auth token works end-to-end, execute a
+      consuming workflow and read the Apify HTTP node: a 400 invalid-input (actor-level
+      input validation) proves AUTH PASSED; a 401 user-or-token-not-found means the
+      token is bad. Distinguish the two — a downstream 400 is NOT a credential failure.
+    related: [n8n-if-node-requires-nested-conditions]
+    tags: [n8n, credentials, rotation, public-api, httpQueryAuth, apify, governance]
+
+  - id: n8n-executeworkflow-zero-output-skips-downstream-hang-side-effects-upstream
+    title: executeWorkflow node emits 0 output items → anything hung off it never fires; hang side-effects/observability on the upstream node that emits the payload
+    category: platform
+    subcategory: n8n
+    severity: high
+    status: validated
+    source_codebase: cliente-b
+    validated_date: 2026-06-15
+    description: |
+      An executeWorkflow ("Call <sub-workflow>") node whose sub-workflow formats/sends
+      but RETURNS nothing emits 0 output items (runData[node][0].data.main[0].length===0,
+      executionStatus="success"). By n8n's "0 rows skips downstream" rule, any node wired
+      to its output NEVER runs — silently. A fire-and-forget observability chain (the
+      first_response usage signal) hung off "Call Formatter" (an executeWorkflow) never
+      fired, even though Call Formatter itself ran fine. Shape/structure tests pass (the
+      connection EXISTS) — only live E2E reveals it never fires at runtime.
+    workaround: |
+      Hang the side-effect chain off the UPSTREAM node that actually emits an item. Here
+      "Call Orchestrator" (the agent-reply node) emits 1 item carrying the reply .text,
+      so fan-out: Call Orchestrator -> [Call Formatter, <side-effect chain>]. It fires
+      reliably AND carries the payload you want. Alternative (keeps topology):
+      alwaysOutputData=true on the executeWorkflow node so it emits >=1 empty item — but
+      downstream then gets an empty item, so prefer the node that has the payload.
+      Diagnose: GET /api/v1/executions/{id}?includeData=true -> runData[node][0].data.main[0].length.
+    related: [n8n-log-node-on-send-path-drops-response]
+    tags: [n8n, executeworkflow, zero-output, alwaysOutputData, fire-and-forget, observability, runtime-failure, e2e]
+
+  - id: n8n-community-license-via-rest-api
+    title: n8n "Registered Community" license — request + activate fully via REST, no UI/Playwright; key is a UUID in ?key=
+    category: platform
+    subcategory: n8n
+    severity: medium
+    status: validated
+    source_codebase: cliente-b
+    validated_date: 2026-06-09
+    description: |
+      The free "Registered Community" license (unlocks folders, advanced debugging,
+      execution search/tagging) can be requested and activated 100% via REST — no UI
+      click, no Playwright needed in production. Validated on n8n 2.23.4 self-hosted.
+      Flow (all calls authenticated by the n8n-auth cookie from POST /rest/login):
+        1. POST /rest/license/enterprise/community-registered  body {"email":"<owner>"}
+           → 200 {"data":{"title":"Your license key is on the way!",...}}. n8n emails
+           the key (from hello@info.n8n.io via Mailgun).
+        2. POST /rest/license/activate  body {"activationKey":"<key>"}
+           → 200, license.planName = "Registered Community". Runtime activation, no
+           reboot. (Alternative: inject N8N_LICENSE_ACTIVATION_KEY env at boot.)
+      The activation key is NOT a JWT — it is a plain UUID delivered inside the email's
+      activation link: https://<host>/settings/usage?key=535d5025-4784-4893-9529-...
+      The eyJ... blobs in the same email are Mailgun click-tracking wrappers — ignore them.
+      Endpoint discovered once via Playwright (Settings → Usage and plan → "Unlock" →
+      "Send me a free license key"), then replicated with curl. The email link uses the
+      instance's editor base URL (e.g. the Railway *.up.railway.app domain) unless
+      N8N_EDITOR_BASE_URL / WEBHOOK_URL is set to the custom domain.
+    workaround: |
+      To capture the emailed key without a mailbox: route the address through a
+      catch-all (e.g. Cloudflare Email Routing → Worker → KV) and regex the body.
+      Two gotchas that cost time:
+        - The email body is quoted-printable; the URL arrives line-wrapped with "=\n"
+          soft-breaks (and "=" itself is "=3D"). DECODE QP first (join "=\r?\n" → "",
+          "=XX" hex → char) or the key is split and the regex misses. Match with
+          /[?&]key=([A-Za-z0-9._\-]{24,})/i.
+        - Cloudflare KV is eventually consistent (~60s edge cache). Right after the
+          Worker writes the key, a read can still serve a stale null for up to a minute
+          — re-read after ~60s before concluding the regex failed.
+    related: [n8n-credential-rotation-no-update-endpoint]
+    tags: [n8n, license, community-edition, rest-api, provisioning, cloudflare-kv, quoted-printable, mailgun]
+
+  - id: n8n-base-url-cached-at-boot-reboot-after-dns
+    title: n8n caches urlBaseEditor/Webhook at BOOT — set N8N_EDITOR_BASE_URL (just a string, no DNS probe) then reboot; Cloudflare/DNS is independent and comes after
+    category: platform
+    subcategory: n8n
+    severity: high
+    status: validated
+    source_codebase: cliente-b
+    validated_date: 2026-06-09
+    description: |
+      n8n computes the instance base URL ONCE at process boot via getInstanceBaseUrl():
+      priority N8N_EDITOR_BASE_URL / WEBHOOK_URL, else N8N_PROTOCOL://N8N_HOST:N8N_PORT.
+      That cached base feeds BOTH the Instance-level MCP "Server URL"
+      (.../mcp-server/http) AND the community-license email activation link. Env vars are
+      read only at boot — changing them in the platform (Railway/Easypanel) panel does
+      nothing until the service restarts.
+      Symptom seen on Railway: panel had N8N_EDITOR_BASE_URL/WEBHOOK_URL = custom domain,
+      but GET /rest/settings (authenticated) still reported
+      urlBaseEditor = https://<svc>.up.railway.app, so the MCP URL and license email both
+      showed the Railway domain. The running process had booted before the vars were
+      corrected. A serviceInstanceRedeploy flipped urlBaseEditor to the custom domain.
+    workaround: |
+      Provisioning order PER instance:
+        1. Set N8N_EDITOR_BASE_URL + WEBHOOK_URL + N8N_PROTOCOL=https (+ N8N_HOST) to the
+           TARGET custom domain string. n8n only echoes it — it does NOT probe DNS — so the
+           value just has to be correct, the domain does not need to resolve yet.
+        2. THEN reboot/redeploy n8n so it caches the correct base. This can happen BEFORE the
+           DNS record exists; what matters is the env string is right at boot. The failure
+           mode is rebooting with the env empty/wrong → n8n caches the platform default
+           (*.up.railway.app).
+        3. Create the Cloudflare subdomain (CNAME → host) and let it propagate / go "active".
+           Independent of 1–2; only affects whether the URL actually WORKS for users, not
+           what n8n reports.
+        4. Verify with the RUNNING process, not the panel:
+           curl -s $N8N/rest/settings -b cookiejar | jq '.data.urlBaseEditor,.data.urlBaseWebhook'
+           must equal the custom domain.
+      Note: the Instance-level MCP access token and the public API key are stored in the
+      DB and survive the redeploy — no need to re-issue them.
+    related: [n8n-community-license-via-rest-api]
+    tags: [n8n, base-url, editor-base-url, webhook-url, mcp, custom-domain, railway, boot, dns-propagation]
+
+  - id: n8n-variables-locked-on-registered-community
+    title: n8n global Variables stay Enterprise-locked even with the free "Registered Community" license — deliver config via Postgres, secrets via Credentials
+    category: platform
+    subcategory: n8n
+    severity: high
+    status: validated
+    source_codebase: cliente-b
+    validated_date: 2026-06-09
+    description: |
+      The free "Registered Community" license (the one you request via
+      /rest/license/enterprise/community-registered) unlocks folders, advanced debugging
+      and execution search — but it does NOT unlock the global Variables store ($vars).
+      Verified on n8n 2.23.4 self-hosted with the Registered Community license ACTIVE:
+        - GET /rest/settings → enterprise.variables = false
+        - GET /api/v1/variables → HTTP 403
+        - POST /api/v1/variables → HTTP 403
+          {"message":"Your license does not allow for feat:variables. To enable
+           feat:variables, please upgrade to a license that supports this feature."}
+      So {{ $vars.X }} is unavailable on Community. The two remaining channels are $env
+      (env vars) and the database.
+    workaround: |
+      For a multi-tenant / productized n8n (one instance per customer), deliver:
+        - NON-SECRET config → a per-tenant Postgres canonical config table, read with a
+          "Load Config" SELECT at the start of the orchestrator (cache within the run).
+          This is LIVE — change a row and the next execution uses it, no restart.
+          Prefer this over $env, because $env is only re-read at process boot (same boot-
+          cache gotcha as the base URL), so changing any config value would require a
+          redeploy.
+        - SECRETS → n8n Credentials (encrypted via N8N_ENCRYPTION_KEY), created by the
+          provisioner via POST /api/v1/credentials (or the n8n-api MCP n8n_create_credential).
+        - Keep N8N_BLOCK_ENV_ACCESS_IN_NODE at its default (blocked); do NOT open $env for
+          config — workflows reach the DB through the Postgres credential, not $env. Smaller
+          attack surface.
+    related: [n8n-community-license-via-rest-api, n8n-base-url-cached-at-boot-reboot-after-dns]
+    tags: [n8n, variables, enterprise, community-edition, license, config, credentials, postgres, multi-tenant]
+
+  - id: n8n-queue-mode-topology-change-needs-reactivate
+    title: In queue mode, editing an ACTIVE workflow's topology via API saves to DB but the live webhook keeps the cached version — deactivate+activate to apply
+    category: platform
+    subcategory: n8n
+    severity: high
+    status: validated
+    source_codebase: whatsapp-sdr-ptbr
+    validated_date: 2026-06-11
+    description: |
+      Self-hosted n8n in queue mode caches the active workflow definition in the
+      worker/webhook process. Adding a connection (or any topology change) on an ACTIVE
+      workflow via the public API / native MCP update_workflow persists to the DB and shows
+      up on GET, but the running webhook keeps executing the OLD topology — the new branch
+      simply never fires. Confirmed live: a freshly-added connection appeared in GET
+      /workflows/{id}, yet 2 re-test executions did NOT run the newly-wired node
+      (lastNodeExecuted unchanged); only after deactivate+activate did it execute. Same
+      family as the boot-cached base URL and ghost-cron-after-delete: DB updated, in-memory
+      copy stale. Parameter-only edits usually take effect without this; topology/trigger
+      changes need the reload.
+    example_good: |
+      // after update_workflow that changes connections/nodes on an ACTIVE wf:
+      POST /api/v1/workflows/{id}/deactivate
+      POST /api/v1/workflows/{id}/activate   // forces workers to reload the topology
+      // then verify with a REAL execution that the new node shows up in runData
+    workaround: |
+      Always deactivate+activate an active workflow after a topology change applied via
+      API/MCP, and prove it with one execution (check the new node is present in
+      resultData.runData) before declaring the fix done.
+    related: [n8n-base-url-cached-at-boot-reboot-after-dns, n8n-reply-path-coupled-to-conditional-sidebranch]
+    tags: [n8n, queue-mode, cache, topology, deactivate, activate, mcp, webhook]
+
+  - id: n8n-reply-path-coupled-to-conditional-sidebranch
+    title: Don't gate the user-reply send-path behind a CRM/update branch — short replies that skip the branch get silently dropped
+    category: platform
+    subcategory: n8n
+    severity: high
+    status: validated
+    source_codebase: whatsapp-sdr-ptbr
+    validated_date: 2026-06-11
+    description: |
+      A conversational AI inbound workflow had the ONLY path to the "send reply" nodes
+      wired *through* the "update CRM fields" branch. An IF node ("are there fields to
+      update?") sent the no-fields branch straight to the decision router, bypassing the
+      whole send chain (redis-get -> stale-guard -> store -> format/chunk -> send). So
+      whenever the agent produced a reply WITHOUT also filling a field — typical for short
+      user turns like "sim", "ainda não", "ok", "?" — the reply was generated and logged as
+      the agent's output but NEVER sent. Measured 49 of 118 client turns (42%) lost this way
+      over 4 days, across 12 leads, silently (runs still ended "success"). The router only
+      handled decisions like qualify/discard/nurture and had no branch for "continue".
+    example_good: |
+      // the reply send-chain must be reachable from BOTH IF outputs
+      // fix was ONE connection: "has fields?" (false output) -> first node of send chain,
+      // mirroring the true branch (which reached send via "update fields" -> redis-get)
+    workaround: |
+      The send/answer path must NOT depend on any optional side effect (CRM update, tagging,
+      enrichment). Every branch that yields a non-empty reply must reach the send nodes.
+      Audit query: count executions whose lastNodeExecuted is a router/terminal that is NOT
+      the send node, among runs where the agent produced a non-empty reply.
+    related: [n8n-queue-mode-topology-change-needs-reactivate]
+    tags: [n8n, ai-agent, conversational, send-path, silent-drop, topology, anti-pattern]
+
+  - id: n8n-if-leftvalue-complex-expr-invalid-syntax
+    title: A complex JS expression in an IF leftValue (e.g. .find(fn)) throws runtime "invalid syntax / change the type of comparison" — compute the boolean upstream in a Code node
+    category: platform
+    subcategory: n8n
+    severity: high
+    status: validated
+    source_codebase: cliente-b
+    validated_date: 2026-06-12
+    description: |
+      An IF node (typeVersion 2.x, operator type=boolean/operation=true/singleValue=true) with a
+      NON-TRIVIAL leftValue expression —
+      ={{ String($json.body_text||'').trim().toLowerCase() === String(($('Load Cfg').all().find(function(r){return r.json.key==='x';})||{json:{}}).json.value||'def').toLowerCase() }}
+      — was accepted by the PUT/POST API but FAILED AT RUNTIME with NodeOperationError
+      "invalid syntax" + hint "Try changing the type of comparison. Alternatively you can enable
+      'Convert types where required'." Execution stopped AT the IF (lastNodeExecuted = the IF),
+      nothing downstream ran, so no partial side effects. The `.find(function(){})` callback inside
+      the n8n expression sandbox is the trigger — same family as the Set-node flaky-expression bug.
+      Note: get_execution (REST, includeData=true) DID surface node+message here, unlike the
+      nested-conditions runtime bug which is invisible via the api MCP.
+    workaround: |
+      Mirror the codebase's known-good IFs: compute the boolean in an UPSTREAM Code node and have
+      the IF read a BARE field (e.g. leftValue ={{ $json.allowed }}). Fix that worked: the upstream
+      Gate Code node computed is_reset = body_text.trim().toLowerCase() === resetCmd, and the IF
+      leftValue became ={{ $json.is_reset }}. Rule: keep IF leftValues to a bare $json.field or a
+      single simple comparison; never put .find/.map/.filter/multi-step JS in an IF condition.
+    related: [n8n-set-node-complex-expression-flaky-use-code, n8n-if-node-requires-nested-conditions]
+    tags: [n8n, if-node, expressions, runtime-failure, code-node, defensive-coding]
+
+  - id: n8n-stt-from-url-httprequest-file-then-openai-transcribe
+    title: Transcribe an audio URL in n8n — httpRequest(responseFormat=file) into OpenAI transcribe binary
+    category: pattern
+    subcategory: n8n
+    severity: medium
+    status: validated
+    source_codebase: orion-n8n-sdr
+    validated_date: 2026-06-13
+    description: |
+      The native OpenAI node (@n8n/n8n-nodes-langchain.openAi, resource=audio,
+      operation=transcribe — Whisper) needs the audio as BINARY input, not a URL.
+      Inbound WhatsApp/Z-API voice notes arrive as a URL (body.audio.audioUrl), so
+      you cannot feed the URL straight into transcribe. Two-node pattern:
+        1. httpRequest GET {url}, options.response.response.responseFormat='file'
+           + outputPropertyName='data' → puts the downloaded bytes in binary prop "data".
+        2. OpenAI node transcribe with binaryPropertyName='data',
+           options.language='pt' → returns { text: "..." } as JSON.
+      Output is on `.text`, same shape as a custom STT microservice, so any
+      downstream node reading `$('STT').item.json.text` keeps working after a swap.
+      Validated E2E: webhook → httpRequest(file) → openAi(transcribe) returned the
+      transcript for a real .ogg. Whisper accepts ogg/opus (WhatsApp format) directly.
+    workaround: |
+      - Gate the download behind an IF "has audio?" (audio_url notEmpty) so text-only
+        turns skip it; then guard the downstream Code node that reads the transcript
+        with try/catch, because the STT node does NOT execute on the no-audio branch
+        and `$('STT').item.json` would throw "referenced node is unexecuted".
+      - retryOnFail on both the download and the transcribe (transient 5xx/429).
+      - Prefer this over a self-hosted Gemini STT service when that service runs on a
+        free-tier key — Gemini free tier throws 429 under bursts (2 voice notes in a
+        row). See z-api KB zapi-inbound-audio-content-type-breaks-stt.
+    related: [n8n-queue-mode-topology-change-needs-reactivate]
+    tags: [n8n, openai, whisper, stt, transcribe, httprequest, binary, audio, whatsapp]
+
+  - id: n8n-ai-tool-subworkflow-must-return-sentinel-on-zero-results
+    title: AI-agent tool sub-workflow that maps over search results returns 0 items on no-match → agent gets "The workflow did not return a response"; always emit a single {count,results} sentinel + treat generic queries as list-all
+    category: pattern
+    subcategory: n8n
+    severity: high
+    status: validated
+    source_codebase: cliente-b
+    validated_date: 2026-06-16
+    description: |
+      A langchain AI Agent tool backed by an executeWorkflow sub-workflow (e.g.
+      nuvemshop_search_products: trigger → Load cfg → Build request → HTTP search →
+      Normalize) FAILS when the search returns 0 results. The HTTP node (even with
+      neverError:true) emits 0 items for an empty/[] response, so the downstream
+      Normalize/return node is SKIPPED ("0 rows skips downstream") and the workflow
+      returns nothing → the agent gets the opaque error "The workflow did not return
+      a response" and tells the user "deu erro no sistema" (looks broken/"burro").
+      Compounding: the agent passed the user's words straight to the API search `q`
+      (q="todos", q="shampoo", q="bermuda de corrida") which matched 0 products, so
+      EVERY browse turn hit the 0-results path. Live E2E: an apparel store's agent
+      could not list ANY product despite a valid token — it was this bug, not auth.
+    workaround: |
+      Two fixes, both needed:
+        1. alwaysOutputData=true on the HTTP/query node so the chain never dies at 0
+           items; and the Normalizer (Code, runOnceForAllItems) must ALWAYS
+           `return [{ json: { query, count: results.length, results } }]` — one sentinel
+           item, so 0 results = a valid {count:0,results:[]} the agent verbalizes
+           ("não encontrei"), never an error.
+        2. Treat GENERIC queries as list-all: in Build, map
+           ['','todos','todas','tudo','all','produtos','products','catalogo','lista',...]
+           → '' (omit q) so "quais produtos vocês têm?" lists the catalog.
+      Diagnose: GET /api/v1/executions/{id}?includeData=true → HTTP node data.main[0].length
+      (0 = the bug) + whether Normalize ran. Fix proven via live smoke (count:5 returned).
+    related: [n8n-executeworkflow-zero-output-skips-downstream-hang-side-effects-upstream]
+    tags: [n8n, ai-agent, tool-workflow, search, zero-results, alwaysOutputData, sentinel, runtime-failure, e2e]
+
+  - id: n8n-toolworkflow-pinned-input-injects-parent-context-deterministically
+    title: A toolWorkflow input set to a PLAIN expression (not $fromAI) referencing a parent-workflow node resolves at tool-call time — the LLM can't control it; basis for deterministic identity/session binding in AI agents
+    category: platform
+    subcategory: n8n
+    severity: high
+    status: validated
+    source_codebase: cliente-b
+    validated_date: 2026-06-16
+    description: |
+      In a langchain AI Agent, each tool (toolWorkflow sub-node) normally exposes its
+      inputs to the LLM via $fromAI(...). But an input whose value is a PLAIN expression
+      referencing a node of the PARENT workflow — e.g.
+        session_whatsapp_id = {{ $('Montar System Prompt').first().json.whatsapp_id }}
+      (NO $fromAI) — resolves against the PARENT execution at the moment the agent calls
+      the tool, so the sub-workflow receives the real value and the LLM has ZERO control
+      over that field. Mix freely in the same tool: $fromAI for legitimate user inputs
+      (order_number, query), pinned expressions for trusted context (identity, store_id,
+      conversation_id).
+      WHY IT MATTERS: this is how you bind a tool to the current user/session
+      DETERMINISTICALLY. Example: an order-lookup tool that verifies the order's
+      contact_phone matches the caller's WhatsApp number (injected pinned) instead of
+      trusting whatever number the LLM types — closing a "read anyone's order by number"
+      hole. Pair with a server-side ownership check inside the sub-workflow.
+    example_good: |
+      # toolWorkflow workflowInputs.value (mappingMode defineBelow):
+      #   order_number: ={{ $fromAI('order_number','numero do pedido','string') }}
+      #   session_whatsapp_id: ={{ $('Montar System Prompt').first().json.whatsapp_id }}  # PINNED
+      # Validated live (spike): pinned field arrived as the real {{TENANT_PHONE}} in the
+      # tool's execution; $fromAI field arrived from the LLM. Confirmed via the agent's
+      # intermediateSteps observation. NOTE: chatTrigger auto-generates a session id and
+      # can't inject a real whatsapp_id — test the pinned path with a Webhook/executeWorkflow
+      # trigger, not chatTrigger.
+    related: [n8n-ai-tool-subworkflow-must-return-sentinel-on-zero-results]
+    tags: [n8n, ai-agent, tool-workflow, fromAI, security, session-binding, deterministic, identity]

@@ -1,0 +1,48 @@
+# SANITIZED 2026-06-16: tenant data -> placeholders; contexto tecnico preservado
+# Auto-generated index for ~/.claude/knowledge-base/patterns/
+# Use this to grep for relevant entries; load full file for details.
+
+domain: patterns
+files:
+  - file: ai-agent-prompts.yaml
+    entries:
+    - prompt-tool-name-centric
+    - prompt-6kb-sweet-spot
+    - prompt-positive-and-negative-examples
+    - prompt-context-prefix-injection
+    - prompt-anti-ambiguity
+    - prompt-anti-invent
+    - prompt-sticky-product-context
+    - prompt-handoff-confirmation-flow
+  - file: conversational-ux.yaml
+    entries:
+    - ux-multi-message-via-doublenewline
+    - ux-numbered-list-for-options
+    - ux-status-as-list-not-prose
+    - ux-no-markdown-on-whatsapp
+    - ux-greet-only-first-turn
+    - ux-reply-to-first-chunk-only
+    - ux-handoff-confirmation-not-tool-direct
+    - ux-email-as-order-lookup
+  - file: hallucination-prevention.yaml
+    entries:
+    - hallucination-tool-output-only
+    - hallucination-business-facts-authorized
+    - hallucination-search-empty-template
+    - hallucination-guardrail-block-vs-substitute
+    - hallucination-tool-failure-graceful
+  - file: memory-systems.yaml
+    entries:
+    - memory-pg-subnode
+    - memory-session-key-syntax
+    - memory-stale-context-reset
+    - memory-redis-last-msg-pattern
+    - memory-context-window-tradeoff
+  - file: tool-design.yaml
+    entries:
+    - tool-single-input-name-internal-lookup
+    - tool-multi-mode-by-input-shape
+    - tool-guard-before-side-effect
+    - tool-fallback-with-degraded-status
+    - tool-log-every-call
+    - tool-dual-shot-delivery

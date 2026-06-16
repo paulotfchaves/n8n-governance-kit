@@ -1,0 +1,178 @@
+# SANITIZED 2026-06-16: tenant data -> placeholders; contexto tecnico preservado
+# Conversational UX patterns — for WhatsApp/chat-first apps
+
+learnings:
+  - id: ux-multi-message-via-doublenewline
+    title: \n\n in output → split into multiple chat messages (vs one wall)
+    category: pattern
+    subcategory: conversational-ux
+    severity: high
+    status: validated
+    source_codebase: {{CLIENT}}
+    validated_date: 2026-05-22
+    description: |
+      In chat UIs (WhatsApp especially), one long message reads as a wall.
+      Pattern: agent emits "\n\n" between intended message boundaries (info
+      block vs CTA question), and the formatter splits and sends each
+      paragraph as a separate API call (with ~1s pacing between).
+      Customer experience: messages arrive in digestible chunks; user can
+      reply to a specific chunk; the conversation FEELS responsive.
+    example_good: |
+      # Agent's raw output:
+      "Temos estas opções:
+      1. Bronze — R$ 320
+      2. Classic — R$ 265\n\nQual te chamou a atenção?"
+
+      # Formatter splits into 2 Z-API sends:
+      Send 1: "Temos estas opções:\n1. Bronze — R$ 320\n2. Classic — R$ 265"
+      Send 2: "Qual te chamou a atenção?"
+    related: [n8n-formatter-chunk-by-double-newline]
+    tags: [whatsapp, chat-ux, formatting]
+
+  - id: ux-numbered-list-for-options
+    title: Always use numbered list for choice presentation; never inline
+    category: pattern
+    subcategory: conversational-ux
+    severity: high
+    status: validated
+    source_codebase: {{CLIENT}}
+    validated_date: 2026-05-22
+    description: |
+      When presenting options (products, sizes, prices), always use:
+        1. Item A — descrição — R$ valor (info)
+        2. Item B — descrição — R$ valor (info)
+        3. Item C — descrição — R$ valor (info)
+      One item per line. NOT inline ("Bronze R$320, Classic R$265, Olímpico R$899").
+      Inline is unreadable on small WhatsApp screens; numbered list is scan-friendly
+      and customer can refer back ("quero o 2").
+    example_bad: |
+      "Temos Bronze R$320, Classic R$265 e Olímpico R$899 em estoque. Qual te interessa?"
+    example_good: |
+      "Temos estas opções:
+
+      1. Bronze — R$ 320 (A1, A2, A3)
+      2. Classic — R$ 265 (A2G, A3)
+      3. Olímpico — R$ 899 (A2, A2G, A3)
+
+      Qual te chamou a atenção?"
+    tags: [chat-ux, formatting, options]
+
+  - id: ux-status-as-list-not-prose
+    title: Structured data (order status) MUST render as labeled list, not prose
+    category: pattern
+    subcategory: conversational-ux
+    severity: high
+    status: validated
+    source_codebase: {{CLIENT}}
+    validated_date: 2026-05-24
+    description: |
+      LLMs given a JSON response from an API tend to inline-flatten it into
+      prose with semicolons: "Pedido X: pagamento Y, envio Z, item W, total V".
+      Unreadable on WhatsApp. Force list format with one field per line:
+        Pedido N° X
+        • Pagamento: <value>
+        • Pedido: <value>
+        • Envio: <value>
+        • Item: <details>
+        • Total: <value>
+        • Entrega: <address>
+      Then CTA in separate \n\n chunk. Add positive AND negative examples to
+      prompt; LLM follows examples better than abstract rules.
+    related: [prompt-positive-and-negative-examples, ux-numbered-list-for-options]
+    tags: [chat-ux, formatting, structured-data]
+
+  - id: ux-no-markdown-on-whatsapp
+    title: Strip markdown formatting before sending to WhatsApp
+    category: pattern
+    subcategory: conversational-ux
+    severity: medium
+    status: validated
+    source_codebase: {{CLIENT}}
+    validated_date: 2026-05-22
+    description: |
+      WhatsApp ignores most markdown (**bold**, _italic_, # headers, [text](url),
+      ``` code ```). When LLMs output markdown, it renders as raw asterisks and
+      underscores — looks unprofessional. Strip via regex in formatter:
+        text.replace(/\*\*(.+?)\*\*/g, '$1')
+            .replace(/\*(.+?)\*/g, '$1')
+            .replace(/__(.+?)__/g, '$1')
+            .replace(/_(.+?)_/g, '$1')
+            .replace(/~~(.+?)~~/g, '$1')
+            .replace(/^#+\s+/gm, '')
+            .replace(/\[([^\]]+)\]\(([^)]+)\)/g, '$1: $2')  # preserve URL!
+            .replace(/^\s*[-*+]\s+/gm, '• ');
+      Also instruct in prompt: "Texto puro. Sem markdown."
+    related: [n8n-formatter-preserve-urls]
+    tags: [whatsapp, formatting, markdown]
+
+  - id: ux-greet-only-first-turn
+    title: Greet ONLY on first turn — memory subnode lets agent skip on follow-ups
+    category: pattern
+    subcategory: conversational-ux
+    severity: low
+    status: validated
+    source_codebase: {{CLIENT}}
+    validated_date: 2026-05-22
+    description: |
+      Without memory, agent re-greets every turn ("Boa tarde, sou o Isaque...").
+      With memory + explicit prompt rule, agent skips greeting on follow-ups:
+        "Saudação ('Boa tarde! Sou o Isaque...') APENAS no primeiro turno
+         da conversa. Não se apresente novamente em turnos subsequentes."
+      Memory subnode provides the history context the rule needs to be applied.
+    related: [memory-pg-subnode]
+    tags: [whatsapp, greeting, memory]
+
+  - id: ux-reply-to-first-chunk-only
+    title: Reply-to (WhatsApp quoted-reply) only on chunk 0; rest plain
+    category: pattern
+    subcategory: conversational-ux
+    severity: low
+    status: validated
+    source_codebase: {{CLIENT}}
+    validated_date: 2026-05-22
+    description: |
+      WhatsApp's "replying to" UX (quoted-reply with arrow) helps customers
+      track which message you're responding to. Z-API supports it via optional
+      messageId field on send-text. BUT: if you set it on ALL chunks of a
+      multi-message reply, all chunks visually point to the same inbound = noise.
+      Pattern: only chunk_index === 0 gets the reply-to; subsequent chunks plain.
+    related: [zapi-reply-to-messageid]
+    tags: [whatsapp, reply-to, chunking]
+
+  - id: ux-handoff-confirmation-not-tool-direct
+    title: Handoff to human = 2-turn dance (confirm → tool), not direct
+    category: pattern
+    subcategory: conversational-ux
+    severity: high
+    status: validated
+    source_codebase: {{CLIENT}}
+    validated_date: 2026-05-21
+    description: |
+      Direct ("trigger word detected → handoff tool called") frustrates users
+      who have follow-up questions. Always 2-turn:
+        Turn A: "Vou te conectar com nosso time, tudo bem?\n\nAntes disso,
+                 posso resolver mais alguma coisa por aqui?"
+        Turn B: customer says yes/no/another question
+          if yes → tool called with reason + customer confirmation message
+          if more questions → resolve first, transfer after
+      Empirically reduces "I was already going to tell you another thing
+      before you transferred me" frustration.
+    related: [prompt-handoff-confirmation-flow]
+    tags: [handoff, customer-service, ux]
+
+  - id: ux-email-as-order-lookup
+    title: Order lookup must accept email as fallback (customers rarely have number)
+    category: pattern
+    subcategory: conversational-ux
+    severity: medium
+    status: validated
+    source_codebase: {{CLIENT}}
+    validated_date: 2026-05-24
+    description: |
+      Customer support reality: only ~30% of customers have the order number
+      handy. 100% have their email. Tool that ONLY accepts order number forces
+      30% of customers into "go check your email and come back" friction.
+      Better: tool accepts both, detects shape, returns list of recent orders
+      for the email (top 3 by date), agent shows numbered list, customer picks.
+    related: [tool-multi-mode-by-input-shape, nuvemshop-orders-by-email]
+    tags: [chat-ux, order-lookup, friction]

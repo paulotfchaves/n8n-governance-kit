@@ -1,0 +1,122 @@
+# SANITIZED 2026-06-16: tenant data -> placeholders; contexto tecnico preservado
+# Correios (Brasil postal) API — learnings
+# Validated against contract 14322650 ({{CLIENT}})
+
+learnings:
+  - id: correios-bearer-token-cache
+    title: Bearer token must be cached (3h TTL) — auth endpoint rate-limited
+    category: api
+    subcategory: correios
+    severity: high
+    status: validated
+    source_codebase: {{CLIENT}}
+    validated_date: 2026-05-23
+    description: |
+      POST /token/v1/autentica returns a bearer token. Calling this for EVERY
+      shipping calc will eventually trigger rate limiting + slow you down.
+      Cache the token in Redis with TTL ~3h (some users use 20m to be safe).
+      Same pattern for /token/v1/autentica/cartaopostagem which yields the
+      cartãoPostagem contract.
+    example_good: |
+      # Pseudocode for token fetch with cache
+      get_or_fetch_token:
+        cached = redis.get("bearer_token_correios")
+        if cached and not expired: return cached
+        new = POST /token/v1/autentica (httpBasicAuth: user, pass)
+        redis.setex("bearer_token_correios", ttl=10800, new.token)
+        return new
+    tags: [correios, auth, cache, rate-limit]
+
+  - id: correios-prazo-preco-endpoints
+    title: Two separate endpoints for prazo (delivery time) and preço (cost)
+    category: api
+    subcategory: correios
+    severity: medium
+    status: validated
+    source_codebase: {{CLIENT}}
+    validated_date: 2026-05-23
+    description: |
+      To return a complete shipping quote to a customer you need to hit BOTH:
+        POST https://api.correios.com.br/prazo/v1/nacional   (delivery time)
+        POST https://api.correios.com.br/preco/v1/nacional   (cost)
+      They share Bearer auth and contract/DR params, but the bodies differ:
+        - prazo needs: coProduto, cepOrigem, cepDestino, dataPostagem, dtEvento
+        - preço also needs: psObjeto, comprimento, largura, altura, diametro,
+          psCubico, tpObjeto, vlDeclarado, nuContrato, nuDR
+      Run them in parallel branches; merge in a humanizer at the end.
+    tags: [correios, shipping, endpoints]
+
+  - id: correios-product-codes
+    title: SEDEX = 04014, PAC = 04510 (most common consumer products)
+    category: api
+    subcategory: correios
+    severity: info
+    status: validated
+    source_codebase: {{CLIENT}}
+    validated_date: 2026-05-23
+    description: |
+      Correios identifies products by `coProduto`. The two most useful for general
+      e-commerce shipping to consumers in Brazil:
+        04014 = SEDEX
+        04510 = PAC
+      Other codes exist (SEDEX 10, SEDEX 12, etc.) but require special contracts.
+      Keep these in a Set/Variables node as constants, NOT inline strings.
+    tags: [correios, product-codes, sedex, pac]
+
+  - id: correios-tp-objeto-2
+    title: tpObjeto=2 means "caixa/pacote" (box/package) — default for e-commerce
+    category: api
+    subcategory: correios
+    severity: info
+    status: validated
+    source_codebase: {{CLIENT}}
+    validated_date: 2026-05-23
+    description: |
+      `tpObjeto` field in preço request: 2 = caixa (box, 3D dimensions),
+      1 = envelope (flat, no height). Almost all e-commerce ships in boxes;
+      hardcode 2 unless explicitly serving envelope products.
+    tags: [correios, object-type]
+
+  - id: correios-use-biggest-product-dimensions
+    title: Hardcoded dimensions should match the LARGEST product, not arbitrary
+    category: api
+    subcategory: correios
+    severity: high
+    status: validated
+    source_codebase: {{CLIENT}}
+    validated_date: 2026-05-23
+    description: |
+      Many shipping calc tools use a fixed product size for quote estimation
+      (because the customer hasn't picked one yet). DO NOT pick a small/medium
+      size — pick the LARGEST item in the catalog. Otherwise you under-quote
+      shipping and the customer sees a different (higher) cost at checkout =
+      cart abandonment.
+      Query the store API at setup time, find max(depth * width * height) AND
+      max(weight), use those.
+    example_good: |
+      # Validated 2026-05-23 on {{CLIENT}}: biggest = 7kg, 40x30x30 cm
+      # (largest catalog SKU/combo). V1 used 900g, 30x30x15 → underestimated 62%.
+    tags: [correios, shipping, business-logic, anti-pattern]
+
+  - id: correios-grande-sp-free-shipping-pattern
+    title: Free shipping for Grande SP via CEP ranges — port the LITERAL ranges
+    category: api
+    subcategory: correios
+    severity: medium
+    status: validated
+    source_codebase: {{CLIENT}}
+    validated_date: 2026-05-23
+    description: |
+      Many Brazilian e-commerce sites offer free shipping within "Grande São
+      Paulo" (or similar metro area) bypassing Correios. The boundary is
+      typically a list of 30-40 explicit CEP ranges, not a single rectangle.
+      When porting between systems: copy the ranges LITERALLY (don't try to
+      generalize or compress; they're business rules) and apply BEFORE calling
+      Correios so you can short-circuit when applicable.
+      Also serves as a fallback when Correios API is down: SP customers still
+      get an answer ("Frete Grátis disponível") without depending on the API.
+    example_good: |
+      const ranges = [[1000000, 1599999], [2000000, 2999999], ...]; // literal copy
+      const isInRange = ranges.some(([s,e]) => cepNumber >= s && cepNumber <= e);
+    related: [correios-bearer-token-cache]
+    tags: [correios, shipping, business-logic, fallback]

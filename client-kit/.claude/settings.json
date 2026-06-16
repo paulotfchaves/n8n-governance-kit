@@ -1,0 +1,44 @@
+{
+  "$comment": "n8n-ops-kit — bloqueio fisico de governanca. DELETEs irreversiveis em deny (so via passo deliberado/UI). Demais mutacoes em ask. Hook audita TODA mutacao (pre e post). Token/URL vivem em settings.local.json (env), nao aqui.",
+  "permissions": {
+    "ask": [
+      "mcp__n8n-native__update_workflow",
+      "mcp__n8n-native__publish_workflow",
+      "mcp__n8n-native__unpublish_workflow",
+      "mcp__n8n-native__execute_workflow",
+      "mcp__n8n-native__archive_workflow",
+      "mcp__n8n-api__n8n_create_workflow",
+      "mcp__n8n-api__n8n_update_workflow",
+      "mcp__n8n-api__n8n_activate_workflow",
+      "mcp__n8n-api__n8n_deactivate_workflow",
+      "mcp__n8n-api__n8n_execute_workflow",
+      "mcp__n8n-api__n8n_trigger_webhook",
+      "mcp__n8n-api__n8n_create_credential",
+      "Bash(git push:*)",
+      "Bash(gh pr create:*)",
+      "Bash(gh pr merge:*)"
+    ],
+    "deny": [
+      "mcp__n8n-api__n8n_delete_workflow",
+      "mcp__n8n-api__n8n_delete_credential"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "mcp__n8n-native__update_workflow|mcp__n8n-native__publish_workflow|mcp__n8n-native__unpublish_workflow|mcp__n8n-native__execute_workflow|mcp__n8n-native__archive_workflow|mcp__n8n-api__n8n_create_workflow|mcp__n8n-api__n8n_update_workflow|mcp__n8n-api__n8n_activate_workflow|mcp__n8n-api__n8n_deactivate_workflow|mcp__n8n-api__n8n_execute_workflow|mcp__n8n-api__n8n_trigger_webhook|mcp__n8n-api__n8n_create_credential",
+        "hooks": [
+          { "type": "command", "command": "bash .claude/hooks/audit-n8n-mutation.sh pre" }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "mcp__n8n-native__update_workflow|mcp__n8n-native__publish_workflow|mcp__n8n-native__unpublish_workflow|mcp__n8n-native__execute_workflow|mcp__n8n-native__archive_workflow|mcp__n8n-api__n8n_create_workflow|mcp__n8n-api__n8n_update_workflow|mcp__n8n-api__n8n_activate_workflow|mcp__n8n-api__n8n_deactivate_workflow|mcp__n8n-api__n8n_execute_workflow|mcp__n8n-api__n8n_trigger_webhook|mcp__n8n-api__n8n_create_credential",
+        "hooks": [
+          { "type": "command", "command": "bash .claude/hooks/audit-n8n-mutation.sh post" }
+        ]
+      }
+    ]
+  }
+}

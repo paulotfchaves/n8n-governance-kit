@@ -1,0 +1,327 @@
+# SANITIZED 2026-06-16: tenant data -> placeholders; contexto tecnico preservado
+# Z-API (WhatsApp BR provider) — learnings
+# Validated against instance {{CREDENTIAL_ID}} ({{CLIENT}})
+
+learnings:
+  - id: zapi-send-image-webp-render
+    title: send-image with .webp URL returns 200 but renders inconsistently
+    category: api
+    subcategory: z-api
+    severity: medium
+    status: validated
+    source_codebase: {{CLIENT}}
+    validated_date: 2026-05-22
+    description: |
+      Z-API /send-image accepts .webp URLs and returns statusCode 200 with messageId,
+      but downstream WhatsApp clients may render the image inconsistently (some show
+      as attachment instead of inline image, particularly older Android builds).
+      Nuvemshop CDN serves identical content under .jpg extension — normalize URL.
+    example_bad: |
+      jsonBody: { image: "https://acdn-us.mitiendanube.com/.../photo.webp" }
+    example_good: |
+      const normalize = (u) => u && u.replace(/\.webp(\?|$)/i, '.jpg$1');
+      jsonBody: { image: normalize(image_url) }
+      # And keep original as fallback for retry
+    workaround: |
+      Dual-shot delivery: first call with .jpg, if response.statusCode >= 400 OR
+      response.body.error → retry with original .webp URL.
+    related: [zapi-send-image-ghost-200, zapi-reply-to-messageid]
+    tags: [whatsapp, image, rendering]
+
+  - id: zapi-send-image-ghost-200
+    title: send-image with empty `image` field returns ghost 200 (no actual send)
+    category: api
+    subcategory: z-api
+    severity: high
+    status: validated
+    source_codebase: {{CLIENT}}
+    validated_date: 2026-05-22
+    description: |
+      If you POST send-image with image="" (empty string), Z-API STILL returns
+      statusCode 200 with a real-looking messageId, but nothing arrives at the
+      customer. Silent failure. Always validate image_url is non-empty BEFORE
+      calling send-image; short-circuit to an error response instead.
+    workaround: |
+      Add IF "Image URL Valid?" guard before HTTP call:
+      conditions: $('Extract Image URL').first().json.image_url notEmpty
+      If empty: return error_code "image_url_missing"
+    related: [zapi-send-image-webp-render]
+    tags: [whatsapp, image, defensive-coding, silent-failure]
+
+  - id: zapi-reply-to-messageid
+    title: send-text supports reply-to via optional `messageId` field
+    category: api
+    subcategory: z-api
+    severity: low
+    status: validated
+    source_codebase: {{CLIENT}}
+    validated_date: 2026-05-22
+    description: |
+      To make WhatsApp render outbound as "replying to" a specific inbound message,
+      include `messageId` (provider_message_id of inbound) in send-text body. Z-API
+      maps to WhatsApp's quoted-reply UX.
+      Only useful for the FIRST outbound chunk; subsequent chunks should not include
+      it to avoid all chunks visually "replying" to the same inbound (noise).
+    example_good: |
+      jsonBody: JSON.stringify(Object.assign(
+        { phone, message },
+        chunk_index === 0 && inbound_message_id ? { messageId: inbound_message_id } : {}
+      ))
+    tags: [whatsapp, reply-to, ux]
+
+  - id: zapi-chat-tags
+    title: WhatsApp Business tags via PUT /chats/{phone}/tags/{tag_id}/add
+    category: api
+    subcategory: z-api
+    severity: critical
+    status: validated
+    source_codebase: {{CLIENT}}
+    validated_date: 2026-06-10
+    description: |
+      Z-API exposes WhatsApp Business chat tags (etiquetas) for routing/triage, assigned
+      numeric IDs. Tags CAN be created via API (no need to pre-create in the UI), but the
+      create endpoint lives under /business/, NOT /tags. PUT /add adds a tag to a chat;
+      PUT /remove removes. Without tagging, human agents have no signal a handoff arrived.
+      Requires a CONNECTED account (GET/POST against tags on a disconnected instance →
+      "You need to be connected with whatsapp"). WhatsApp Business account required
+      (isBusiness:true via GET /device); a fresh account only has the default filters
+      (Não lidas / Favoritos / Grupos) until custom labels are created.
+    example_good: |
+      # CREATE a tag (TRAP: POST /tags → 405; correct path is /business/create-tag):
+      POST  /instances/{inst}/token/{token}/business/create-tag   body {name, color}  → {id: "4"}
+      # LIST all tags:
+      GET   /instances/{inst}/token/{token}/tags                  → [{id,name,color,colorHex}]
+      # AVAILABLE colors:
+      GET   /instances/{inst}/token/{token}/business/tags/colors
+      # EDIT a tag:
+      POST  /instances/{inst}/token/{token}/business/edit-tag/{tagId}   body {name, color}
+      # DELETE a tag:
+      DELETE /instances/{inst}/token/{token}/business/tag/{tagId}
+      # ASSIGN/REMOVE on a chat:
+      PUT   /instances/{inst}/token/{token}/chats/{phone}/tags/{tagId}/add
+      PUT   /instances/{inst}/token/{token}/chats/{phone}/tags/{tagId}/remove
+      headers (all): { Client-Token: <client_token>, Content-Type: application/json }
+    gotcha: |
+      Authoritative endpoint paths are NOT in the rendered docs text (.md / WebFetch /
+      crawler all miss them — they're in a client-side widget). The full openapi.json at
+      developer.z-api.io/api-reference/openapi.json is only a 2-path stub. The REAL paths
+      are embedded in the page HTML's data script: curl the raw HTML of the doc page and
+      grep for "(POST|PUT|GET|DELETE) /instances/{instanceId}/token/{token}/...". That is
+      how /business/create-tag was recovered after POST /tags kept returning 405.
+    workaround: |
+      Call the /add in the handoff workflow IMMEDIATELY after Send Customer Confirmation,
+      in parallel with DB logging. Mark onError: continueRegularOutput so a tag failure
+      doesn't block the handoff record. Persist created tag IDs in a config table.
+    related: [zapi-instance-token-pattern]
+    tags: [whatsapp, business, routing, handoff, etiquetas, create-tag]
+
+  - id: zapi-instance-token-pattern
+    title: Z-API URL pattern always /instances/{instance}/token/{token}/...
+    category: api
+    subcategory: z-api
+    severity: info
+    status: validated
+    source_codebase: {{CLIENT}}
+    validated_date: 2026-05-22
+    description: |
+      All Z-API endpoints follow the same prefix:
+      https://api.z-api.io/instances/{INSTANCE_ID}/token/{INSTANCE_TOKEN}/<resource>
+      Plus an additional Client-Token header. Three secrets total per instance.
+      Easy to mix up — store all three together in a single credential.
+    tags: [whatsapp, auth, url-pattern]
+
+  - id: zapi-payload-fields
+    title: Z-API inbound webhook payload schema (ReceivedCallback)
+    category: api
+    subcategory: z-api
+    severity: info
+    status: validated
+    source_codebase: {{CLIENT}}
+    validated_date: 2026-05-21
+    description: |
+      When Z-API delivers an inbound WhatsApp message, the webhook body has these
+      top-level fields (relevant subset):
+        - phone: customer's WhatsApp ID (e.g. "5511999999999")
+        - messageId: provider_message_id (Z-API unique ID, use for reply-to)
+        - text.message: actual text body
+        - type: "ReceivedCallback"
+        - instanceId, connectedPhone: routing
+        - momment: timestamp in ms (typo intentional in Z-API)
+        - chatName, senderName: display name
+        - fromMe, isGroup, broadcast, forwarded, fromApi: booleans for filtering
+        - isEdit, isNewsletter, waitingMessage: misc flags
+    tags: [whatsapp, webhook, schema]
+
+# Update protocol
+# - When a new Z-API behavior is discovered (real failure or new feature), add entry here.
+# - Re-validate annually or when Z-API publishes a major changelog.
+# - Remove deprecated entries (don't keep stale).
+
+  - id: zapi-all-webhooks-fromme-echo-loop
+    title: Enabling all Z-API webhooks (notify-sent-by-me) echoes the bot's own sends → loop
+    category: api
+    subcategory: z-api
+    severity: critical
+    status: validated
+    source_codebase: {{CLIENT}}
+    validated_date: 2026-05-30
+    description: |
+      Z-API webhook config has separate URLs per event: "Ao receber" (received),
+      "Ao enviar" (sent), message status, delivery, presence, connect/disconnect,
+      plus a "Notificar as enviadas por mim também" toggle. If you point them all to
+      the SAME inbound webhook and enable notify-sent-by-me, the inbound starts
+      receiving:
+        - MessageStatusCallback / DeliveryCallback / PresenceChatCallback / Connected
+          / Disconnected — no message content.
+        - The bot's OWN API sends echoed back as ReceivedCallback with fromMe:true,
+          fromApi:true (and the message text). If the agent has no fromMe guard it
+          PROCESSES its own messages → replies to itself → loop/spam to the customer.
+        - The human agent's messages typed in WhatsApp: fromMe:true, fromApi:false.
+    workaround: |
+      Guard right after payload normalization, BEFORE any AI/orchestrator call:
+        - fromMe === true && fromApi === true  -> DROP (bot echo; do not store, the
+          Formatter already logs the bot's outbound).
+        - fromMe === true && fromApi !== true  -> log as human-agent message
+          (direction='outbound' + raw_payload.source='human_agent' since the
+          isaque_messages direction CHECK only allows inbound/outbound), NO AI.
+        - fromMe === false -> normal customer flow.
+      No fromMe path may reach the orchestrator → loop impossible. Content-less
+      events (status/presence/delivery/connect) are caught by the "no recognized
+      content" skip. The human-agent capture is the upside (full transcript of
+      handed-off conversations, which were previously invisible).
+    related: [zapi-payload-fields, zapi-chat-tags]
+    tags: [whatsapp, webhook, fromMe, loop, human-agent, defensive-coding]
+
+  - id: zapi-enqueue-disabled-when-disconnected
+    title: Sending to a disconnected instance returns 200-with-error ("Enqueue message is disabled"); n8n neverError masks it as success
+    category: api
+    subcategory: z-api
+    severity: critical
+    status: validated
+    source_codebase: whatsapp-sdr-ptbr
+    validated_date: 2026-06-11
+    description: |
+      When a Z-API instance loses its WhatsApp session (phone offline / session expired /
+      logged out), send-text/send-image/send-document do NOT enqueue. The HTTP call
+      returns a body like:
+        {"error":"Enqueue message is disabled for this instance when whatsapp is
+         disconnected. You can update this setting on instance configuration."}
+      or {"error":"You need to be connected with whatsapp"}.
+      This is anti-ban behaviour (queueing on an offline chip risks a ban), so the message
+      is DROPPED, not held. The n8n HTTP Request node doing the send usually carries
+      options.response.neverError=true (so a normal connected-state error doesn't fail the
+      run) — which means the execution is marked SUCCESS while nothing was delivered. In a
+      real incident an outbound cadence AND a daily-report both ran "green" for ~27h while
+      WhatsApp was down and every inbound webhook stopped firing. No alert fired.
+    example_bad: |
+      // send node: neverError true, no delivery check -> silent loss when disconnected
+      options: { response: { response: { neverError: true } } }
+    example_good: |
+      // right after the send node, assert delivery and raise on disconnect
+      const r = $json;
+      if (!r.messageId && !r.zaapId) {
+        throw new Error('ZAPI_DISCONNECTED: ' + JSON.stringify(r)); // -> errorWorkflow -> alert
+      }
+    workaround: |
+      1) Guard every Z-API send: messageId/zaapId present = delivered; absent (or error
+         contains "disconnected"/"connected with whatsapp") = NOT delivered.
+      2) Route that failure to the workflow's errorWorkflow so a human is alerted —
+         neverError alone produces a false "success" and nobody notices.
+      3) On reconnect, inbound messages received during the outage are NOT replayed to the
+         webhook. Reconcile from the WhatsApp side (chats with unread) or re-inject the
+         missed messages into the inbound webhook manually to let the bot answer.
+    related: [zapi-send-image-ghost-200, zapi-payload-fields]
+    tags: [whatsapp, z-api, disconnected, neverError, silent-failure, delivery-guard, monitoring]
+
+  - id: zapi-send-document-extension-in-path
+    title: send-document puts the file extension in the URL PATH, not the body
+    category: api
+    subcategory: z-api
+    severity: medium
+    status: validated
+    source_codebase: orion-whatsapp-concierge
+    validated_date: 2026-06-12
+    description: |
+      Outbound documents use POST {base}/send-document/{extension} — the extension
+      (pdf, xlsx, docx, ...) is a PATH segment, NOT a body field. Body:
+      { phone, document, fileName, caption }. `document` accepts a public URL OR a
+      base64 data URI ("data:application/pdf;base64,..."). Validated live: a public
+      URL in `document` returned {zaapId, messageId, id} and delivered the file.
+      Images use a DIFFERENT endpoint with no extension in the path:
+      POST {base}/send-image with body { phone, image, caption }.
+    workaround: |
+      - Route by extension: jpg/jpeg/png/webp/gif -> /send-image; everything else
+        -> /send-document/{ext}. Derive ext from filename/URL (strip ?query/#hash,
+        take last .ext); default 'pdf' for documents when unknown.
+      - Same ghost-200 guard as send-image: assert the URL is non-empty before the
+        call (empty document/image returns 200 with no real send). After the call,
+        treat missing messageId/zaapId as NOT delivered (see zapi-enqueue-disabled).
+      - Recipient `phone` MUST be deterministic — never sourced from an LLM
+        (wrong recipient = data leak). When an AI agent decides to send a file,
+        emit a marker the deterministic parent parses, and do the send on a regular
+        executeWorkflow boundary. See n8n KB n8n-toolworkflow-boundary-bidirectional-block.
+    related: [zapi-send-image-ghost-200, zapi-send-image-webp-render, zapi-enqueue-disabled-when-disconnected]
+    tags: [whatsapp, z-api, send-document, document, media, outbound]
+
+  - id: zapi-inbound-audio-content-type-breaks-stt
+    title: Inbound audio.audioUrl storage serves unreliable content-type — STT that forwards it breaks silently
+    category: api
+    subcategory: z-api
+    severity: critical
+    status: validated
+    source_codebase: orion-n8n-sdr
+    validated_date: 2026-06-12
+    description: |
+      Z-API inbound voice notes arrive as body.audio.audioUrl pointing to a temp
+      storage bucket. The bucket's Content-Type header is NOT guaranteed to be a
+      mime that downstream transcription models accept. Reproduced live: an OGG
+      file served as `application/ogg` sent to Gemini generateContent (inlineData
+      mimeType passthrough) returns 400 "Unsupported MIME type: application/ogg";
+      the same audio as `audio/mpeg` transcribes perfectly. WhatsApp voice notes
+      are always OGG/Opus, but the bucket may say application/ogg,
+      application/octet-stream, etc. Failure is INTERMITTENT (depends on storage),
+      so the pipeline "works in tests" and dies in production. With the n8n HTTP
+      node set to neverError:true, the STT failure becomes a silent {error} object,
+      the agent receives an EMPTY message for the lead's turn, and replies as if
+      the lead sent nothing (e.g. asks the lead to "send the audio" they already
+      sent — observed twice in a row on a real high-value lead).
+    workaround: |
+      - In the STT service, NEVER forward the storage content-type to the model.
+        Normalize: if header mime is not in the model's supported list
+        (audio/ogg, audio/mpeg, audio/mp3, audio/wav, audio/flac, audio/aac),
+        default to audio/ogg (WhatsApp voice is always OGG/Opus).
+      - Add retryOnFail to the STT HTTP node.
+      - Defense in depth at the message-assembly layer: if audio_url is present
+        and the transcript is empty, inject an explicit placeholder
+        '[lead sent an audio that could not be transcribed]' instead of '' and
+        add a prompt rule: acknowledge the audio did not come through and ask
+        for text — never act as if nothing arrived.
+    related: [zapi-send-image-ghost-200, zapi-enqueue-disabled-when-disconnected]
+    tags: [whatsapp, z-api, audio, stt, transcription, gemini, mime, inbound, voice]
+
+  - id: zapi-chat-messages-broken-multidevice
+    title: Z-API chat-messages (chat history) returns "Does not work in multi device version"
+    category: api
+    subcategory: z-api
+    severity: medium
+    status: validated
+    source_codebase: orion-n8n-sdr
+    validated_date: 2026-06-13
+    description: |
+      GET {base}/chat-messages/{phone} (fetch a chat's message history) returns
+      {"error":"Does not work in multi device version"} — the endpoint is dead on
+      the current WhatsApp multi-device architecture. This means you CANNOT recover
+      a past inbound media file (voice note / image) through the Z-API history API
+      after the webhook temp-file URL has expired. Combined with: (1) the inbound
+      audio.audioUrl is a short-lived temp file (hours), and (2) n8n execution
+      retention is only ~2-3 days, a media message that failed to process at receive
+      time is effectively unrecoverable via API once those windows pass.
+    workaround: |
+      - The media still lives in the WhatsApp account itself. Recover manually by
+        opening WhatsApp Web/Desktop linked to the Z-API instance and listening to /
+        downloading the message from the chat thread directly.
+      - Prevention beats recovery: make receive-time processing robust (retry STT,
+        normalize mime, placeholder fallback) so the transcript is captured the
+        first time. See zapi-inbound-audio-content-type-breaks-stt.
+    related: [zapi-inbound-audio-content-type-breaks-stt, zapi-enqueue-disabled-when-disconnected]
+    tags: [whatsapp, z-api, chat-messages, history, media, recovery, multi-device]

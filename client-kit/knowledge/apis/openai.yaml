@@ -1,0 +1,127 @@
+# SANITIZED 2026-06-16: tenant data -> placeholders; contexto tecnico preservado
+# OpenAI / LLM specifics — learnings from production use
+# Mostly gpt-5 via n8n LangChain Agent
+
+learnings:
+  - id: gpt-5-no-temperature-param
+    title: BOTH gpt-5 AND gpt-5-mini reject `temperature` parameter
+    category: api
+    subcategory: openai
+    severity: high
+    status: validated
+    source_codebase: {{CLIENT}}
+    validated_date: 2026-05-25
+    description: |
+      Neither gpt-5 nor gpt-5-mini accepts `options.temperature` in n8n LangChain
+      Agent calls. With temperature set explicitly:
+        - Error: "Unsupported parameter: 'temperature' is not supported with this model"
+        - HTTP 500 "Bad request - please check your parameters" surfaced by n8n
+      Gotcha: setting temperature=1.0 may APPEAR to work (silent default match) but
+      any other explicit value (0.6, 0.4, 0.1) fails. Cannot tune temperature on
+      gpt-5 family — period.
+      (Previous note claiming gpt-5-mini accepts temperature was INCORRECT,
+      validated 2026-05-25 with direct API rejection.)
+    workaround: |
+      Omit `temperature` entirely from `options:{}` for gpt-5/gpt-5-mini. The
+      only knob you have is the system prompt. If you NEED temperature control,
+      use gpt-4o-mini or older models.
+    tags: [openai, gpt-5, gpt-5-mini, params]
+
+  - id: gpt-5-conservative-by-default
+    title: gpt-5 prefers asking qualifying questions over calling tools
+    category: api
+    subcategory: openai
+    severity: high
+    status: validated
+    source_codebase: {{CLIENT}}
+    validated_date: 2026-05-22
+    description: |
+      Out of the box, gpt-5 is more "polite" than gpt-4: when a tool could be
+      called with partial info, gpt-5 tends to ask the user for more details
+      first ("É de Jiu-Jitsu ou Judô?") instead of just calling the tool with
+      what it has. Long philosophical prompts ("ALWAYS use tools first") do NOT
+      fix this. What works: explicit MANDATORY/NEVER rules CITING THE TOOL BY
+      EXACT TECHNICAL NAME, plus literal positive AND negative few-shot examples
+      that include the trigger words.
+    example_good: |
+      **MANDATORY:**
+      1. SEMPRE chame `nuvemshop_search_products` ANTES de fazer perguntas de
+         qualificação quando o cliente mencionar produto, modelo, cor, tamanho,
+         "manda opções", "quero comparar", "modelos diferentes". Refine
+         DEPOIS de ver o resultado.
+    example_bad: |
+      ## GATE 1: TENTAR TOOL
+        Se há ferramenta que responde isso, chame primeiro.
+      # → gpt-5 ignores; treats as suggestion.
+    related: [gpt-5-tool-arg-packing]
+    tags: [openai, gpt-5, prompt-engineering, conservative]
+
+  - id: gpt-5-tool-arg-packing
+    title: gpt-5 with multiple $fromAI fields may pack all args into single string
+    category: api
+    subcategory: openai
+    severity: high
+    status: validated
+    source_codebase: {{CLIENT}}
+    validated_date: 2026-05-22
+    description: |
+      When a toolWorkflow exposes multiple $fromAI(...) parameters (e.g. image_url
+      AND caption AND whatsapp_id), gpt-5 sometimes packs them into a single string
+      like "image_url=https://...; caption=Foo; whatsapp_id=123" and assigns it to
+      the FIRST parameter. The other parameters arrive as null in the sub-workflow.
+    workaround: |
+      Minimize $fromAI surface — declare ONLY parameters the LLM actually needs to
+      fill (search query, customer message, reason). Static fields (conv_id, msg_id,
+      tool_call_id) use $node["Orchestrator Trigger"].json.X — even though THIS has
+      its own pitfall (see n8n.yaml propagation), at least it doesn't confuse the LLM.
+    related: [n8n-toolworkflow-input-mapping, n8n-toolworkflow-static-fields]
+    tags: [openai, gpt-5, tool-call, langchain]
+
+  - id: gpt-5-input-key-magic
+    title: $fromAI("query", ...) auto-receives single-arg agent calls
+    category: api
+    subcategory: openai
+    severity: medium
+    status: validated
+    source_codebase: {{CLIENT}}
+    validated_date: 2026-05-22
+    description: |
+      When the LLM calls a tool with one argument as plain string, n8n's
+      LangChain wrapper passes it as { input: "<value>" }. The $fromAI() in
+      workflowInputs.value reads from the agent's tool-call args dict.
+      Empirically: $fromAI("query", ...) reliably receives the input value, but
+      $fromAI("product_name") or $fromAI("order_number") return null even when
+      the agent passed a value. Use "query" or duplicate-declare (both "input"
+      and "query") to be safe.
+    related: [gpt-5-tool-arg-packing]
+    tags: [openai, gpt-5, langchain, magic-keys]
+
+  - id: gpt-5-reasoning-effort-low-degrades-tool-args
+    title: reasoningEffort=low cuts gpt-5 latency but degrades tool-arg accuracy
+    category: api
+    subcategory: openai
+    severity: high
+    status: validated
+    source_codebase: {{CLIENT}}
+    validated_date: 2026-05-29
+    description: |
+      n8n lmChatOpenAi v1.3 exposes options.reasoningEffort (low|medium|high, default
+      medium) for gpt-5/o-series. Setting "low" dramatically cuts latency: a no-tool
+      conversational turn dropped to ~3s (full 25KB system prompt), a handoff turn to ~6s.
+      BUT it measurably DEGRADES tool-argument accuracy: with low reasoning the agent
+      reused a STALE product_name from earlier conversation memory instead of the product
+      asked for in the current turn — sending the WRONG product photo (asked "DK preto
+      adulto", got "kids azul infantil"). At medium reasoning the same flows pick the
+      correct product. Latency is ~100% LLM inference (tools <300ms, pg memory ~12ms);
+      it scales with number of tool round-trips (each tool call = +1 LLM call ~3-6s).
+    example_good: |
+      # keep default medium for agents that must pick correct tool args from context
+      options: {}                      # = reasoningEffort medium
+    workaround: |
+      Do NOT lower reasoningEffort for tool-heavy agents that resolve args from
+      conversation context (product selection, recipient, ids). If latency matters,
+      prefer: (1) trim the system prompt (processed every call), (2) reduce tool
+      round-trips, (3) shrink memory contextWindowLength. Always A/B in an isolated
+      TEST copy and check tool-arg correctness, not just latency, before prod.
+    related: [gpt-5-conservative-by-default, gpt-5-tool-arg-packing]
+    tags: [openai, gpt-5, latency, reasoning-effort, tool-call, n8n]

@@ -1,0 +1,21 @@
+# SANITIZED 2026-06-16: tenant data -> placeholders; contexto tecnico preservado
+# Auto-generated index for ~/.claude/knowledge-base/platforms/
+# Use this to grep for relevant entries; load full file for details.
+
+domain: platforms
+files:
+  - file: n8n.yaml
+    entries:
+    - n8n-postgres-queryreplacement-csv
+    - n8n-node-syntax-not-callable
+    - n8n-set-node-cross-branch-first-fails
+    - n8n-toolworkflow-static-fields
+    - n8n-toolworkflow-input-mapping
+    - n8n-memory-subnode-session-key-syntax
+    - n8n-memory-langchain-table-schema
+    - n8n-on-delete-cascade-essential
+    - n8n-formatter-chunk-by-double-newline
+    - n8n-formatter-preserve-urls
+    - n8n-public-api-no-execute-endpoint
+    - n8n-update-workflow-strict-settings
+    - n8n-handoff-needs-z-api-tag

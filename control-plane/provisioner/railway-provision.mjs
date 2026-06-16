@@ -1,0 +1,191 @@
+// railway-provision.mjs — provisiona n8n (queue: n8n + worker + postgres + redis) na conta
+// Railway DO LEIGO, a partir do token dele. Adaptado de cliente-b/plataforma (prova em produção),
+// generalizado: workspace descoberto do token (não hardcoded), domínio Railway gerado (sem Cloudflare),
+// sem Z-API/Nuvemshop.
+//
+// Uso (token NUNCA via argv — fica em ps/history; lê de env ou stdin):
+//   RAILWAY_TOKEN=xxx node railway-provision.mjs --name "Cliente X" [--workspace-id <id>] [--dry-run]
+//   echo "$RAILWAY_TOKEN" | node railway-provision.mjs --name "Cliente X"     # via stdin
+//   (em produção, o worker chama a função provision({token,...}) in-process — argv nunca envolvido)
+//
+// ⚠️ SMOKE TEST PENDENTE: as chamadas GraphQL abaixo replicam as mutations que o genio usa hoje, MAS
+// precisam de uma rodada real contra uma conta Railway antes de produção. Pontos marcados [VERIFY].
+// Run real exige a flag --i-confirmed-smoke-tested (ou env SMOKE_TESTED=1). --dry-run sempre liberado.
+
+const GQL = 'https://backboard.railway.com/graphql/v2';
+const TEMPLATE_CODE = 'n8n-with-workers';
+const TEMPLATE_ID = 'f5053e64-b965-4cb5-bba6-cd4b49c6b04c'; // [VERIFY] template público n8n queue
+const NAME_MATCH = { primary: /^(primary|n8n)$/i, worker: /worker/i, postgres: /postgres/i, redis: /redis/i };
+
+const slugify = (s) => String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
+  .replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '').slice(0, 40) || 'cliente';
+
+async function gql(token, query, variables) {
+  const res = await fetch(GQL, {
+    method: 'POST',
+    headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+    body: JSON.stringify({ query, variables }),
+  });
+  const body = await res.json();
+  if (body.errors) throw new Error('Railway GraphQL: ' + JSON.stringify(body.errors));
+  return body.data;
+}
+
+// [VERIFY] schema da query de workspace — confirmar via skill railway antes do 1o run real.
+async function resolveWorkspace(token, override) {
+  if (override) return override;
+  const d = await gql(token, `query{me{workspaces{edges{node{id name}}}}}`);
+  const ws = d?.me?.workspaces?.edges?.map((e) => e.node) || [];
+  if (ws.length === 0) throw new Error('Token sem workspace acessível — gere um Account Token.');
+  return ws[0].id; // 1 workspace = usa ele; múltiplos = passe --workspace-id
+}
+
+async function createProject(token, workspaceId, name) {
+  const d = await gql(token,
+    `mutation($i:ProjectCreateInput!){projectCreate(input:$i){id primaryEnvironmentId}}`,
+    { i: { name, workspaceId, defaultEnvironmentName: 'production' } });
+  return { projectId: d.projectCreate.id, environmentId: d.projectCreate.primaryEnvironmentId };
+}
+
+async function deployTemplate(token, projectId, environmentId) {
+  const tpl = await gql(token, `query($c:String!){template(code:$c){serializedConfig}}`, { c: TEMPLATE_CODE });
+  await gql(token,
+    `mutation($i:TemplateDeployV2Input!){templateDeployV2(input:$i){projectId workflowId}}`,
+    { i: { templateId: TEMPLATE_ID, serializedConfig: tpl.template.serializedConfig, projectId, environmentId } });
+}
+
+async function discoverServices(token, projectId) {
+  const d = await gql(token, `query($p:String!){project(id:$p){services{edges{node{id name}}}}}`, { p: projectId });
+  const nodes = d.project.services.edges.map((e) => e.node);
+  const out = {};
+  for (const [key, rx] of Object.entries(NAME_MATCH)) {
+    const hit = nodes.find((n) => rx.test(n.name));
+    if (hit) out[key] = hit.id;
+  }
+  return out;
+}
+
+async function pollDeploy(token, projectId, environmentId, serviceId, { tries = 72, waitMs = 10000 } = {}) {
+  const q = `query($p:String!,$e:String!,$s:String!){deployments(first:1,input:{projectId:$p,environmentId:$e,serviceId:$s}){edges{node{status}}}}`;
+  for (let i = 0; i < tries; i++) {
+    const d = await gql(token, q, { p: projectId, e: environmentId, s: serviceId });
+    const status = d.deployments.edges[0]?.node?.status || 'PENDING';
+    if (status === 'SUCCESS') return status;
+    if (['FAILED', 'CRASHED', 'REMOVED'].includes(status)) throw new Error('Deploy ' + status);
+    await new Promise((r) => setTimeout(r, waitMs));
+  }
+  throw new Error('Deploy timeout');
+}
+
+// Rollback: remove o projeto se o provisionamento falhar no meio (não deixa lixo na conta do leigo).
+async function deleteProject(token, projectId) {
+  try { await gql(token, `mutation($i:String!){projectDelete(id:$i)}`, { i: projectId }); } catch { /* best-effort */ }
+}
+
+// [VERIFY] mint da API key do n8n. O fluxo ativo (client-kit/.mcp.json) precisa de N8N_TOKEN (API key
+// do n8n), que é DISTINTO do token Railway e NÃO existe numa instância recém-criada. Caminhos:
+//   (a) automático: owner-setup REST (/rest/owner/setup → login → /rest/api-keys) — exige smoke test;
+//   (b) manual: usuário gera em <n8n_url>/settings/api (documentado no install.sh).
+// Por ora retorna null (caminho manual). Implementar (a) quando o smoke test de Railway passar.
+async function mintN8nApiKey(/* n8nUrl */) {
+  return null; // [VERIFY] — ver install.sh para o passo manual enquanto isto não está implementado
+}
+
+// [VERIFY] serviceDomainCreate — domínio gerado pela Railway (xxx.up.railway.app), sem Cloudflare.
+async function createRailwayDomain(token, projectId, environmentId, serviceId) {
+  const d = await gql(token,
+    `mutation($i:ServiceDomainCreateInput!){serviceDomainCreate(input:$i){domain}}`,
+    { i: { environmentId, serviceId } });
+  return d.serviceDomainCreate.domain; // ex: cliente-x-production.up.railway.app
+}
+
+async function setN8nEnv(token, projectId, environmentId, serviceId, host) {
+  const url = `https://${host}`;
+  const vars = {
+    N8N_EDITOR_BASE_URL: url, WEBHOOK_URL: url, N8N_HOST: host, N8N_PROTOCOL: 'https',
+    N8N_TRUST_PROXY: 'true', GENERIC_TIMEZONE: 'America/Sao_Paulo', N8N_DEFAULT_LOCALE: 'pt-BR',
+    N8N_DIAGNOSTICS_ENABLED: 'false', N8N_VERSION_NOTIFICATIONS_ENABLED: 'false',
+    N8N_HIRING_BANNER_ENABLED: 'false', N8N_PERSONALIZATION_ENABLED: 'false',
+  };
+  for (const [name, value] of Object.entries(vars)) {
+    await gql(token, `mutation($i:VariableUpsertInput!){variableUpsert(input:$i)}`,
+      { i: { projectId, environmentId, serviceId, name, value } });
+  }
+}
+
+export async function provision({ token, name, workspaceId, dryRun = false, smokeTested = false, log = console.log }) {
+  if (!name) throw new Error('--name obrigatório');
+  if (!dryRun && !token) throw new Error('RAILWAY_TOKEN obrigatório (via env RAILWAY_TOKEN ou stdin)');
+  const slug = slugify(name);
+  log(`▶ Provisionando "${name}" (slug: ${slug})`);
+
+  if (dryRun) {
+    log('  [DRY-RUN] plano (nada será executado):');
+    log('   1. resolveWorkspace(token)' + (workspaceId ? ` = ${workspaceId} (manual)` : ' (descobre do token)'));
+    log(`   2. projectCreate { name: "${name}" }`);
+    log(`   3. templateDeployV2 { code: "${TEMPLATE_CODE}" }  → n8n + worker + postgres + redis`);
+    log('   4. poll deploy do primary até SUCCESS (≤12min)');
+    log('   5. serviceDomainCreate(primary) → URL pública .up.railway.app');
+    log('   6. variableUpsert N8N_EDITOR_BASE_URL/WEBHOOK_URL/... + redeploy');
+    log('   7. mintN8nApiKey() → n8n_token (stub; hoje retorna null → passo manual em /settings/api)');
+    log('   → retorna { n8n_url, n8n_token }; o instalador grava em .claude/settings.local.json');
+    return { dryRun: true, slug };
+  }
+
+  // Guard: não roda mutations reais até o smoke test contra a Railway ter passado.
+  if (!smokeTested) {
+    throw new Error('Run real bloqueado: smoke test pendente. Use --dry-run, ou --i-confirmed-smoke-tested após validar contra uma conta Railway de teste.');
+  }
+
+  const ws = await resolveWorkspace(token, workspaceId);
+  const { projectId, environmentId } = await createProject(token, ws, name);
+  log(`  ✓ projeto ${projectId}`);
+  try {
+    await deployTemplate(token, projectId, environmentId);
+    // poll até os serviços aparecerem, depois o deploy do primary
+    let services = {};
+    for (let i = 0; i < 30 && !services.primary; i++) {
+      services = await discoverServices(token, projectId);
+      if (!services.primary) await new Promise((r) => setTimeout(r, 5000));
+    }
+    if (!services.primary) throw new Error('Serviço primary não apareceu');
+    await pollDeploy(token, projectId, environmentId, services.primary);
+    log('  ✓ n8n deploy SUCCESS');
+    const host = await createRailwayDomain(token, projectId, environmentId, services.primary);
+    await setN8nEnv(token, projectId, environmentId, services.primary, host);
+    log(`  ✓ domínio + env: https://${host}`);
+    const n8nToken = await mintN8nApiKey(`https://${host}`); // null por enquanto → passo manual
+    return {
+      slug, projectId, environmentId, services,
+      n8n_url: `https://${host}`,
+      n8n_token: n8nToken, // se null: usuário gera em <n8n_url>/settings/api (ver install.sh)
+    };
+  } catch (err) {
+    log(`  ✗ falhou (${err.message}) — rollback: removendo projeto ${projectId}`);
+    await deleteProject(token, projectId);
+    throw err;
+  }
+}
+
+// ---- CLI ----
+if (import.meta.url === `file://${process.argv[1]}`) {
+  const args = process.argv.slice(2);
+  const get = (k) => { const i = args.indexOf(k); return i >= 0 ? args[i + 1] : undefined; };
+  const dryRun = args.includes('--dry-run');
+  // token NUNCA via argv: env RAILWAY_TOKEN, ou stdin (pipe). dry-run não precisa.
+  const readStdin = async () => {
+    if (process.stdin.isTTY) return '';
+    let d = ''; for await (const c of process.stdin) d += c; return d.trim();
+  };
+  const token = process.env.RAILWAY_TOKEN || (dryRun ? '' : await readStdin());
+  provision({
+    token,
+    name: get('--name'),
+    workspaceId: get('--workspace-id'),
+    dryRun,
+    smokeTested: args.includes('--i-confirmed-smoke-tested') || process.env.SMOKE_TESTED === '1',
+  }).then((r) => {
+    const safe = { ...r }; delete safe.n8n_token; // nunca imprime segredo
+    console.log('\nOK:', JSON.stringify(safe, null, 2));
+  }).catch((e) => { console.error('ERRO:', e.message); process.exit(1); });
+}

@@ -1,0 +1,177 @@
+# SANITIZED 2026-06-16: tenant data -> placeholders; contexto tecnico preservado
+# Tool design patterns — for LLM function-calling tools
+
+learnings:
+  - id: tool-single-input-name-internal-lookup
+    title: Prefer tools with ONE input (name/identifier); look up details internally
+    category: pattern
+    subcategory: tool-design
+    severity: high
+    status: validated
+    source_codebase: {{CLIENT}}
+    validated_date: 2026-05-22
+    description: |
+      Tools that require the LLM to remember/forward multiple structured fields
+      (image_url, product_id, variant_id) fail more often. LLMs forget, mangle,
+      or pack into the wrong slot.
+      Pattern that works: tool accepts ONE input (product NAME as string), then
+      INSIDE the sub-workflow queries the source-of-truth API to find the
+      details (image_url, variants, etc). Agent only needs to remember/extract
+      the name from prior tool output — much easier.
+    example_good: |
+      # BEFORE (fragile): tool accepts product_id, image_url, caption
+      send_product_image({
+        product_id: 12345,
+        image_url: "https://cdn.../photo.jpg",
+        caption: "Kimono Branco A2"
+      })
+      # → image_url often arrives null because LLM didn't extract it
+
+      # AFTER (robust): tool accepts product_name; looks up internally
+      send_product_image({
+        product_name: "Kimono Bronze Branco"
+      })
+      # Inside sub-workflow:
+      #   HTTP GET /products?q=name → extract images[0].src
+      #   Z-API send-image with looked-up URL
+    related: [n8n-toolworkflow-input-mapping]
+    tags: [tool-design, langchain, robustness]
+
+  - id: tool-multi-mode-by-input-shape
+    title: Single tool with multiple modes based on input shape (e.g. number vs email)
+    category: pattern
+    subcategory: tool-design
+    severity: medium
+    status: validated
+    source_codebase: {{CLIENT}}
+    validated_date: 2026-05-24
+    description: |
+      Real users have heterogeneous data — sometimes they know the order
+      number, sometimes only the email. Don't expose two tools (clutters the
+      schema for the agent); expose ONE tool that detects the input shape and
+      branches:
+        - Input matches email regex → email lookup → return list of recent orders
+        - Input is numeric → number lookup → return single order detail
+      Return a `match_type: "number" | "email" | "none"` field so the agent
+      knows which UX to render (single status vs numbered list).
+    example_good: |
+      // Inside sub-workflow filter code
+      const raw = String(t.input || t.query || '').trim();
+      const isEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(raw);
+      if (isEmail) {
+        const matches = orders.filter(o => o.customer.email.toLowerCase() === raw.toLowerCase())
+                              .sort((a,b) => new Date(b.created_at) - new Date(a.created_at))
+                              .slice(0, 3);
+        return { match_type: matches.length ? 'email' : 'none', orders: matches };
+      } else {
+        const requested = raw.replace(/\D/g, '');
+        const matched = orders.find(o => String(o.number) === requested);
+        return { match_type: matched ? 'number' : 'none', order: matched };
+      }
+    tags: [tool-design, ux, branching]
+
+  - id: tool-guard-before-side-effect
+    title: Always validate input BEFORE the side-effect call (avoid ghost 200)
+    category: pattern
+    subcategory: tool-design
+    severity: high
+    status: validated
+    source_codebase: {{CLIENT}}
+    validated_date: 2026-05-22
+    description: |
+      Many vendor APIs return 200 OK even on semantically invalid requests
+      (e.g. Z-API send-image with empty `image` field returns success). Add
+      explicit IF nodes before the side-effect to short-circuit invalid input:
+        Tool Trigger → Validate → Extract → IF (data valid?) → API call
+                                                             → Error response (if invalid)
+      Without this guard, the agent thinks the action succeeded when nothing
+      happened, and won't retry.
+    example_good: |
+      # In the sub-workflow, BEFORE the HTTP send-image:
+      Image URL Valid? (IF node)
+        leftValue: $('Extract').first().json.image_url
+        operator: notEmpty
+        onTrue → Z-API Send Image
+        onFalse → Set status=error, error_code=image_url_missing → Return
+    related: [zapi-send-image-ghost-200]
+    tags: [tool-design, defensive-coding, validation]
+
+  - id: tool-fallback-with-degraded-status
+    title: Tool fallback returns degraded status + pre-formatted text, never silent
+    category: pattern
+    subcategory: tool-design
+    severity: high
+    status: validated
+    source_codebase: {{CLIENT}}
+    validated_date: 2026-05-23
+    description: |
+      When the primary API path fails (auth expired, timeout, downtime), the
+      tool should:
+        1. Detect failure (statusCode >= 400, body.error, etc)
+        2. Run a fallback path that produces ANY useful response (e.g. partial
+           info, business-rule-only, or honest "instabilidade")
+        3. Return { status: "degraded", error_code: "<reason>",
+                    resposta: "<pre-formatted text>" }
+      Why: lets the agent communicate honestly without inventing — and any
+      latent business rule (e.g. "free shipping for area X") still applies.
+    example_good: |
+      # calcular_frete with Correios 401:
+      Busca Token → onError continueRegularOutput → Token OK?
+        onTrue → Calcula Prazo + Preço → Humaniza (normal)
+        onFalse → FreteGratis Only (Fallback) → check Grande SP from CEP →
+                  Shape Fallback Output ({status: degraded, resposta: <SP msg or
+                  "instabilidade, simule no carrinho">})
+    related: [hallucination-tool-failure-graceful, correios-grande-sp-free-shipping-pattern]
+    tags: [tool-design, fault-tolerance, fallback]
+
+  - id: tool-log-every-call
+    title: Log every tool call to a DB table (input, output, status, duration)
+    category: pattern
+    subcategory: tool-design
+    severity: medium
+    status: validated
+    source_codebase: {{CLIENT}}
+    validated_date: 2026-05-21
+    description: |
+      Add a Postgres "isaque_tool_calls" table (or equivalent) with fields:
+        conversation_id, message_id, tool_name, input (jsonb), output (jsonb),
+        status, error_code, duration_ms, created_at
+      Insert from EVERY branch of EVERY tool sub-workflow (including the
+      fallback path). When the agent does weird things, this log is the
+      single point of truth for "what did the tool actually return?"
+      Skip-on-no-conv-id pattern: if conv_id is null (n8n-toolworkflow-static-fields
+      pitfall), insert a sentinel row with conv_id=null and status=skipped_log.
+    example_good: |
+      const isUuid = v => v && String(v).match(/^[0-9a-f-]{36}$/i);
+      if (!isUuid(t.conversation_id)) {
+        return { json: { sql: "SELECT 1 as skipped_log_no_conv_id" } };
+      }
+      const sql = `INSERT INTO isaque_tool_calls ... RETURNING id`;
+      return { json: { sql } };
+    related: [n8n-toolworkflow-static-fields]
+    tags: [tool-design, observability, logging]
+
+  - id: tool-dual-shot-delivery
+    title: For media/delivery side effects, dual-shot with fallback format
+    category: pattern
+    subcategory: tool-design
+    severity: medium
+    status: validated
+    source_codebase: {{CLIENT}}
+    validated_date: 2026-05-22
+    description: |
+      When sending media (image, video, audio) to clients with rendering quirks
+      (WhatsApp, Telegram), prepare TWO URLs (normalized + original) and use a
+      retry path:
+        Send with normalized URL → IF response 4xx OR body.error
+                                  → Send with fallback URL
+      Costs almost nothing on happy path; saves silent failures when the
+      normalized URL doesn't render on a specific client.
+    example_good: |
+      const normalize = u => u && u.replace(/\.webp(\?|$)/i, '.jpg$1');
+      const image_url = normalize(rawUrl);
+      const image_url_fallback = rawUrl;
+      # ... Z-API Send Image (normalized) → Z-API Send Failed? IF →
+      #     onTrue: Z-API Send Retry (Fallback URL)
+    related: [zapi-send-image-webp-render]
+    tags: [tool-design, dual-shot, media-delivery]

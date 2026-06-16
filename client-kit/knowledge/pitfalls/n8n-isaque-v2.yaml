@@ -1,0 +1,190 @@
+# SANITIZED 2026-06-16: tenant data -> placeholders; contexto tecnico preservado
+# Isaque V2 ({{CLIENT}}) — consolidated pitfalls index
+# Comprehensive record of 23+ pitfalls discovered while building the WhatsApp customer-service agent.
+# Each pitfall here is also cross-referenced into the domain-specific files (apis/, platforms/, patterns/).
+
+# This file serves as a single landing for "what broke when building Isaque V2"
+# so future maintenance sessions can quickly scan past failures.
+
+build_context:
+  project: {{CLIENT}}
+  agent_name: Isaque V2
+  instance: n8n self-hosted (community) on Easypanel, queue mode
+  build_period: 2026-05-19 to 2026-05-24
+  customer_phone_test: "{{TENANT_PHONE}} ({{TENANT_CONTACT}})"
+  z_api_instance: "{{REDACTED}}"
+  nuvemshop_store: "{{NUVEMSHOP_STORE_ID}}"
+
+pitfalls:
+  # Build session 1 (2026-05-21): initial 11 pitfalls
+  - id: P01
+    title: Postgres queryReplacement splits CSV — commas in user input break SQL
+    ref: platforms/n8n.yaml#n8n-postgres-queryreplacement-csv
+
+  - id: P02
+    title: $node["X"] access with fan-out throws paired-item errors
+    ref: platforms/n8n.yaml (use $('X').first().json instead)
+
+  - id: P03
+    title: $node['X']?.json optional chaining doesn't work — wrap in try/catch
+    severity: medium
+    description: |
+      In Code nodes, $node['X']?.json throws "Node X hasn't been executed"
+      BEFORE the optional chain can evaluate. The ?. is JavaScript syntax
+      but $node[X] is a getter that throws on missing execution data.
+      Workaround: wrap in try/catch inside Code node.
+
+  - id: P04
+    title: Redis `get` node REPLACES the input item (no merge)
+    severity: medium
+    description: |
+      n8n Postgres node operation=get outputs {[propertyName]: value} only —
+      does NOT merge with input item. Downstream nodes lose upstream data
+      (chunk_body, skipped flags, etc). Workaround: reference upstream via
+      $node["Upstream"].json.X or pre-store needed fields in a Set node.
+
+  - id: P05
+    title: AI Agent toolWorkflow doesn't reliably propagate static fields
+    ref: platforms/n8n.yaml#n8n-toolworkflow-static-fields
+
+  - id: P06
+    title: gpt-5 model rejects `temperature` parameter
+    ref: apis/openai.yaml#gpt-5-no-temperature-param
+
+  - id: P07
+    title: Postgres ON CONFLICT (col) requires explicit UNIQUE constraint
+    severity: medium
+    description: |
+      A column with text not null doesn't auto-imply uniqueness for ON CONFLICT
+      clauses. Must declare constraint X_uniq UNIQUE (col) in CREATE TABLE
+      or ON CONFLICT fails with "there is no unique or exclusion constraint
+      matching the ON CONFLICT specification".
+
+  - id: P08
+    title: n8n self-hosted Postgres credential ≠ Supabase credential
+    severity: medium
+    description: |
+      Projects often have BOTH Supabase and postgres-ia credentials. Migrations
+      via supabase db push land in Supabase, but n8n Postgres nodes may write
+      to the OTHER database. Always verify which credential ID each Postgres
+      node is using AND which physical DB it points to. Run a sanity SELECT
+      before assuming.
+
+  - id: P09
+    title: Connection rewiring lost during batch refactor
+    severity: medium
+    description: |
+      When iteratively adding Code nodes via API/SDK, if the workflow has
+      IF/Switch nodes (multiple outputs), simple connections[prev_node] =
+      [[{node: new}]] overwrites BOTH outputs — TRUE branch redirected, FALSE
+      branch loses its connection. Workaround: read current connections,
+      identify which OUTPUT INDEX is being modified (main[0] vs main[1]),
+      preserve the other.
+
+  - id: P10
+    title: Guardrails severity=block truncates entire message
+    ref: patterns/hallucination-prevention.yaml#hallucination-guardrail-block-vs-substitute
+
+  - id: P11
+    title: AI Agent prompt-engineering for compliance — enumerate forbidden asks
+    description: |
+      For customer-service agents, the system prompt must EXPLICITLY enumerate
+      what NOT to ask (CPF, card numbers, passwords, etc.) and provide concrete
+      handling when tools fail. Vague "don't ask sensitive data" doesn't work
+      — agent will paraphrase ("for security verification, please share...") and
+      trigger guardrails.
+
+  # Build session 2 (2026-05-22): formatting + UX (FIX13-FIX22)
+  - id: P12
+    title: cartão de crédito guardrail block dropped legitimate payment responses
+    severity: high
+    description: |
+      Original guardrail seed had ('cartão de crédito', 'block', null) intended
+      to prevent agent from asking for card data. Side effect: any legitimate
+      mention ("aceitamos cartão de crédito em até 6x sem juros") got the WHOLE
+      outbound dropped. Customer received nothing. Reclassified to 'substitute'
+      with substitution='cartão'.
+
+  - id: P13_P14
+    title: Formatter must preserve URLs from markdown links + NOT merge paragraphs
+    ref: platforms/n8n.yaml#n8n-formatter-preserve-urls + #n8n-formatter-chunk-by-double-newline
+
+  - id: P15
+    title: Nuvemshop /products?fields=...,permalink returns 422
+    ref: apis/nuvemshop.yaml#nuvemshop-no-permalink-field
+
+  - id: P16
+    title: Send Product Image — Tool Trigger received all nulls (pitfall #5 again)
+    severity: high
+    description: |
+      Mirror of P05: send_product_image toolWorkflow received {image_url:null,
+      caption:null, whatsapp_id:null, ...}. Mitigations: minimize $fromAI
+      surface, use product NAME as single input + internal lookup, hardcode
+      {{TENANT_CONTACT}} phone as test fallback, add isUuid guards.
+
+  - id: P17
+    title: gpt-5 packs multiple $fromAI args into single string
+    ref: apis/openai.yaml#gpt-5-tool-arg-packing
+
+  - id: P18
+    title: handoff workflow Insert SQL failed with empty UUID
+    severity: high
+    description: |
+      conv_id arrived null in handoff_human Tool Trigger (P05 again). Then
+      INSERT INTO isaque_handoffs ... values ('${esc(conv_id)}'::uuid ...)
+      failed with "invalid input syntax for type uuid". Fix: detect null,
+      use Postgres CTE to look up latest conv WHERE whatsapp_id = X (with
+      hardcoded {{TENANT_CONTACT}} phone fallback for testing).
+
+  - id: P19
+    title: Inbound output extraction — $json.output || ... fallback misfires on empty string
+    severity: medium
+    description: |
+      response_text expression `$json.output || JSON.stringify($json)` falls
+      through to the stringify when output is "" (empty but legitimate).
+      Customer gets literal {"output":""} as a chat message. Fix: use nullish
+      check instead of falsy: ($json.output !== undefined && $json.output !== null) ? $json.output : fallback.
+
+  - id: P20
+    title: gpt-5 input "query" key magic vs other names returning null
+    ref: apis/openai.yaml#gpt-5-input-key-magic
+
+  # Build session 3 (2026-05-23): shipping calc
+  - id: P21
+    title: Hardcoded shipping dimensions should be LARGEST product, not arbitrary
+    ref: apis/correios.yaml#correios-use-biggest-product-dimensions
+
+  - id: P22
+    title: SP free-shipping rule must port LITERALLY + serve as fallback
+    ref: apis/correios.yaml#correios-grande-sp-free-shipping-pattern
+
+  - id: P23
+    title: $node['X'].first() is NOT a function — modern syntax $('X').first()
+    ref: platforms/n8n.yaml#n8n-node-syntax-not-callable
+
+  # Build session 4 (2026-05-24): order lookup
+  - id: P24
+    title: Nuvemshop /orders?q=N doesn't filter by order number
+    ref: apis/nuvemshop.yaml#nuvemshop-q-not-filter-by-number
+
+  - id: P25
+    title: Branch connection — Shape Output OK must route through Build Log SQL
+    severity: medium
+    description: |
+      A common bug in tool sub-workflows: "Shape Output OK" set node connects
+      DIRECTLY to "Log Tool Call" Postgres, expecting SQL to be there. SQL is
+      built by Build Log SQL Code node which only runs on the Not Found branch.
+      Result: Postgres receives $json.sql undefined → "Syntax error at line 1
+      near 'undefined'". Fix: EVERY branch routes through Build SQL first.
+
+  - id: P26
+    title: Handoff humano sem tag Z-API = handoff invisível pra suporte humano
+    ref: apis/z-api.yaml#zapi-chat-tags
+
+  - id: P27
+    title: Order status agent prose with ';' is unreadable on WhatsApp
+    ref: patterns/conversational-ux.yaml#ux-status-as-list-not-prose
+
+  - id: P28
+    title: Order lookup by email — customers rarely have number, always have email
+    ref: patterns/conversational-ux.yaml#ux-email-as-order-lookup

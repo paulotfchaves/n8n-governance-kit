@@ -1,0 +1,8 @@
+# n8n-ops-kit — allowlist de assinantes
+# 1 email por linha. Linhas com # e linhas vazias são ignoradas.
+# Comparação é case-insensitive + trim (espaços nas pontas não importam).
+# Alternativa sem redeploy: setar env SUBSCRIBER_EMAILS="a@x.com,b@y.com" (tem prioridade).
+#
+# Adicione abaixo os emails de compra dos assinantes (sem #). A lista começa VAZIA
+# de propósito: fail-closed nega todos até você adicionar emails reais.
+# exemplo (comentado, NÃO autoriza): assinante@example.com

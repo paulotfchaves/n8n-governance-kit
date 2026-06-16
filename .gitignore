@@ -1,0 +1,18 @@
+# Scratch / staging — acervo bruto NUNCA versionado (pode conter segredos)
+_staging/
+**/_raw/
+
+# Secrets locais do operador (control-plane)
+.env
+.env.*
+!.env.example
+**/secrets/
+*.enc.yaml.dec
+*.key
+
+# Node
+node_modules/
+npm-debug.log*
+
+# OS
+.DS_Store

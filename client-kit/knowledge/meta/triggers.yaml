@@ -1,0 +1,80 @@
+# SANITIZED 2026-06-16: tenant data -> placeholders; contexto tecnico preservado
+# Auto-capture triggers for the KB.
+# Used by the Stop hook and by Claude's session-end review.
+
+session_end_review:
+  description: |
+    Before ending any session, Claude must scan the conversation and identify if
+    any of the following happened. If yes, propose KB updates BEFORE saying goodbye.
+
+  triggers:
+    - id: vendor-api-quirk
+      pattern: |
+        Did you discover that an API call returned an unexpected status, schema,
+        or behavior that's not in vendor docs? E.g.:
+          - 200 OK on semantically invalid input
+          - documented field rejected with 422
+          - auth header named non-standardly
+          - rate limit hit
+          - response shape mismatch
+      action: |
+        Add to apis/<vendor>.yaml with example_bad showing the surprise, severity
+        matching impact, validated_date today.
+
+    - id: platform-pitfall
+      pattern: |
+        Did you spend more than 10 minutes debugging an n8n/platform behavior
+        that was non-obvious in retrospect (wrong expression syntax, sub-workflow
+        propagation, branch routing, etc.)?
+      action: |
+        Add to platforms/n8n.yaml (or new platform file) with concrete example
+        of the bug + the fix.
+
+    - id: prompt-engineering-win-or-loss
+      pattern: |
+        Did you iterate prompt versions and observe measurable improvement or
+        regression? (e.g., 7/12 → 11/12 turns, or "this rule was ignored")
+      action: |
+        Add to patterns/ai-agent-prompts.yaml with the rule that worked + the
+        rule that didn't, both with examples.
+
+    - id: tool-design-pattern
+      pattern: |
+        Did you redesign a tool's input shape or sub-workflow structure based on
+        an empirical failure (LLM passing wrong args, silent failures, missing
+        fallback)?
+      action: |
+        Add to patterns/tool-design.yaml with the OLD and NEW shape side-by-side.
+
+    - id: ux-rule-validated
+      pattern: |
+        Did a UX rule get validated visually (screenshot, user feedback, or test
+        observation)? E.g. list format vs prose, chunking, greeting suppression.
+      action: |
+        Add to patterns/conversational-ux.yaml with the validation evidence
+        referenced in description.
+
+  default_when_unsure: |
+    If unclear whether something is project-specific or generalizable, err on
+    the side of recording it as `severity: medium status: experimental`. Future
+    sessions can promote to validated or remove if it doesn't reproduce.
+
+stop_hook_behavior:
+  description: |
+    The Claude Code Stop hook (configured in ~/.claude/settings.json) runs a
+    script that checks for these heuristic signals in the last session:
+      - any of the strings: "FIX\d+", "pitfall", "rule learned", "validated"
+      - any file write to docs/audit/, docs/runbooks/, supabase/migrations/
+    If matches found, the hook surfaces a final reminder asking Claude to verify
+    that the KB has been updated before ending.
+
+# Operator note:
+# The hook can be set up via the `update-config` skill or by editing
+# ~/.claude/settings.json directly to add:
+#   "hooks": {
+#     "Stop": [{
+#       "matcher": "*",
+#       "hooks": [{ "type": "command", "command": "<script that scans transcript>" }]
+#     }]
+#   }
+# Concrete script TBD; for now the CLAUDE.md directive is the durable signal.

@@ -1,0 +1,288 @@
+# SANITIZED 2026-06-16: tenant data -> placeholders; contexto tecnico preservado
+# AI Agent system prompt patterns — what actually works in production
+
+learnings:
+  - id: prompt-tool-name-centric
+    title: Cite each tool by EXACT technical identifier in MANDATORY/NEVER rules
+    category: pattern
+    subcategory: prompt-engineering
+    severity: critical
+    status: validated
+    source_codebase: {{CLIENT}}
+    validated_date: 2026-05-22
+    description: |
+      When a tool-using agent (gpt-5, gpt-4.x) keeps asking qualifying questions
+      instead of calling tools, DON'T make the prompt longer or more philosophical.
+      The fix is short, direct rules CITING THE TOOL BY ITS EXACT TECHNICAL NAME
+      in MANDATORY/NEVER blocks, with concrete trigger phrases.
+      Validated 2026-05-22: 16KB "Hierarquia Sagrada" philosophical prompt got
+      7/12 turns. Replaced with 6KB tool-name-centric → 11/12 turns. The agent
+      pattern-matches on tool names, not abstract gates.
+    example_good: |
+      **MANDATORY:**
+      1. SEMPRE chame `nuvemshop_search_products` ANTES de fazer perguntas
+         quando o cliente mencionar produto, modelo, cor, tamanho, "manda
+         opções", "quero comparar", "modelos diferentes". Use a query mais
+         específica que conseguir; refine DEPOIS de ver o resultado.
+      2. SEMPRE chame `faq_lookup` ANTES de responder qualquer pergunta sobre
+         horário, endereço, formas de pagamento, prazos, política de troca.
+
+      **NEVER:**
+      1. NUNCA invente fato sobre produto/preço/estoque/prazo. Se a tool
+         retornar vazio, diga "não encontrei X agora" e ofereça alternativa.
+      2. NUNCA peça informação que pode ser inferida ou buscada com tool
+         antes de tentar a tool.
+    example_bad: |
+      ## GATE 1: TENTAR TOOL
+      Existe ferramenta que responde isso?
+        → SIM: chame a ferramenta primeiro
+        → NÃO: vai pro GATE 3
+      # → gpt-5 reads this as "consider tools" and asks anyway
+    related: [prompt-positive-and-negative-examples, prompt-6kb-sweet-spot]
+    tags: [prompt-engineering, tool-calling, gpt-5, ai-agent]
+
+  - id: prompt-6kb-sweet-spot
+    title: Prompt size sweet spot is ~6-12KB; 16KB+ gets ignored/diluted
+    category: pattern
+    subcategory: prompt-engineering
+    severity: medium
+    status: validated
+    source_codebase: {{CLIENT}}
+    validated_date: 2026-05-22
+    description: |
+      Empirically (gpt-5 + LangChain agent, BR-PT customer support):
+        - 6KB tool-name-centric prompt: 11/12 turns OK
+        - 12KB with selective formatting/UX rules: 12/12 turns OK
+        - 16KB philosophical "GATEs / hierarchies / vetos": 7/12 (worse than no prompt for some turns)
+      Sections that pull weight: MANDATORY/NEVER, output format with positive AND
+      negative examples, business facts (autorizado sem tool), handoff flow.
+      Sections that DON'T help: meta-rules, named principles, multi-section
+      philosophical framing.
+    related: [prompt-tool-name-centric]
+    tags: [prompt-engineering, prompt-size]
+
+  - id: prompt-positive-and-negative-examples
+    title: Always pair every output rule with a POSITIVE and NEGATIVE example
+    category: pattern
+    subcategory: prompt-engineering
+    severity: high
+    status: validated
+    source_codebase: {{CLIENT}}
+    validated_date: 2026-05-24
+    description: |
+      LLMs follow examples better than abstract rules. For each non-trivial
+      formatting/behavior rule, include BOTH:
+        Exemplo CORRETO: <copyable text the agent should emit>
+        Exemplo ERRADO (NÃO faça assim): <the failure mode you observed>
+      The negative example is critical — it gives the model a counter-anchor
+      to compare its draft against.
+    example_good: |
+      **Formatação de status de pedido:**
+      Exemplo CORRETO:
+      "Pedido N° 378
+      • Pagamento: cancelado (não aprovado)
+      • Total: R$ 945,08
+
+      Quer regularizar?"
+
+      Exemplo ERRADO (NÃO faça assim):
+      "Pedido 378: pagamento cancelado, ainda aberto; envio Correios PAC e ainda
+      não embalado; item Olímpico A1; total R$ 945,08; entrega Manaus/AM."
+    related: [prompt-tool-name-centric]
+    tags: [prompt-engineering, examples, few-shot]
+
+  - id: prompt-context-prefix-injection
+    title: Inject context into agent's text input as bracketed prefix
+    category: pattern
+    subcategory: prompt-engineering
+    severity: medium
+    status: validated
+    source_codebase: {{CLIENT}}
+    validated_date: 2026-05-22
+    description: |
+      When the agent needs to use session-specific IDs (conversation_id,
+      whatsapp_id, message_id) in tool calls but those aren't reliably
+      propagated via toolWorkflow static fields, inject them into the agent's
+      INPUT text as a bracketed prefix:
+        [ctx conv_id=UUID whatsapp_id=NUMERO message_id=UUID]\n\n<customer message>
+      Then in the system prompt, instruct: "Every message starts with [ctx ...]
+      bracket. NEVER repeat those values in your reply. When calling tools that
+      accept conv_id/whatsapp_id, extract from the prefix and pass via $fromAI."
+
+      Partial reliability: gpt-5 sometimes still ignores or partial. Combine with
+      DB-side fallbacks (recover conv_id from whatsapp_id) for production
+      reliability.
+    related: [n8n-toolworkflow-static-fields]
+    tags: [prompt-engineering, context-injection, multi-tenant]
+
+  - id: prompt-anti-ambiguity
+    title: Explicitly forbid the agent from covering multiple hypotheses
+    category: pattern
+    subcategory: prompt-engineering
+    severity: medium
+    status: validated
+    source_codebase: {{CLIENT}}
+    validated_date: 2026-05-22
+    description: |
+      LLMs love being helpful — when a customer message is ambiguous, the agent
+      tends to address ALL interpretations in one reply (e.g. "if you meant A,
+      here's A; if you meant B, here's B"). This clutters chat UX.
+      Rule that works: "Se a mensagem do cliente puder ser interpretada de 2+
+      formas, PERGUNTE PRIMEIRO o que ele quis dizer. NÃO cubra todas as
+      hipóteses." Plus a positive example showing the question pattern.
+    example_good: |
+      Cliente: "seis tem ?"  # ambíguo: "vocês têm?" ou "tamanho 6"?
+      Agent: "Só confirmando: você quis dizer 'vocês têm?' ou estava
+              perguntando por um tamanho específico?"
+    related: [prompt-anti-invent]
+    tags: [prompt-engineering, conversational-ux, disambiguation]
+
+  - id: prompt-anti-invent
+    title: NEVER cite info the customer didn't ask about (prevents hallucination spillover)
+    category: pattern
+    subcategory: prompt-engineering
+    severity: critical
+    status: validated
+    source_codebase: {{CLIENT}}
+    validated_date: 2026-05-22
+    description: |
+      Subtle hallucination mode: agent calls a tool, the tool returns "not found
+      for X", and the agent ADDS unsolicited info trying to be helpful — citing
+      sizes the customer never asked for ("não trabalhamos com A6"). Customer
+      didn't ask about A6. This generates negative reactions ("eu não pedi a6").
+      Rule that works: "NUNCA cite tamanhos, modelos, cores que o cliente NÃO
+      mencionou. Se a tool não retornou aquele item, NÃO traga ele à conversa."
+    related: [prompt-anti-ambiguity, hallucination-tool-output-only]
+    tags: [prompt-engineering, anti-hallucination]
+
+  - id: prompt-sticky-product-context
+    title: After product confirmation, agent must "stick" to that product
+    category: pattern
+    subcategory: prompt-engineering
+    severity: medium
+    status: validated
+    source_codebase: {{CLIENT}}
+    validated_date: 2026-05-22
+    description: |
+      Without explicit instruction, the agent may "re-search" or generalize when
+      the customer follow-ups after picking a specific product. Rule:
+        "Quando o cliente confirmar interesse em UM produto específico (palavras:
+         'quero esse', 'gostei do X', 'o segundo'), GRUDE nesse produto pelo
+         resto da conversa: use o image_url e permalink desse produto específico."
+      Pair with chat memory subnode (without memory, "the second" reference fails).
+    related: [memory-pg-subnode]
+    tags: [prompt-engineering, conversational-flow]
+
+  - id: prompt-handoff-confirmation-flow
+    title: Handoff to human MUST be 2-turn with confirmation
+    category: pattern
+    subcategory: prompt-engineering
+    severity: high
+    status: validated
+    source_codebase: {{CLIENT}}
+    validated_date: 2026-05-21
+    description: |
+      One-shot handoff ("client says 'troca' → tool called immediately") generates
+      user friction because customer often has follow-up questions before being
+      transferred. Always 2-turn pattern:
+        Turn A: send confirmation message ("Vou te conectar com o time, tudo bem?
+                Antes disso, posso resolver mais alguma coisa por aqui?")
+        Turn B: wait for customer reply. If affirmative → call tool. If new question → resolve first.
+      In prompt, write this as a numbered procedure and include the literal
+      confirmation text the agent should emit.
+    example_good: |
+      **FLUXO DE HANDOFF (rígido, 2 turnos):**
+      1. Quando identificar necessidade de humano, NÃO chame handoff_human ainda.
+      2. PRIMEIRO mande: "Vou te conectar com nosso time, tudo bem?\n\nAntes disso,
+         posso resolver mais alguma coisa por aqui?"
+      3. Aguarde resposta do cliente no PRÓXIMO turno.
+         - Se cliente disser sim/pode/só isso → chame handoff_human(reason=..., customer_message="Combinado!...")
+         - Se cliente trouxer outro tema → resolva o tema; só transfira depois
+    tags: [prompt-engineering, handoff, customer-service]
+
+  - id: prompt-soft-exit-disengaged-lead
+    title: Outbound/SDR agents need an explicit soft-exit for disengaged or hostile leads
+    category: pattern
+    subcategory: prompt-engineering
+    severity: high
+    status: validated
+    source_codebase: automacoes-n8n (SDR Nina, <WORKSPACE>) + {{CLIENT}}
+    validated_date: 2026-06-04
+    description: |
+      A qualification/outbound agent will keep pushing its script onto a lead
+      who has clearly disengaged ("estou com outro projeto", "não me inscrevi",
+      "agora não pode") UNLESS the prompt gives it an explicit de-escalation
+      path. Without it the agent answers a "please stop" with "antes de te
+      liberar, o que te fez se inscrever?" — escalating friction and risking a
+      WhatsApp number BAN. Real audit (SDR Nina): 2 of 3 real leads were hostile
+      and the agent kept qualifying.
+      Fix: enumerate LITERAL refusal triggers → branch to a cordial close that
+      leaves the door open. Model with a CORRETO/ERRADO pair (the negative
+      example is the counter-anchor). Soft-exit is NOT giving up the lead — it's
+      protecting deliverability and brand.
+    example_good: |
+      **RECUO (soft-exit) — gatilhos literais:** "não me inscrevi", "não lembro
+      de me inscrever", "estou com outro projeto", "agora não", "não tenho
+      interesse", "para de me mandar".
+      → Encerrar cordial, sem nova pergunta de qualificação:
+        "Sem problema, <nome>! Vou te deixar à vontade. Se um dia fizer sentido
+         falar sobre <tema>, é só me chamar por aqui. 🙌"
+    example_bad: |
+      Lead: "Estou com outro projeto agora, não posso pensar nisso, obrigada."
+      Agente: "Entendo! Mas antes de te liberar, o que te fez se inscrever?"
+      # → empurra qualificação sobre quem pediu pra sair → irritação + risco de ban
+    related: [prompt-anti-robotic-ack, ux-greet-only-first-turn, prompt-positive-and-negative-examples]
+    tags: [prompt-engineering, sdr, outbound, de-escalation, whatsapp-ban-risk]
+
+  - id: prompt-anti-robotic-ack
+    title: Anti-repetition needs explicit ERRADO/CORRETO anchors — "varie" alone is ignored
+    category: pattern
+    subcategory: prompt-engineering
+    severity: medium
+    status: validated
+    source_codebase: automacoes-n8n (SDR Nina, <WORKSPACE>) + {{CLIENT}}
+    validated_date: 2026-06-04
+    description: |
+      Telling an agent "varie, não comece sempre com ack" philosophically is
+      IGNORED by the model. Real audit (SDR Nina): the agent opened nearly every
+      turn with "Perfeito, <nome>!" + "a gente vê na Sessão" and ignored the
+      lead's concrete repeated question ~8x in a row. Robotic repetition is a
+      violation as serious as hallucination — it reads as a script, not a person.
+      Fix: (a) FORBID the ack-as-opening with an explicit ERRADO example of the
+      repeated phrase + a CORRETO alternative; (b) add a rule to ACKNOWLEDGE a
+      concrete repeated question before deflecting — if the lead asked the same
+      thing 2x, the agent must name that it will address it, not deflect on
+      autopilot.
+    example_good: |
+      **NUNCA abra 2 turnos seguidos com o mesmo ack.** Se já usou "Perfeito!",
+      varie: entre direto no ponto, ou reconheça o que o lead disse.
+      **Se o lead repetir a MESMA pergunta concreta (preço, método):** reconheça
+      explicitamente ("Boa, isso é exatamente o que o especialista destrincha
+      na Sessão — anotei tua dúvida sobre X") antes de avançar a coleta.
+    example_bad: |
+      Turno 3: "Perfeito, Carol! A gente vê na Sessão..."
+      Turno 4: "Perfeito, Carol! A gente vê na Sessão..."
+      Turno 5: "Perfeito, Carol! A gente vê na Sessão..."   # mesmo ack, ignora a pergunta repetida do lead
+    related: [prompt-soft-exit-disengaged-lead, prompt-positive-and-negative-examples, ux-greet-only-first-turn]
+    tags: [prompt-engineering, sdr, repetition, conversational-quality]
+
+  - id: prompt-dedup-context-before-build
+    title: Dedup repeated notes/context BEFORE building the prompt
+    category: pattern
+    subcategory: prompt-engineering
+    severity: medium
+    status: validated
+    source_codebase: automacoes-n8n (SDR Nina, <WORKSPACE>) + {{CLIENT}}
+    validated_date: 2026-06-04
+    description: |
+      A node that concatenates CRM/CDP notes or prior research without
+      deduplicating repeats the same block N times ("nenhum produto catalogado
+      encontrado" ×10) in every prompt. This wastes tokens AND dilutes the real
+      signal (the answered form gets buried in noise). Real audit (SDR Nina):
+      the "Resumir Notas" node repeated identical CDP lines ~10x per prompt.
+      Fix: collapse identical lines (hash/Set) in the Code node that assembles
+      context, BEFORE it reaches the systemMessage. Every line of the prompt
+      pays rent. Context already grows ~+50% over a 12-turn conversation even
+      when clean — don't feed entropy.
+    related: [prompt-6kb-sweet-spot, prompt-context-prefix-injection]
+    tags: [prompt-engineering, context-hygiene, tokens, dedup]

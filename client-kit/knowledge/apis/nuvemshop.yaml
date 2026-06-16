@@ -1,0 +1,251 @@
+# SANITIZED 2026-06-16: tenant data -> placeholders; contexto tecnico preservado
+# Nuvemshop / Tiendanube API — learnings
+# Validated against store 7384157 ({{CLIENT}})
+
+learnings:
+  - id: nuvemshop-no-permalink-field
+    title: API rejects `permalink` in fields= query param (422)
+    category: api
+    subcategory: nuvemshop
+    severity: high
+    status: validated
+    source_codebase: {{CLIENT}}
+    validated_date: 2026-05-22
+    description: |
+      Despite docs implying `permalink` exists, GET /v1/{store}/products?fields=...,permalink
+      returns 422 Unprocessable Entity with description "Invalid fields for this resource:
+      permalink". The valid field is `handle` (URL slug). Build the public URL yourself:
+      https://<store_domain>/produtos/{handle}/
+    example_bad: |
+      fields=id,name,variants,permalink,images  # → 422
+    example_good: |
+      fields=id,name,variants,handle,images
+      # Then in code:
+      const url = `https://{{CLIENT}}.com.br/produtos/${handle}/`;
+    tags: [nuvemshop, products, schema]
+
+  - id: nuvemshop-q-not-filter-by-number
+    title: /orders?q={n} does NOT filter by order number (does generic full-text)
+    category: api
+    subcategory: nuvemshop
+    severity: high
+    status: validated
+    source_codebase: {{CLIENT}}
+    validated_date: 2026-05-23
+    description: |
+      The `q` query param on /v1/{store}/orders performs full-text search across
+      customer.name / customer.email / etc. — NOT a precise filter on the `number`
+      field. Passing q=371 returns the 10 most recent orders (whichever match), not
+      order #371 specifically. Same for other numeric filters.
+    workaround: |
+      Always do CLIENT-SIDE FILTER after fetching:
+        const orders = await fetch(`/orders?q=${input}&per_page=50`);
+        const exact = orders.body.find(o => String(o.number) === requested);
+      Use per_page=50 (or higher) to increase hit rate.
+    related: [nuvemshop-orders-by-email]
+    tags: [nuvemshop, orders, search, filtering]
+
+  - id: nuvemshop-orders-by-email
+    title: Search orders by customer email — same pattern (client-side filter)
+    category: api
+    subcategory: nuvemshop
+    severity: medium
+    status: validated
+    source_codebase: {{CLIENT}}
+    validated_date: 2026-05-24
+    description: |
+      GET /orders?q={email} returns a recent-orders window that includes orders by
+      that customer plus possibly others. Filter client-side:
+        const matches = orders.body
+          .filter(o => o.customer?.email?.toLowerCase() === email)
+          .sort((a,b) => new Date(b.created_at) - new Date(a.created_at))
+          .slice(0, 3);
+      Useful UX: customer rarely has order number to hand, always has email.
+    related: [nuvemshop-q-not-filter-by-number]
+    tags: [nuvemshop, orders, email, ux]
+
+  - id: nuvemshop-name-object-multilingual
+    title: Product/category name is an OBJECT keyed by language code, not string
+    category: api
+    subcategory: nuvemshop
+    severity: medium
+    status: validated
+    source_codebase: {{CLIENT}}
+    validated_date: 2026-05-22
+    description: |
+      Fields like `product.name` and `category.name` come as { pt: "...", es: "...", en: "..." }
+      depending on store config. Same for `product.handle`. Cannot use as a string directly.
+    example_good: |
+      const pickName = (n) => {
+        if (!n) return '';
+        if (typeof n === 'string') return n;
+        return n.pt || n['pt-BR'] || n.es || n.en || Object.values(n)[0] || '';
+      };
+    tags: [nuvemshop, products, i18n]
+
+  - id: nuvemshop-cdn-webp-jpg-interchangeable
+    title: acdn-us.mitiendanube.com serves same content under .webp AND .jpg
+    category: api
+    subcategory: nuvemshop
+    severity: low
+    status: validated
+    source_codebase: {{CLIENT}}
+    validated_date: 2026-05-22
+    description: |
+      Product images on Nuvemshop CDN can be requested with either .webp or .jpg
+      extension; the CDN auto-converts. Use .jpg when forwarding to clients that
+      render WebP inconsistently (Z-API/WhatsApp).
+    related: [zapi-send-image-webp-render]
+    tags: [nuvemshop, cdn, images, format]
+
+  - id: nuvemshop-product-dimensions
+    title: 'Variant dimensions: depth, width, height, weight (in cm and kg)'
+    category: api
+    subcategory: nuvemshop
+    severity: info
+    status: validated
+    source_codebase: {{CLIENT}}
+    validated_date: 2026-05-23
+    description: |
+      product.variants[].depth, .width, .height (centimeters) and .weight (kilograms).
+      All strings in the API response — cast with Number() before math.
+      Use the LARGEST variant for shipping calculation to avoid underestimating.
+    example_good: |
+      let maxVol = 0; let largest = null;
+      for (const v of variants) {
+        const vol = Number(v.depth) * Number(v.width) * Number(v.height);
+        if (vol > maxVol) { maxVol = vol; largest = v; }
+      }
+    tags: [nuvemshop, variants, dimensions, shipping]
+
+  - id: nuvemshop-auth-header-auth
+    title: Auth uses Authentication header (Basic/Bearer), NOT standard Authorization
+    category: api
+    subcategory: nuvemshop
+    severity: low
+    status: validated
+    source_codebase: {{CLIENT}}
+    validated_date: 2026-05-21
+    description: |
+      Nuvemshop uses `Authentication: bearer <token>` (lowercase b, header name is
+      "Authentication" not "Authorization"). Easy to miss when reading docs/copy-pasting.
+      Also requires User-Agent header with contact email per their TOS.
+    example_good: |
+      headers:
+        Authentication: bearer <access_token>
+        User-Agent: yourapp/1.0 (you@example.com)
+        Accept: application/json
+    tags: [nuvemshop, auth, headers]
+
+  - id: nuvemshop-store-id-in-path
+    title: Store ID is part of every URL path (no Header)
+    category: api
+    subcategory: nuvemshop
+    severity: info
+    status: validated
+    source_codebase: {{CLIENT}}
+    validated_date: 2026-05-21
+    description: |
+      All endpoints: https://api.tiendanube.com/v1/{STORE_ID}/<resource>
+      Store ID (e.g. 7384157) is in the path, not a header. Mistaking it for a header
+      is a common source of 401s.
+    tags: [nuvemshop, url, store-id]
+
+  - id: nuvemshop-products-q-matches-terms-generic-and-phrase-return-empty
+    title: GET /products?q= matches by TERMS — generic words ("todos"/"all") and multi-word phrases ("bermuda de corrida") return [] (200); to list all omit q, to search send ONE distinctive term
+    category: api
+    subcategory: nuvemshop
+    severity: medium
+    status: validated
+    source_codebase: {{CLIENT}}
+    validated_date: 2026-06-16
+    description: |
+      The products search `q` does a term match on product name, NOT "list all".
+      Hit live with an AI sales agent:
+        - q="todos"/"produtos"/"all" → [] → use NO q to list the catalog
+          (GET /products?per_page=N&fields=...).
+        - q="bermuda de corrida" (phrase) → [] even though "Bermuda Signature Samba"
+          exists; q="bermuda" (single term) → matches. Pass ONE distinctive term,
+          not the user's whole sentence.
+        - Empty result = 200 + [] (NOT an error). Auth failure looks different (error
+          OBJECT, e.g. 401 {code,message}). Don't conflate "no matches" with "cred broke".
+      Verified GET-only on store 7839695: q=bermuda → 200 + products; q=shampoo (apparel
+      store) → []; both /v1/ and /2025-03/ bases work; header `Authentication: bearer`.
+    related: [nuvemshop-orders-q-not-order-number]
+    tags: [nuvemshop, products, search, query, q-param, ai-agent]
+
+  - id: nuvemshop-order-no-flat-tracking-fields-use-fulfillment
+    title: Order has NO flat shipping_tracking_number/url/carrier_name fields in 2025-03 — requesting them in ?fields= returns 404 "Invalid fields for this resource"; tracking lives ONLY in /orders/{id}/fulfillment-orders
+    category: api
+    subcategory: nuvemshop
+    severity: high
+    status: validated
+    source_codebase: {{CLIENT}}
+    validated_date: 2026-06-16
+    description: |
+      The Order resource in API 2025-03 does NOT expose shipping_tracking_number,
+      shipping_tracking_url, or shipping_carrier_name. Passing any of them in the
+      sparse-fieldset `?fields=` returns HTTP 404 with body
+      {"code":404,"message":"Not Found","description":"Invalid fields for this
+      resource: shipping_tracking_number, ..."}. This 404 BREAKS THE WHOLE request
+      (no order returned), not just the bad field. The only ship/track keys on a full
+      Order object are: shipping_status, shipping_address, free_shipping_config,
+      same_billing_and_shipping_address, has_shippable_products. Tracking code/url +
+      timeline come ONLY from GET /orders/{id}/fulfillment-orders (HYPHEN path):
+      tracking_info.{code,url} + tracking_events[]. (`products` IS a valid Order field.)
+      Caught live: a tool requesting those fields 404'd on every REAL order; masked for
+      weeks because all test stores were empty (0 orders) so it was never exercised.
+      Earlier docs/catalogs that list flat Order tracking fields are STALE for 2025-03.
+    workaround: |
+      Order GET fields (valid): id,number,status,payment_status,shipping_status,total,
+        currency,contact_email,contact_phone,products,created_at
+      For tracking: GET /orders/{id}/fulfillment-orders → fo[0].tracking_info.code/url +
+        tracking_events[]. Fallback o.shipping_tracking_* in code just yields undefined→null.
+    related: [nuvemshop-orders-q-not-order-number]
+    tags: [nuvemshop, orders, fields, tracking, fulfillment, 404, invalid-fields, 2025-03]
+
+  - id: nuvemshop-payments-not-readable-by-assistant-apps
+    title: An assistant app CANNOT read payment methods via API — /payment_providers needs read_payments (payment-app-exclusive, Platform Dev enablement) and /payment-options needs read_payment_options (likely not grantable); use store config instead
+    category: api
+    subcategory: nuvemshop
+    severity: medium
+    status: validated
+    source_codebase: {{CLIENT}}
+    validated_date: 2026-06-16
+    description: |
+      To answer "does the store accept Pix? how many installments?" there is NO usable
+      API path for a normal/assistant app:
+        - GET /payment_providers → 403 "Missing required scope: read_payments".
+          read_payments is PAYMENT-APP-EXCLUSIVE: it requires Nuvemshop's Platform Dev
+          team to enable the Payments API on the partner account (OFF by default) — just
+          adding the scope in the Partner panel is NOT enough.
+        - GET /payment-options (HYPHEN) → 403 "Missing required scope:
+          read_payment_options" — and read_payment_options does not reliably exist /
+          isn't grantable in the panel.
+      So a WhatsApp assistant should NOT build a payment-methods tool on these endpoints.
+    workaround: |
+      Capture payment methods at onboarding into your own config (e.g. app_config
+      store.payment_methods = "Pix, boleto e cartão em até 12x") and have the agent answer
+      from that string (inject into the system prompt). No API tool needed. Order-level
+      payment facts (paid? method? installments?) DO come from the Order (read_orders):
+      payment_status, gateway, payment_details, paid_at.
+    tags: [nuvemshop, payments, scopes, read_payments, read_payment_options, payment-app, assistant]
+
+  - id: nuvemshop-post-orders-uses-customer-object-not-flat-contact
+    title: POST /orders sets contact via a customer:{name,email,phone} object — top-level contact_name/email/phone in the body are silently ignored
+    category: api
+    subcategory: nuvemshop
+    severity: medium
+    status: validated
+    source_codebase: {{CLIENT}}
+    validated_date: 2026-06-16
+    description: |
+      When creating an order via POST /orders (write_orders), put contact info in a
+      nested `customer: {name, email, phone}` object. Top-level contact_name /
+      contact_lastname / contact_email / contact_phone in the request body are SILENTLY
+      IGNORED (the created order shows "Não informado" for contact and contact_phone=null).
+      The GET /orders then returns contact_phone/contact_email populated from the customer
+      object. (POST /draft_orders differs: it expects contact_name + contact_lastname at
+      the body root.) Created orders land in status "open" and appear in GET /orders.
+    related: [nuvemshop-order-no-flat-tracking-fields-use-fulfillment]
+    tags: [nuvemshop, orders, create, post, customer, write_orders]

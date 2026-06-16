@@ -1,0 +1,161 @@
+# SANITIZED 2026-06-16: tenant data -> placeholders; contexto tecnico preservado
+# Chat memory systems — patterns for multi-turn conversational agents
+
+learnings:
+  - id: memory-pg-subnode
+    title: Memory is NON-NEGOTIABLE for multi-turn agents — no prompt fixes it
+    category: pattern
+    subcategory: memory-systems
+    severity: critical
+    status: validated
+    source_codebase: {{CLIENT}}
+    validated_date: 2026-05-22
+    description: |
+      Symptoms of MISSING memory (no prompt trick can fix):
+        - Agent re-greets every turn ("Boa tarde, sou o Isaque...")
+        - Agent can't resolve "the second one" / "gostei do primeiro"
+        - Agent re-asks qualifying info the customer already provided
+        - Agent treats each turn as a first contact
+
+      Fix: connect @n8n/n8n-nodes-langchain.memoryPostgresChat as ai_memory
+      subnode of the AI Agent. Recommended contextWindowLength: 20-25
+      (covers typical customer service conversation).
+
+      Validated: 11/12 → 12/12 turns just by adding the memory subnode (no
+      prompt change). The prompt was already good; without memory, the agent
+      literally doesn't have prior turns in the request.
+    example_good: |
+      {
+        "type": "@n8n/n8n-nodes-langchain.memoryPostgresChat",
+        "typeVersion": 1.4,
+        "parameters": {
+          "sessionIdType": "customKey",
+          "sessionKey": "={{ $('Orchestrator Trigger').first().json.whatsapp_id }}",
+          "tableName": "isaque_v2_chat_memory",
+          "contextWindowLength": 25
+        },
+        "credentials": { "postgres": { "id": "..." } }
+      }
+    related: [memory-session-key-syntax, memory-stale-context-reset]
+    tags: [memory, multi-turn, langchain, n8n]
+
+  - id: memory-session-key-syntax
+    title: memorySessionKey expression syntax — use $('...') NOT $node[...]
+    category: pattern
+    subcategory: memory-systems
+    severity: high
+    status: validated
+    source_codebase: {{CLIENT}}
+    validated_date: 2026-05-22
+    description: |
+      Memory subnodes use a different expression scope than core nodes.
+      sessionKey expression "={{ $node['Trigger Name'].json.X }}" throws
+      "connect Postgres Chat Memory to Trigger Name" at runtime.
+      Must use modern syntax: "={{ $('Trigger Name').first().json.X }}"
+    related: [n8n-memory-subnode-session-key-syntax]
+    tags: [memory, n8n, syntax]
+
+  - id: memory-stale-context-reset
+    title: Test "reset" must clear chat memory table too, not just conversation tables
+    category: pattern
+    subcategory: memory-systems
+    severity: medium
+    status: validated
+    source_codebase: {{CLIENT}}
+    validated_date: 2026-05-22
+    description: |
+      Test infrastructure that resets the customer's conversation between
+      tests should DELETE FROM both:
+        - isaque_conversations (cascades to isaque_messages, tool_calls, handoffs)
+        - isaque_v2_chat_memory (LangChain table, NOT cascaded — separate root)
+      Otherwise stale chat history leaks across tests; the agent learns the
+      wrong patterns from prior runs (e.g. wrong tool-call argument format
+      cached, redundant greetings).
+    example_good: |
+      WITH del_conv AS (DELETE FROM isaque_conversations WHERE whatsapp_id='X' RETURNING id),
+           del_mem AS (DELETE FROM isaque_v2_chat_memory WHERE session_id='X' RETURNING id)
+      SELECT (SELECT COUNT(*) FROM del_conv) AS conv_deleted,
+             (SELECT COUNT(*) FROM del_mem) AS mem_deleted;
+    related: [memory-pg-subnode]
+    tags: [memory, testing, reset]
+
+  - id: memory-redis-last-msg-pattern
+    title: Use Redis last_msg key per conv for stale-execution detection
+    category: pattern
+    subcategory: memory-systems
+    severity: medium
+    status: validated
+    source_codebase: {{CLIENT}}
+    validated_date: 2026-05-21
+    description: |
+      Customer can send messages faster than the pipeline can respond. To
+      avoid sending stale replies, write a Redis key with the latest inbound
+      messageId:
+        SET isaque:last_msg:{conv_id} = { provider_message_id, received_at }
+      Then in Orchestrator (pre-LLM) AND Formatter (pre-send), check that
+      the message being processed IS STILL the latest. If a newer message
+      arrived during processing, abort.
+    example_good: |
+      # Inbound writes:
+      redis.set(`isaque:last_msg:${conv_id}`,
+                JSON.stringify({ provider_message_id, received_at, schema_version: "1" }))
+      # Orchestrator pre-LLM:
+      IF redis.get(`isaque:last_msg:${conv_id}`).provider_message_id !== current_msg.provider_message_id
+        → ABORT EXECUTION (return aborted_stale)
+    tags: [memory, redis, race-conditions, async-safety]
+
+  - id: memory-context-window-tradeoff
+    title: contextWindowLength tradeoffs (25 = sweet spot for customer support)
+    category: pattern
+    subcategory: memory-systems
+    severity: info
+    status: validated
+    source_codebase: {{CLIENT}}
+    validated_date: 2026-05-22
+    description: |
+      contextWindowLength on memoryPostgresChat:
+        - 10-13: covers ~5-7 turns, may lose product list reference if customer
+                 returns hours later
+        - 20-25: solid for typical service conversation (~10 turns)
+        - 40+: starts costing real tokens per call, diminishing returns
+      For {{CLIENT}} (customer support, WhatsApp): 25 validated as sweet
+      spot. Adjust per use case.
+    tags: [memory, tuning, cost]
+
+  - id: memory-session-key-canonical-value
+    title: sessionKey VALUE must be canonical (E.164) across every seed path or memory fragments
+    category: pattern
+    subcategory: memory-systems
+    severity: critical
+    status: validated
+    source_codebase: {{CLIENT}}
+    validated_date: 2026-06-04
+    description: |
+      Distinct from memory-session-key-syntax (which is about EXPRESSION syntax).
+      This is about the VALUE. When the same person's conversation is seeded from
+      two different code paths with different phone formats, you get TWO memory
+      keys for ONE person and the agent goes blind to its own history.
+      Real audit ({{CLIENT}}): outbound cold-open seeded
+      session_id = "{{TENANT_PHONE}}" (E.164, 13 digits, with "+" and the 9th
+      digit); the inbound webhook wrote "{{TENANT_PHONE}}" (12 digits, no "+",
+      MISSING the 9th digit). Two keys → the agent re-greeted, lost context,
+      treated the reply as a brand-new conversation. Hit 100% of real
+      conversations.
+      Fix: ONE canonical E.164 normalization function (inserting the BR mobile
+      9th digit), applied at EVERY point that touches sessionKey — cold open,
+      inbound, any memory read/write. The key must be byte-for-byte identical
+      across all paths. Session identity is deterministic infra, NOT an LLM
+      decision — normalize at the edge (Code node right after the trigger);
+      never trust the format that arrives on the webhook.
+    example_good: |
+      // Canonical BR E.164 (used identically in cold-open AND inbound)
+      function toE164BR(raw) {
+        let d = String(raw).replace(/\D/g, '');
+        if (d.startsWith('55')) d = d.slice(2);
+        const ddd = d.slice(0, 2);
+        let rest = d.slice(2);
+        if (rest.length === 8) rest = '9' + rest;   // insert 9th digit
+        return '+55' + ddd + rest;
+      }
+    related: [memory-session-key-syntax, memory-pg-subnode]
+    tags: [memory, session-key, phone-normalization, e164, brazil, whatsapp]
