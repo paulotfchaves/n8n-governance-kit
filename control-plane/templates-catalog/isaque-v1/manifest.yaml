@@ -1,0 +1,32 @@
+# manifest.yaml — isaque-v1 (template golden do catálogo)
+# Assistente de atendimento WhatsApp + IA + memória. Consumido por import-template.mjs.
+template: isaque-v1
+description: Assistente de atendimento via WhatsApp com IA (gpt-5) e memória de conversa.
+
+required_credentials:
+  - { slug: postgres-loja,     type: postgres,        from: railway:DATABASE_PUBLIC_URL }
+  - { slug: redis-loja,        type: redis,           from: railway:REDIS_PUBLIC_URL }
+  - { slug: openai-loja,       type: openAiApi,       from: input:openai_key }
+  - { slug: zapi-loja,         type: httpHeaderAuth,  from: input:zapi_token }
+  - { slug: n8n-api-internal,  type: httpHeaderAuth,  from: generated }
+
+required_tables:
+  - schema.sql            # app_config, faq, chat memory (n8n_chat_histories), etc.
+
+seeds:
+  - seeds/faq.sql         # gerado a partir do FAQ coletado no onboarding (opcional)
+
+config_keys:              # app_config (Postgres) — preenchido no onboarding
+  - agent.name
+  - store.description
+  - store.hours
+  - shipping.cep_origem
+
+workflows:                # ordem de import; logical_name = nome no JSON. JSONs = DATA STEP pendente.
+  - { logical_name: "[Isaque] Inbound",  file: workflows/inbound.json,  active: true }
+  - { logical_name: "[Isaque] Agent",    file: workflows/agent.json,    active: false }
+  - { logical_name: "[Isaque] Handoff",  file: workflows/handoff.json,  active: true }
+
+smoke_test:               # E2E REAL — SDK/pin não conta
+  - { name: send-text,      expect: "Z-API send-text retorna 200" }
+  - { name: inbound-roundtrip, expect: "webhook inbound → agente responde no WhatsApp" }

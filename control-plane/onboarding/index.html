@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Criar meu n8n</title>
+<style>
+  :root { --bg:#0f1115; --card:#171a21; --ink:#e8eaed; --muted:#9aa0aa; --acc:#5b8def; --ok:#3fb950; --err:#f85149; }
+  * { box-sizing:border-box; } body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.5 system-ui,sans-serif; }
+  .wrap { max-width:460px; margin:6vh auto; padding:0 18px; }
+  .card { background:var(--card); border:1px solid #222630; border-radius:14px; padding:26px; }
+  h1 { font-size:22px; margin:0 0 4px; } p.sub { color:var(--muted); margin:0 0 20px; font-size:14px; }
+  label { display:block; font-size:13px; color:var(--muted); margin:14px 0 5px; }
+  input { width:100%; padding:11px 12px; border-radius:9px; border:1px solid #2a2f3a; background:#0e1116; color:var(--ink); font-size:15px; }
+  input:focus { outline:none; border-color:var(--acc); }
+  .hint { font-size:12px; color:var(--muted); margin-top:4px; }
+  button { width:100%; margin-top:22px; padding:13px; border:0; border-radius:9px; background:var(--acc); color:#fff; font-size:16px; font-weight:600; cursor:pointer; }
+  button:disabled { opacity:.5; cursor:not-allowed; }
+  #status { margin-top:18px; font-size:14px; min-height:20px; }
+  .ok { color:var(--ok); } .err { color:var(--err); }
+  details { margin-top:16px; } summary { cursor:pointer; color:var(--muted); font-size:13px; }
+  a { color:var(--acc); }
+</style>
+</head>
+<body>
+<div class="wrap"><div class="card">
+  <h1>Criar meu n8n 🚀</h1>
+  <p class="sub">Em poucos minutos você tem sua própria automação rodando.</p>
+
+  <label>Email de compra</label>
+  <input id="email" type="email" placeholder="o email que você usou na compra" autocomplete="email">
+
+  <label>Nome do seu projeto</label>
+  <input id="name" type="text" placeholder="ex: Minha Loja">
+
+  <label>Token da Railway</label>
+  <input id="token" type="password" placeholder="cole o Account Token da Railway">
+  <div class="hint">Pegue em <a href="https://railway.com/account/tokens" target="_blank" rel="noopener">railway.com/account/tokens</a> → "Create Token". Não compartilhe.</div>
+
+  <details>
+    <summary>Opções avançadas</summary>
+    <label>Workspace ID (opcional)</label>
+    <input id="ws" type="text" placeholder="deixe vazio — descobrimos automaticamente">
+    <div class="hint">Só preencha se o sistema pedir.</div>
+  </details>
+
+  <button id="go">Criar meu n8n</button>
+  <div id="status"></div>
+</div></div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const st = $('status');
+function set(msg, cls=''){ st.className = cls; st.textContent = msg; }
+
+$('go').addEventListener('click', async () => {
+  const body = {
+    email: $('email').value.trim(),
+    name: $('name').value.trim(),
+    railway_token: $('token').value.trim(),
+    workspace_id: $('ws').value.trim() || undefined,
+  };
+  if (!body.email || !body.name || !body.railway_token) return set('Preencha email, nome e token.', 'err');
+  $('go').disabled = true; set('Validando...');
+  try {
+    const r = await fetch('/provision', { method:'POST', headers:{'content-type':'application/json'}, body: JSON.stringify(body) });
+    const d = await r.json();
+    if (r.status === 403) { set(d.reason === 'nao_assinante' ? 'Este email não consta como assinante.' : 'Não autorizado.', 'err'); $('go').disabled = false; return; }
+    if (!r.ok) { set('Erro: ' + (d.error || r.status), 'err'); $('go').disabled = false; return; }
+    poll(d.job_id);
+  } catch (e) { set('Falha de rede: ' + e.message, 'err'); $('go').disabled = false; }
+});
+
+async function poll(id){
+  const labels = { requested:'Na fila...', provisioning:'Criando sua infraestrutura (pode levar alguns minutos)...', ready:'Pronto!', error:'Erro' };
+  for (;;) {
+    await new Promise(r => setTimeout(r, 3000));
+    const d = await (await fetch('/status/' + id)).json();
+    set(labels[d.status] || d.status);
+    if (d.status === 'ready') { set('✅ Pronto! ' + (d.n8n_url ? ('Seu n8n: ' + d.n8n_url) : '(dry-run)'), 'ok'); return; }
+    if (d.status === 'error') { set('❌ ' + d.error, 'err'); $('go').disabled = false; return; }
+  }
+}
+</script>
+</body>
+</html>

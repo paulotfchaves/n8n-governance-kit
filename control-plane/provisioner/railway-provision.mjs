@@ -8,9 +8,11 @@
 //   echo "$RAILWAY_TOKEN" | node railway-provision.mjs --name "Cliente X"     # via stdin
 //   (em produção, o worker chama a função provision({token,...}) in-process — argv nunca envolvido)
 //
-// ⚠️ SMOKE TEST PENDENTE: as chamadas GraphQL abaixo replicam as mutations que o genio usa hoje, MAS
-// precisam de uma rodada real contra uma conta Railway antes de produção. Pontos marcados [VERIFY].
-// Run real exige a flag --i-confirmed-smoke-tested (ou env SMOKE_TESTED=1). --dry-run sempre liberado.
+// SMOKE (read-only, 2026-06-16) — CONFIRMADO: template `n8n-with-workers` fetchável; schema de
+// workspace (me.workspaces{id name}); ProjectCreateInput.workspaceId válido.
+// PENDENTE (precisa de ACCOUNT token real): create-path (projectCreate→templateDeployV2→poll),
+// serviceDomainCreate [VERIFY], mintN8nApiKey [VERIFY]. Project token NÃO serve (não acessa me{}).
+// Run real exige --i-confirmed-smoke-tested (ou env SMOKE_TESTED=1). --dry-run sempre liberado.
 
 const GQL = 'https://backboard.railway.com/graphql/v2';
 const TEMPLATE_CODE = 'n8n-with-workers';
@@ -31,12 +33,21 @@ async function gql(token, query, variables) {
   return body.data;
 }
 
-// [VERIFY] schema da query de workspace — confirmar via skill railway antes do 1o run real.
+// Schema CONFIRMADO por introspecção (2026-06-16): me.workspaces é [Workspace]{id name} — sem edges/node.
+// "Not Authorized" em me{} = token NÃO é Account Token (project token não acessa me) → exigir Account Token.
 async function resolveWorkspace(token, override) {
   if (override) return override;
-  const d = await gql(token, `query{me{workspaces{edges{node{id name}}}}}`);
-  const ws = d?.me?.workspaces?.edges?.map((e) => e.node) || [];
-  if (ws.length === 0) throw new Error('Token sem workspace acessível — gere um Account Token.');
+  let d;
+  try {
+    d = await gql(token, `query{me{workspaces{id name}}}`);
+  } catch (e) {
+    if (/Not Authorized/i.test(e.message)) {
+      throw new Error('Token recusado: use um ACCOUNT token (railway.com/account/tokens), não um project token.');
+    }
+    throw e;
+  }
+  const ws = d?.me?.workspaces || [];
+  if (ws.length === 0) throw new Error('Token sem workspace acessível — gere um Account Token em railway.com/account/tokens.');
   return ws[0].id; // 1 workspace = usa ele; múltiplos = passe --workspace-id
 }
 

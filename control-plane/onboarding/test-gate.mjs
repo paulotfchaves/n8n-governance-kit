@@ -1,7 +1,7 @@
 // test-gate.mjs — smoke test E2E do subscriber-gate (não precisa de Railway nem rede).
 // Roda: node test-gate.mjs  → imprime PASS/FAIL por caso e sai 1 se algo falhar.
 
-import { checkSubscriber, loadAllowlist } from './subscriber-gate.mjs';
+import { checkSubscriber, parseEmails } from './subscriber-gate.mjs';
 
 let fails = 0;
 const t = (name, cond) => {
@@ -10,8 +10,7 @@ const t = (name, cond) => {
   console.log(`${ok ? '✅ PASS' : '❌ FAIL'}  ${name}`);
 };
 
-// Lista fixa pros testes (não depende do allowlist.txt real)
-const list = loadAllowlist({ env: { SUBSCRIBER_EMAILS: 'cliente@gmail.com, Maria@Loja.com ' } });
+const list = parseEmails('cliente@gmail.com, Maria@Loja.com ');
 
 t('assinante exato → autorizado', checkSubscriber('cliente@gmail.com', list).authorized);
 t('case-insensitive → autorizado', checkSubscriber('CLIENTE@GMAIL.COM', list).authorized);
@@ -23,13 +22,14 @@ t('email inválido → negado', checkSubscriber('semarroba', list).authorized ==
 t('vazio → negado', checkSubscriber('', list).authorized === false);
 
 // Fail-closed: allowlist vazia nega ATÉ email bem-formado
-const empty = loadAllowlist({ env: { SUBSCRIBER_EMAILS: '' }, file: '/caminho/inexistente.txt' });
+const empty = parseEmails('');
 t('FAIL-CLOSED: lista vazia nega assinante válido', checkSubscriber('cliente@gmail.com', empty).authorized === false);
 t('FAIL-CLOSED: motivo é allowlist_vazia_fail_closed', checkSubscriber('cliente@gmail.com', empty).reason === 'allowlist_vazia_fail_closed');
 
-// Comentários e linhas vazias ignorados (simula arquivo)
-const fromEnvWithJunk = loadAllowlist({ env: { SUBSCRIBER_EMAILS: 'a@b.com,,a@b.com' } });
-t('dedup/normalização (Set) → 1 entrada', fromEnvWithJunk.size === 1);
+// Dedup + comentários/linhas ignorados (simula arquivo multilinha)
+const fromFileLike = parseEmails('# comentario\na@b.com\n\na@b.com\n');
+t('dedup/normalização (Set) → 1 entrada', fromFileLike.size === 1);
+t('comentário ignorado', !fromFileLike.has('# comentario'));
 
 console.log(`\n${fails === 0 ? '🎉 TODOS PASSARAM' : `💥 ${fails} FALHA(S)`}`);
 process.exit(fails === 0 ? 0 : 1);
