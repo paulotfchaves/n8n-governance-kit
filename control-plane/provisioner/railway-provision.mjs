@@ -178,6 +178,19 @@ export async function provision({ token, name, workspaceId, dryRun = false, smok
   }
 }
 
+// probe — smoke READ-ONLY (não cria nada): valida auth + workspace + template.
+export async function probe({ token, log = console.log }) {
+  if (!token) throw new Error('RAILWAY_TOKEN obrigatório');
+  log('→ probe read-only (não cria nada)');
+  const ws = await resolveWorkspace(token); // lança erro claro se não for Account token
+  log(`  ✓ auth OK — workspace descoberto: ${ws}`);
+  const tpl = await gql(token, `query($c:String!){template(code:$c){serializedConfig}}`, { c: TEMPLATE_CODE });
+  const templateOk = !!tpl?.template?.serializedConfig;
+  log(`  ${templateOk ? '✓' : '✗'} template ${TEMPLATE_CODE}: ${templateOk ? 'OK' : 'NÃO ENCONTRADO'}`);
+  if (ws && templateOk) log('  → tudo pronto: o create-path pode rodar (sem --probe, com --i-confirmed-smoke-tested)');
+  return { workspace: ws, templateOk };
+}
+
 // ---- CLI ----
 if (import.meta.url === `file://${process.argv[1]}`) {
   const args = process.argv.slice(2);
@@ -189,6 +202,10 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     let d = ''; for await (const c of process.stdin) d += c; return d.trim();
   };
   const token = process.env.RAILWAY_TOKEN || (dryRun ? '' : await readStdin());
+  if (args.includes('--probe')) {
+    probe({ token }).then((r) => console.log('\nOK:', JSON.stringify(r)))
+      .catch((e) => { console.error('ERRO:', e.message); process.exit(1); });
+  } else
   provision({
     token,
     name: get('--name'),
