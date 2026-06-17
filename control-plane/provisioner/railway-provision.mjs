@@ -119,7 +119,10 @@ async function pollLicenseKey(workerUrl, secret, addr, { tries = 10, waitMs = 15
 }
 async function setupN8nInstance(n8nUrl, slug = 'loja', opts = {}) {
   const pw = 'A9' + randomBytes(12).toString('base64').replace(/[^A-Za-z0-9]/g, '').slice(0, 14) + 'z';
-  const email = `admin@${slug}.equipe-invisivel.app`;
+  // email no APEX do domínio (o catch-all do Email Routing pega *@dominio, não *@sub.dominio).
+  // sufixo aleatório evita colisão de KV entre clientes de mesmo nome.
+  const ownerDomain = opts.ownerDomain || 'equipe-invisivel.app';
+  const email = `${slug}-${randomBytes(3).toString('hex')}@${ownerDomain}`;
   const su = await n8nRest('POST', '/owner/setup', n8nUrl, { email, firstName: 'Admin', lastName: 'Loja', password: pw });
   if (!su.ok) throw new Error('owner-setup falhou: HTTP ' + su.status);
   const cookie = su.cookie;
@@ -209,6 +212,7 @@ export async function provision({ token, name, workspaceId, dryRun = false, smok
     log(`  ✓ domínio + env: https://${host}`);
     const n8n = await setupN8nInstance(`https://${host}`, slug, {
       emailWorkerUrl: process.env.LICENSE_WORKER_URL, emailWorkerSecret: process.env.LICENSE_WORKER_SECRET,
+      ownerDomain: process.env.N8N_OWNER_EMAIL_DOMAIN, // ex: <SEU-DOMINIO> (mesmo domínio do email-worker)
     });
     log(`  ✓ n8n pronto: api-key + mcp-token${n8n.licenseActivated ? ' + license' : ''} (owner: ${n8n.ownerEmail})`);
     return {
