@@ -1,6 +1,6 @@
 # SANITIZED 2026-06-16: tenant data -> placeholders; contexto tecnico preservado
 # Nuvemshop / Tiendanube API — learnings
-# Validated against store 7384157 ({{CLIENT}})
+# Validated against store {{NUVEMSHOP_STORE_ID}} ({{CLIENT}})
 
 learnings:
   - id: nuvemshop-no-permalink-field
@@ -147,7 +147,7 @@ learnings:
     validated_date: 2026-05-21
     description: |
       All endpoints: https://api.tiendanube.com/v1/{STORE_ID}/<resource>
-      Store ID (e.g. 7384157) is in the path, not a header. Mistaking it for a header
+      Store ID (e.g. {{NUVEMSHOP_STORE_ID}}) is in the path, not a header. Mistaking it for a header
       is a common source of 401s.
     tags: [nuvemshop, url, store-id]
 

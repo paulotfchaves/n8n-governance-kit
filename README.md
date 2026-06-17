@@ -1,7 +1,8 @@
-# n8n-ops-kit
+# Equipe Invisível
 
-> Nome de trabalho — trivial renomear. Produto que empacota uma forma **governada** de operar n8n
-> via agentes de IA (Claude Code primeiro; Codex depois), e provisiona a infra para um usuário leigo.
+> Sistema/comunidade **Equipe Invisível** — um time de agentes que opera teu n8n nos bastidores.
+> Empacota uma forma **governada** de operar n8n via agentes de IA (Claude Code primeiro; Codex
+> depois) e provisiona a infra para um usuário leigo.
 
 ## O que é (e o que NÃO é)
 

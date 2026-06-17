@@ -7,9 +7,9 @@
 
 | Categoria | Valores reais detectados | Vira | Ação |
 |-----------|--------------------------|------|------|
-| Telefone do tenant | `447729602404`, `5511917613064`, `5511943356853`, `554192909496`, `5541992909496` | `{{TENANT_PHONE}}` | substituir |
+| Telefone do tenant | números reais de WhatsApp (DDI 55/44) detectados nas fontes | `{{TENANT_PHONE}}` | substituir |
 | Placeholder já-genérico | `5511999999999`, `5511955550000`, `you@example.com`, `hello@info.n8n.io` | — | **manter** |
-| Instância privada | `kfjjti.easypanel.host`, `*.easypanel.host` (host específico) | `{{N8N_INSTANCE_URL}}` | substituir |
+| Instância privada | host específico da instância (ex: `<slug>.easypanel.host`) | `{{N8N_INSTANCE_URL}}` | substituir |
 | IDs de recurso n8n (16-20 alnum) | `8Xz3u5moM0jGsvLl`, `JYfFlkqqg09B18nn`, … | `{{WORKFLOW_ID}}` / `{{CREDENTIAL_ID}}` / `{{EXECUTION_ID}}` (pelo contexto) | substituir |
 | Nome do cliente | `Kimonos do Cliente`, `cliente`, `cliente-a`, `cliente9` (tabela de chat) | `{{CLIENT}}` / `{{CLIENT_CHAT_TABLE}}` | substituir |
 | Tokens / JWT / API keys | qualquer segredo literal | `{{REDACTED}}` | remover valor |
