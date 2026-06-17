@@ -1,0 +1,16 @@
+{
+  // Email worker da Equipe Invisível — captura a license key do n8n.
+  // Deploy: wrangler deploy. Antes, criar o KV e o secret (ver README.md).
+  "name": "equipe-invisivel-email-license",
+  "main": "src/index.js",
+  "compatibility_date": "2026-01-01",
+  "kv_namespaces": [
+    // crie com: wrangler kv namespace create email_license_keys  → cole o id aqui
+    { "binding": "email_license_keys", "id": "<COLE_O_KV_ID>" }
+  ]
+  // READ_SECRET: wrangler secret put READ_SECRET   (o mesmo valor vai em LICENSE_WORKER_SECRET do provisionador)
+  // Email Routing (dashboard Cloudflare, 1x no domínio):
+  //   - habilitar Email Routing na zona do SEU domínio
+  //   - regra catch-all: *@<seu-dominio> → este Worker
+  //   - o owner email das instâncias usa @<slug>.equipe-invisivel.app por padrão (ajuste o domínio no provisioner)
+}

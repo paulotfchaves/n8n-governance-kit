@@ -8,7 +8,7 @@ import { join, dirname } from 'node:path';
 
 const PLACEHOLDER = 'COLE_AQUI_A_API_KEY_DO_N8N';
 
-export function writeKitConfig(targetDir, { n8n_url, n8n_token } = {}) {
+export function writeKitConfig(targetDir, { n8n_url, n8n_token, n8n_mcp_token } = {}) {
   if (!targetDir) throw new Error('targetDir obrigatório');
   const localPath = join(targetDir, '.claude', 'settings.local.json');
   mkdirSync(dirname(localPath), { recursive: true });
@@ -21,6 +21,8 @@ export function writeKitConfig(targetDir, { n8n_url, n8n_token } = {}) {
   // só sobrescreve o token se veio um real; senão preserva o que já existe (ou põe placeholder)
   if (n8n_token) cfg.env.N8N_TOKEN = n8n_token;
   else if (!cfg.env.N8N_TOKEN) cfg.env.N8N_TOKEN = PLACEHOLDER;
+  if (n8n_mcp_token) cfg.env.N8N_MCP_TOKEN = n8n_mcp_token;        // n8n-native (/mcp-server/http)
+  else if (!cfg.env.N8N_MCP_TOKEN) cfg.env.N8N_MCP_TOKEN = PLACEHOLDER;
 
   writeFileSync(localPath, JSON.stringify(cfg, null, 2) + '\n');
   const needsManualToken = !cfg.env.N8N_TOKEN || cfg.env.N8N_TOKEN === PLACEHOLDER;

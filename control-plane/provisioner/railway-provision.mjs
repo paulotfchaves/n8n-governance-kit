@@ -93,9 +93,9 @@ async function deleteProject(token, projectId) {
   try { await gql(token, `mutation($i:String!){projectDelete(id:$i)}`, { i: projectId }); } catch { /* best-effort */ }
 }
 
-// mint da API key do n8n — VALIDADO E2E (2026-06-17) contra n8n real.
-// Fluxo: POST /rest/owner/setup → GET /rest/api-keys/scopes → POST /rest/api-keys (com cookie).
-// Retorna { apiKey, ownerEmail, ownerPassword } (owner descartável p/ o leigo acessar a UI).
+// setup completo do n8n recém-provisionado — VALIDADO E2E (2026-06-17) contra n8n real.
+// owner-setup → API key (público) → MCP token (aud:mcp-server-api) → license community (registro +
+// ativação via email worker se configurado). Endpoints auditados do cliente-b.
 async function n8nRest(method, path, url, body, cookie) {
   const headers = { 'content-type': 'application/json' };
   if (cookie) headers.cookie = cookie;
@@ -106,17 +106,42 @@ async function n8nRest(method, path, url, body, cookie) {
   const j = await res.json().catch(() => ({}));
   return { ok: res.ok, status: res.status, j, cookie: setCookie ? setCookie.split(';')[0] : null };
 }
-async function mintN8nApiKey(n8nUrl, slug = 'loja') {
+// Poll do email worker (Cloudflare) que capturou a license key do email da n8n.
+async function pollLicenseKey(workerUrl, secret, addr, { tries = 10, waitMs = 15000 } = {}) {
+  for (let i = 0; i < tries; i++) {
+    try {
+      const r = await fetch(`${workerUrl.replace(/\/$/, '')}/key?addr=${encodeURIComponent(addr)}`, { headers: { 'x-api-key': secret } });
+      if (r.ok) { const j = await r.json(); if (j.license_key) return j.license_key; }
+    } catch { /* retry */ }
+    await new Promise((r) => setTimeout(r, waitMs));
+  }
+  return null;
+}
+async function setupN8nInstance(n8nUrl, slug = 'loja', opts = {}) {
   const pw = 'A9' + randomBytes(12).toString('base64').replace(/[^A-Za-z0-9]/g, '').slice(0, 14) + 'z';
-  const email = `admin@${slug}.n8n-ops-kit.app`;
+  const email = `admin@${slug}.equipe-invisivel.app`;
   const su = await n8nRest('POST', '/owner/setup', n8nUrl, { email, firstName: 'Admin', lastName: 'Loja', password: pw });
   if (!su.ok) throw new Error('owner-setup falhou: HTTP ' + su.status);
-  const sc = await n8nRest('GET', '/api-keys/scopes', n8nUrl, null, su.cookie);
-  const scopes = sc.j.data || sc.j;
-  const ak = await n8nRest('POST', '/api-keys', n8nUrl, { label: 'n8n-ops-kit', expiresAt: null, scopes }, su.cookie);
+  const cookie = su.cookie;
+  // API key pública (aud: public-api)
+  const sc = await n8nRest('GET', '/api-keys/scopes', n8nUrl, null, cookie);
+  const ak = await n8nRest('POST', '/api-keys', n8nUrl, { label: 'equipe-invisivel', expiresAt: null, scopes: sc.j.data || sc.j }, cookie);
   const apiKey = ak.j?.data?.rawApiKey || ak.j?.data?.apiKey;
   if (!apiKey) throw new Error('api-key não criada: HTTP ' + ak.status);
-  return { apiKey, ownerEmail: email, ownerPassword: pw };
+  // MCP token (aud: mcp-server-api) — distinto da API key pública
+  await n8nRest('PATCH', '/mcp/settings', n8nUrl, { mcpAccessEnabled: true }, cookie);
+  const mk = await n8nRest('GET', '/mcp/api-key', n8nUrl, null, cookie);
+  const mcpToken = mk.j?.data?.apiKey || null;
+  // License community — registro sempre; ativação só com email worker (non-fatal)
+  let licenseActivated = false;
+  try {
+    await n8nRest('POST', '/license/enterprise/community-registered', n8nUrl, { email }, cookie);
+    if (opts.emailWorkerUrl && opts.emailWorkerSecret) {
+      const key = await pollLicenseKey(opts.emailWorkerUrl, opts.emailWorkerSecret, email);
+      if (key) licenseActivated = (await n8nRest('POST', '/license/activate', n8nUrl, { activationKey: key }, cookie)).ok;
+    }
+  } catch { /* licença é non-fatal */ }
+  return { apiKey, mcpToken, ownerEmail: email, ownerPassword: pw, licenseActivated };
 }
 
 // [VERIFY] serviceDomainCreate — domínio gerado pela Railway (xxx.up.railway.app), sem Cloudflare.
@@ -155,8 +180,8 @@ export async function provision({ token, name, workspaceId, dryRun = false, smok
     log('   4. poll deploy do primary até SUCCESS (≤12min)');
     log('   5. serviceDomainCreate(primary) → URL pública .up.railway.app');
     log('   6. variableUpsert N8N_EDITOR_BASE_URL/WEBHOOK_URL/... + redeploy');
-    log('   7. mintN8nApiKey() → n8n_token (stub; hoje retorna null → passo manual em /settings/api)');
-    log('   → retorna { n8n_url, n8n_token }; o instalador grava em .claude/settings.local.json');
+    log('   7. setupN8nInstance() → owner + api-key + mcp-token + license community (registra/ativa)');
+    log('   → retorna { n8n_url, n8n_token, n8n_mcp_token }; wire-kit grava em settings.local.json');
     return { dryRun: true, slug };
   }
 
@@ -182,13 +207,17 @@ export async function provision({ token, name, workspaceId, dryRun = false, smok
     const host = await createRailwayDomain(token, projectId, environmentId, services.primary);
     await setN8nEnv(token, projectId, environmentId, services.primary, host);
     log(`  ✓ domínio + env: https://${host}`);
-    const n8nCreds = await mintN8nApiKey(`https://${host}`, slug);
-    log(`  ✓ n8n API key gerada (owner: ${n8nCreds.ownerEmail})`);
+    const n8n = await setupN8nInstance(`https://${host}`, slug, {
+      emailWorkerUrl: process.env.LICENSE_WORKER_URL, emailWorkerSecret: process.env.LICENSE_WORKER_SECRET,
+    });
+    log(`  ✓ n8n pronto: api-key + mcp-token${n8n.licenseActivated ? ' + license' : ''} (owner: ${n8n.ownerEmail})`);
     return {
       slug, projectId, environmentId, services,
       n8n_url: `https://${host}`,
-      n8n_token: n8nCreds.apiKey,        // → settings.local.json via wire-kit
-      n8n_owner: { email: n8nCreds.ownerEmail, password: n8nCreds.ownerPassword }, // leigo acessa a UI
+      n8n_token: n8n.apiKey,            // → N8N_TOKEN (n8n-api, REST público) via wire-kit
+      n8n_mcp_token: n8n.mcpToken,      // → N8N_MCP_TOKEN (n8n-native, /mcp-server/http)
+      license_activated: n8n.licenseActivated,
+      n8n_owner: { email: n8n.ownerEmail, password: n8n.ownerPassword }, // leigo acessa a UI
     };
   } catch (err) {
     log(`  ✗ falhou (${err.message}) — rollback: removendo projeto ${projectId}`);
