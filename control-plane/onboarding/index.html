@@ -72,14 +72,23 @@ $('go').addEventListener('click', async () => {
 });
 
 async function poll(id){
-  const labels = { requested:'Na fila...', provisioning:'Criando sua infraestrutura (pode levar alguns minutos)...', ready:'Pronto!', error:'Erro' };
+  const labels = { requested:'Na fila...', provisioning:'Criando sua infraestrutura (pode levar alguns minutos)...', building_kit:'Montando seu kit...', ready:'Pronto!', error:'Erro' };
   for (;;) {
     await new Promise(r => setTimeout(r, 3000));
     const d = await (await fetch('/status/' + id)).json();
     set(labels[d.status] || d.status);
-    if (d.status === 'ready') { set('✅ Pronto! ' + (d.n8n_url ? ('Seu n8n: ' + d.n8n_url) : '(dry-run)'), 'ok'); return; }
+    if (d.status === 'ready') return done(d);
     if (d.status === 'error') { set('❌ ' + d.error, 'err'); $('go').disabled = false; return; }
   }
+}
+
+function done(d){
+  let html = '<div class="ok">✅ Tudo pronto!</div>';
+  if (d.n8n_url) html += '<p class="hint">Seu n8n: <a href="'+d.n8n_url+'" target="_blank" rel="noopener">'+d.n8n_url+'</a></p>';
+  if (d.n8n_owner && d.n8n_owner.email) html += '<p class="hint">Login do n8n: <b>'+d.n8n_owner.email+'</b> / <code>'+d.n8n_owner.password+'</code> (anote!)</p>';
+  if (d.download_url) html += '<p><a href="'+d.download_url+'"><button>⬇️ Baixar meu kit (.zip)</button></a></p>';
+  html += '<p class="hint">Descompacte, abra a pasta no Claude Code e digite <code>/n8n-ops</code>.</p>';
+  st.className = ''; st.innerHTML = html;
 }
 </script>
 </body>

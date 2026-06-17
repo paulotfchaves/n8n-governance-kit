@@ -38,7 +38,15 @@ for (let i = 0; i < 20 && !final; i++) {
 t('job chega a ready (dry-run)', final && final.status === 'ready');
 t('ready marca dry_run=true', final && final.dry_run === true);
 
-// 5. status de job inexistente → 404
+// 5. entrega: download_url presente + serve um .zip + one-time (2ª vez 404)
+t('ready tem download_url', final && typeof final.download_url === 'string' && final.download_url.startsWith('/download/'));
+const dl = await fetch(base + final.download_url);
+const blob = await dl.arrayBuffer();
+t('download serve application/zip', dl.status === 200 && (dl.headers.get('content-type') || '').includes('zip'));
+t('zip não-vazio (PK header)', blob.byteLength > 100 && new Uint8Array(blob)[0] === 0x50 && new Uint8Array(blob)[1] === 0x4b);
+t('download é one-time (2ª vez 404)', (await fetch(base + final.download_url)).status === 404);
+
+// 6. status de job inexistente → 404
 t('status de job inexistente → 404', (await fetch(base + '/status/nao_existe')).status === 404);
 
 srv.close();

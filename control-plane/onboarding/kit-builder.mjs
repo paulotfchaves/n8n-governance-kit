@@ -1,0 +1,35 @@
+// kit-builder.mjs — monta o client-kit configurado (tokens injetados) e zipa para download.
+// Usado pelo onboarding após o provision. No modelo CF Worker em escala, o zip iria pro KV/R2
+// sob um token de uso único; aqui (servidor Node) fica em disco + Map em memória (ver server.mjs).
+
+import { cpSync, mkdirSync, rmSync, statSync, existsSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { join } from 'node:path';
+import { writeKitConfig } from '../provisioner/wire-kit.mjs';
+
+// Set distribuído (igual ao install.sh) — SEM squads/ (o /n8n-ops nativo já é o agente) nem install.sh.
+const KIT_ITEMS = ['.claude', '.mcp.json', 'CLAUDE.md', 'knowledge', 'memory', 'rules'];
+
+// Monta {buildRoot}/kit-{jobId}.zip a partir de clientKitDir + os 3 tokens. Retorna {zipPath, sizeBytes}.
+export function buildKitZip(clientKitDir, buildRoot, jobId, tokens = {}) {
+  const buildDir = join(buildRoot, `kit-${jobId}`);
+  const zipPath = join(buildRoot, `kit-${jobId}.zip`);
+  rmSync(buildDir, { recursive: true, force: true });
+  rmSync(zipPath, { force: true });
+  mkdirSync(buildRoot, { recursive: true });
+
+  // 1. copia só o set distribuído (sem squads/ nem install.sh — o zip é o kit pronto pra abrir)
+  mkdirSync(buildDir, { recursive: true });
+  for (const it of KIT_ITEMS) {
+    const src = join(clientKitDir, it);
+    if (existsSync(src)) cpSync(src, join(buildDir, it), { recursive: true });
+  }
+  // 2. injeta a config do tenant em .claude/settings.local.json (N8N_URL/N8N_TOKEN/N8N_MCP_TOKEN)
+  writeKitConfig(buildDir, tokens);
+  // 3. zipa o conteúdo (cwd = buildDir → zip sem o diretório-raiz)
+  execFileSync('zip', ['-r', '-q', '-X', zipPath, '.'], { cwd: buildDir });
+  // 4. limpa o build, mantém só o zip
+  rmSync(buildDir, { recursive: true, force: true });
+
+  return { zipPath, sizeBytes: statSync(zipPath).size };
+}
