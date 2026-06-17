@@ -95,6 +95,8 @@ Cada fase é entregável e testável; a Fase 0 destrava as demais.
 | **4 — Limites por plano** | enforcement no `/api/provision` (conta provisions do mês vs limite do plano; null=ilimitado) | Fases 0 + 1 |
 
 > O primeiro plano de implementação cobre **Fase 0 + 1** (a fundação + entrada/painel), que define o contrato que o resto consome. Fases 2-4 ganham planos próprios depois.
+>
+> **Prioridade (decisão do dono, 2026-06-17):** o valor do produto está no **client-kit** — gates + harness + memory de n8n **perfeitos** (o 0,8%). A **Fase 2 (governança do kit) lidera**. Não confundir escopos: provisionar infra de teste pro nosso control-service **não** é dev-task; provisão de serviços é capacidade de *runtime* do `/n8n-ops` na Railway do usuário (§6.8).
 
 ---
 
@@ -281,6 +283,14 @@ Espelha o precedente dos repos (`.txt` com marcadores + "como obter"). Fluxo qua
 
 - **`/atualizar-equipe`**: lê `.equipe/identity.json` → `POST /api/atualizar` (`Bearer update_token`) → recebe `{ version, workflows[], knowledge[], skills[], changelog, min_kit_version }`. Se `version` já em `applied_updates` → "já está atualizado". Senão: mostra o `changelog` no nível de linguagem do user → para cada workflow novo/alterado, roda o **fluxo isolado (§6.6)** → atualiza `knowledge/` + `skills/` locais → grava `version` em `.equipe/version.json`. Idempotente, com backup. **Token Railway do comprador nunca sai da máquina dele.**
 - **Fonte server-side:** `updates_registry` + artefatos versionados no `control-plane/templates-catalog/` (já existe o `isaque-v1`).
+
+### 6.8 Client-kit — n8n-ops Infra (serviços extras na Railway do usuário)
+
+Capacidade de **runtime** do `/n8n-ops` (não é dev-task nossa): quando uma automação do usuário precisa de infra além do n8n (ex: Postgres/Redis próprio, um worker, um banco pra uma automação), a Nova pode **provisionar serviços extras na Railway do próprio usuário**, sob demanda, reusando as libs de provisão generalizadas (`railway-provision.mjs`).
+
+- **Token Railway via `/credenciais` (§6.5)** — nunca persistido no nosso servidor; vive só na máquina do usuário (mesma fronteira dos tokens n8n). A Nova pede o Account Token quando precisa, usa, e não guarda em lugar inseguro.
+- **Governado igual a tudo:** criar/alterar serviço na Railway é 🔴 (aprovação) — apresenta efeito + custo estimado + confirma; registra o que foi criado; nunca cria infra "às cegas".
+- **Escopo:** day-to-day do usuário (a infra que as automações dele exigem). **Não** se confunde com a infra do nosso control-service (essa é problema nosso, no nosso Railway/banco — escopos separados).
 
 ---
 
