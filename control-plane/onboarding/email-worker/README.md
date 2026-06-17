@@ -17,12 +17,16 @@ do provisionador (pra n8n criar o owner nesse domínio).
 
 ## ✅ Status (2026-06-17) — já feito (eu)
 
-- KV `equipe_invisivel_email_keys` criado (`64837145…`) e bindado no `wrangler.jsonc`.
-- Worker **deployado**: `https://equipe-invisivel-email-license.wispy-snow-c3a4.workers.dev` (vivo: `/`→200, auth→401/404 ok).
+Conta correta: **<CONTA-CLOUDFLARE>** (`<CF-ACCOUNT-ID>…`) — onde mora `<SEU-DOMINIO>`. (Deploy inicial foi
+por engano na conta <CONTA-CLOUDFLARE>; corrigido e a errada foi limpa.)
+
+- KV `equipe_invisivel_email_keys` (`4982f3dc…`) na conta certa, bindado no `wrangler.jsonc`.
+- Worker **deployado** com custom domain: **`https://ei-license.<SEU-DOMINIO>`** (vivo: auth→401/404 ok).
 - `READ_SECRET` setado; provisionador pronto em `control-plane/.env` (gitignored, 3 envs).
 
-**Pendente (só no dashboard, depende de você):** em `<SEU-DOMINIO>` → habilitar Email Routing (+MX)
-e a regra **catch-all** `*@<SEU-DOMINIO>` → Worker `equipe-invisivel-email-license` (agora aparece no dropdown).
+**Pendente (só no dashboard, depende de você):** Email Routing já está **Enabled** em `<SEU-DOMINIO>`;
+falta a regra **catch-all** (aba *Routing rules*) → *Send to a Worker* → `equipe-invisivel-email-license`
+(agora aparece no dropdown, pois está na conta certa).
 
 ## Passo a passo (referência / reprodução)
 

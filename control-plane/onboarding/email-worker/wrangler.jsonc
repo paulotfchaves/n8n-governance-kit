@@ -4,9 +4,13 @@
   "name": "equipe-invisivel-email-license",
   "main": "src/index.js",
   "compatibility_date": "2026-01-01",
+  // URL pública do endpoint /key (a conta não tem workers.dev) — subdomínio dedicado, não conflita com landing pages
+  "routes": [
+    { "pattern": "ei-license.<SEU-DOMINIO>", "custom_domain": true }
+  ],
   "kv_namespaces": [
     // namespace dedicado (NÃO o do genio); título: equipe_invisivel_email_keys
-    { "binding": "email_license_keys", "id": "64837145c9294add9fe275bb24aaad58" }
+    { "binding": "email_license_keys", "id": "<KV-NAMESPACE-ID>" }
   ]
   // READ_SECRET: wrangler secret put READ_SECRET   (o mesmo valor vai em LICENSE_WORKER_SECRET do provisionador)
   // Email Routing (dashboard Cloudflare, 1x em <SEU-DOMINIO>):
