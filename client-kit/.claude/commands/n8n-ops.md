@@ -58,7 +58,10 @@ Antes de QUALQUER `update`/`delete`/`deactivate`/`unpublish`:
 
 ## Regras de criação de fluxo (cicatriz — siga sempre)
 
-Consulte `knowledge/` e `memory/` antes de construir. Não-negociáveis:
+Consulte `knowledge/` e `memory/` antes de construir, e **use as skills n8n** (auto-disponíveis em
+`.claude/skills/`): `n8n-mcp-tools-expert` (antes de qualquer tool MCP), `n8n-workflow-patterns`,
+`n8n-validation-expert`, `n8n-node-configuration`, `n8n-code-javascript`, `n8n-expression-syntax`,
+`tech-search` (pesquisar tecnologia de integração). Não-negociáveis:
 - **MCP native-first**: prefira `mcp__n8n-native__*`; só caia pro `mcp__n8n-api__*` quando a capacidade não existir no native.
 - **Validação só vale E2E real**: `validate_workflow` e `test_workflow` com pin dão falso positivo. Confirme com payload de produção real.
 - **Teste isolado para integrações de risco**: copie o fluxo, roteie por um número/identificador de teste, valide isolado → só depois toque no fluxo de produção. Nunca teste cego no caminho vivo.

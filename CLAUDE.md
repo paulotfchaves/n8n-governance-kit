@@ -14,7 +14,8 @@ NÃO modificar nenhum deles.**
   - `onboarding/server.mjs` — gate de assinante → provision → `kit-builder` (zip) → download one-time.
   - `onboarding/email-worker/` — Cloudflare Worker que captura a license key do n8n (deploy via wrangler).
   - `templates-catalog/isaque-v1/` — 18 workflows Isaque sanitizados + `manifest.yaml` + `IMPORT-SPEC.md` + `INSTALL.md`.
-- **`client-kit/`** — o que o leigo recebe (zip): `.claude/` (slash `/n8n-ops`, settings, hooks, skills/tech-search), `.mcp.json` (`N8N_TOKEN` + `N8N_MCP_TOKEN`), `knowledge/`, `memory/`, `rules/`. **Zero AIOX no client-kit.**
+- **`client-kit/`** — o que o leigo recebe (zip): `.claude/` (slash `/n8n-ops`, settings, hooks, **skills/**: 6 skills n8n — mcp-tools-expert/workflow-patterns/validation/node-config/code-js/expression — + tech-search), `.mcp.json` (`N8N_TOKEN` + `N8N_MCP_TOKEN`), `knowledge/`, `memory/`, `rules/`. **Zero AIOX no client-kit.** ⚠️ as 6 skills n8n parecem ser de terceiro (n8n-mcp) — checar licença antes de shipar em produto pago.
+- **`squads/n8n-ops/`** — o DEV-agent Nova (AIOX squad, o "fodão") que o OPERADOR usa pra construir/operar. **NÃO vai no client-kit/zip.** Requer runtime AIOX pra ativar como `@n8n-ops`. É a fonte de onde o `/n8n-ops` nativo do produto foi destilado.
 
 ## Regras não-negociáveis
 

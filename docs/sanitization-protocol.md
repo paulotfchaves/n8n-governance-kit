@@ -10,8 +10,8 @@
 | Telefone do tenant | números reais de WhatsApp (DDI 55/44) detectados nas fontes | `{{TENANT_PHONE}}` | substituir |
 | Placeholder já-genérico | `5511999999999`, `5511955550000`, `you@example.com`, `hello@info.n8n.io` | — | **manter** |
 | Instância privada | host específico da instância (ex: `<slug>.easypanel.host`) | `{{N8N_INSTANCE_URL}}` | substituir |
-| IDs de recurso n8n (16-20 alnum) | `8Xz3u5moM0jGsvLl`, `JYfFlkqqg09B18nn`, … | `{{WORKFLOW_ID}}` / `{{CREDENTIAL_ID}}` / `{{EXECUTION_ID}}` (pelo contexto) | substituir |
-| Nome do cliente | `Kimonos do Cliente`, `cliente`, `cliente-a`, `cliente9` (tabela de chat) | `{{CLIENT}}` / `{{CLIENT_CHAT_TABLE}}` | substituir |
+| IDs de recurso n8n (16-20 alnum) | ids de workflow/credencial/execução (strings alfanuméricas mistas) | `{{WORKFLOW_ID}}` / `{{CREDENTIAL_ID}}` / `{{EXECUTION_ID}}` (pelo contexto) | substituir |
+| Nome do cliente | nome/slug do cliente original e sua tabela de chat | `{{CLIENT}}` / `{{CLIENT_CHAT_TABLE}}` | substituir |
 | Tokens / JWT / API keys | qualquer segredo literal | `{{REDACTED}}` | remover valor |
 
 ## O que NÃO tocar (é contexto técnico, não dado sensível)
