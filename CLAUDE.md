@@ -15,7 +15,12 @@ NÃO modificar nenhum deles.**
   - `onboarding/email-worker/` — Cloudflare Worker que captura a license key do n8n (deploy via wrangler).
   - `templates-catalog/isaque-v1/` — 18 workflows Isaque sanitizados + `manifest.yaml` + `IMPORT-SPEC.md` + `INSTALL.md`.
 - **`client-kit/`** — o que o leigo recebe (zip): `.claude/` (slash `/n8n-ops`, settings, hooks, **skills/**: 6 skills n8n — mcp-tools-expert/workflow-patterns/validation/node-config/code-js/expression — + tech-search), `.mcp.json` (`N8N_TOKEN` + `N8N_MCP_TOKEN`), `knowledge/`, `memory/`, `rules/`. **Zero AIOX no client-kit.** As 6 skills n8n (n8n-mcp, licença permissiva) são bundle-OK — o produto **não vende as skills**, vende a **instalação 1-clique + as memórias/hardening proprietários** sobre n8n-ops (o 0,8%).
-- **`squads/n8n-ops/`** — o DEV-agent Nova (AIOX squad, o "fodão") que o OPERADOR usa pra construir/operar. **NÃO vai no client-kit/zip.** Requer runtime AIOX pra ativar como `@n8n-ops`. É a fonte de onde o `/n8n-ops` nativo do produto foi destilado.
+- **`.claude/` (raiz)** — o **DEV-agent Nova NATIVO** (o "fodão" do operador), **sem AIOX**: `commands/n8n-ops.md`
+  (`/n8n-ops` roda direto no Claude Code) + `settings.json` (gates ask/deny) + `hooks/audit-n8n-mutation.sh`
+  + `.mcp.json` na raiz (n8n MCP via env `N8N_URL`/`N8N_TOKEN`/`N8N_MCP_TOKEN`; preencha em `.claude/settings.local.json`).
+  n8n-ops **não pertence ao AIOX** — roda independente aqui.
+- **`squads/n8n-ops/`** — só **referência** (formato AIOX, fonte de onde o nativo foi destilado). NÃO é exigido;
+  NÃO vai no client-kit/zip. Ver `squads/n8n-ops/README.md`.
 
 ## Regras não-negociáveis
 

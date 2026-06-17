@@ -1,0 +1,18 @@
+{
+  "mcpServers": {
+    "n8n-native": {
+      "type": "http",
+      "url": "${N8N_URL}/mcp-server/http",
+      "headers": { "Authorization": "Bearer ${N8N_MCP_TOKEN}" }
+    },
+    "n8n-api": {
+      "type": "stdio",
+      "command": "npx",
+      "args": ["-y", "@nextoolsolutions/mcp-n8n"],
+      "env": {
+        "N8N_BASE_URL": "${N8N_URL}",
+        "N8N_API_KEY": "${N8N_TOKEN}"
+      }
+    }
+  }
+}
