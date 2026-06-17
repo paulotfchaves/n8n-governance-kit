@@ -11,8 +11,9 @@ const KEY_PATTERNS = [
 
 const decodeQP = (s) => s.replace(/=\r?\n/g, '').replace(/=([0-9A-Fa-f]{2})/g, (_, h) => String.fromCharCode(parseInt(h, 16)));
 
-function extractKey(raw) {
-  const text = decodeQP(raw).replace(/<[^>]+>/g, ' ');
+export function extractKey(raw) {
+  // NÃO striga tags antes de buscar: a chave da n8n costuma vir no href de um <a> (?key=...).
+  const text = decodeQP(raw);
   for (const re of KEY_PATTERNS) { const m = text.match(re); if (m) return m[1] || m[0]; }
   return null;
 }
