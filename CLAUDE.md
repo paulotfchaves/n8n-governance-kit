@@ -18,8 +18,10 @@ NÃO modificar nenhum deles.**
 
 ## Regras não-negociáveis
 
-1. **Secret gate antes de QUALQUER push** (já vazou 2x em gates por-pasta): rode no repo inteiro
-   `git grep -lE '3F47E416|AF2CF9A6|F5778541|7384157|kfjjti\.easypanel|sk-[A-Za-z0-9]{20}|eyJ[A-Za-z0-9_-]{30}'` → deve ser 0.
+1. **Secret gate antes de QUALQUER push** (já vazou 2x em gates por-pasta): rode no repo inteiro um
+   `git grep -lE` dos padrões sensíveis — ids de instância/credencial/token Z-API, store id Nuvemshop,
+   host de instância privado, telefones de tenant, chaves `sk-…`/JWT `eyJ…` — e exija **0**. (Os valores
+   literais ficam num arquivo gitignored, NUNCA neste doc.)
 2. **`_raw/` e `_staging/` são gitignored** — contêm credenciais Z-API vivas do cliente + chaves de teste. NUNCA versionar.
 3. **`control-plane/.env` é gitignored** (LICENSE_WORKER_SECRET etc). Só `.env.example` vai pro git.
 4. **`git push` / `gh` = @devops** (ou confirmação explícita). Commit local pode.
