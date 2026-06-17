@@ -15,7 +15,16 @@ Tendo `<SEU-DOMINIO>` e `<SEU-DOMINIO>`: guarde um pra marca/email e use o outro
 O domínio escolhido vai em **2 lugares**: o catch-all do Email Routing E a env `N8N_OWNER_EMAIL_DOMAIN`
 do provisionador (pra n8n criar o owner nesse domínio).
 
-## Passo a passo (1x)
+## ✅ Status (2026-06-17) — já feito (eu)
+
+- KV `equipe_invisivel_email_keys` criado (`64837145…`) e bindado no `wrangler.jsonc`.
+- Worker **deployado**: `https://equipe-invisivel-email-license.wispy-snow-c3a4.workers.dev` (vivo: `/`→200, auth→401/404 ok).
+- `READ_SECRET` setado; provisionador pronto em `control-plane/.env` (gitignored, 3 envs).
+
+**Pendente (só no dashboard, depende de você):** em `<SEU-DOMINIO>` → habilitar Email Routing (+MX)
+e a regra **catch-all** `*@<SEU-DOMINIO>` → Worker `equipe-invisivel-email-license` (agora aparece no dropdown).
+
+## Passo a passo (referência / reprodução)
 
 **0. Domínio no Cloudflare**
    - O domínio de captura precisa estar na sua conta Cloudflare (nameservers apontando pra CF).
