@@ -3,17 +3,19 @@
 // Fluxo: n8n manda email com a chave → catch-all do domínio roteia pra cá → extrai + guarda no KV.
 // O provisionador faz poll: GET /key?addr=<email> (header x-api-key).
 
+const UUID = '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}';
 const KEY_PATTERNS = [
-  /[?&]key=([0-9a-fA-F-]{36})/,                                                          // ?key=<uuid> (n8n usa este)
-  /\b([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})\b/,    // uuid solto
-  /(eyJ[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{10,})/,                      // JWT
+  new RegExp(`[?&]key=(?:3D)?(${UUID})`, 'i'),   // ?key=<uuid> ou ?key=3D<uuid> (= QP-encoded). n8n usa este.
+  new RegExp(`\\b(${UUID})\\b`, 'i'),            // uuid solto
+  /(eyJ[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{10,})/,  // JWT
 ];
 
-const decodeQP = (s) => s.replace(/=\r?\n/g, '').replace(/=([0-9A-Fa-f]{2})/g, (_, h) => String.fromCharCode(parseInt(h, 16)));
+// Só desfaz quebras-de-linha soft do QP (=\r\n). NÃO decodifica =XX (corromperia `=` literal seguido de hex).
+const unfoldQP = (s) => s.replace(/=\r?\n/g, '');
 
 export function extractKey(raw) {
-  // NÃO striga tags antes de buscar: a chave da n8n costuma vir no href de um <a> (?key=...).
-  const text = decodeQP(raw);
+  // NÃO striga tags HTML antes: a chave da n8n vem no href de um <a> (?key=...).
+  const text = unfoldQP(raw);
   for (const re of KEY_PATTERNS) { const m = text.match(re); if (m) return m[1] || m[0]; }
   return null;
 }
