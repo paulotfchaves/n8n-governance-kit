@@ -47,5 +47,6 @@ resolve `{{CRED:slug}}` → id da credencial criada, e `{{WF:slug}}` → id do w
 - inbound roundtrip → webhook → orchestrator responde no WhatsApp
 - handoff gate → `isaque_conversations.status` bloqueia o bot sobre atendimento humano
 
-⚠️ **Status:** os JSONs estão sanitizados e válidos, mas o **import E2E num n8n real ainda não foi
-testado** (mesma trava do motor). Validar junto com o create-path (Account token + n8n provisionado).
+✅ **Status (2026-06-17):** import **VALIDADO E2E** contra n8n real provisionado — 6 credenciais +
+18 workflows + ID-remap 2-pass, 0 erro. Falta só o smoke **funcional** (com chaves reais Z-API/OpenAI/
+Nuvemshop do cliente) + os passos de pós-install acima (webhook/tags/errorWorkflow).

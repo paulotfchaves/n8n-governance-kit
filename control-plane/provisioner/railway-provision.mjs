@@ -8,11 +8,11 @@
 //   echo "$RAILWAY_TOKEN" | node railway-provision.mjs --name "Cliente X"     # via stdin
 //   (em produção, o worker chama a função provision({token,...}) in-process — argv nunca envolvido)
 //
-// SMOKE (read-only, 2026-06-16) — CONFIRMADO: template `n8n-with-workers` fetchável; schema de
-// workspace (me.workspaces{id name}); ProjectCreateInput.workspaceId válido.
-// PENDENTE (precisa de ACCOUNT token real): create-path (projectCreate→templateDeployV2→poll),
-// serviceDomainCreate [VERIFY], mintN8nApiKey [VERIFY]. Project token NÃO serve (não acessa me{}).
-// Run real exige --i-confirmed-smoke-tested (ou env SMOKE_TESTED=1). --dry-run sempre liberado.
+// VALIDADO E2E (2026-06-17) contra Railway real: create-path completo (projectCreate→templateDeployV2
+// →poll→serviceDomainCreate→setN8nEnv), workspace discovery (me.workspaces{id name}), mintN8nApiKey.
+// Requisito: ACCOUNT token (project token NÃO acessa me{}). Run real exige --i-confirmed-smoke-tested.
+
+import { randomBytes } from 'node:crypto';
 
 const GQL = 'https://backboard.railway.com/graphql/v2';
 const TEMPLATE_CODE = 'n8n-with-workers';
@@ -93,13 +93,30 @@ async function deleteProject(token, projectId) {
   try { await gql(token, `mutation($i:String!){projectDelete(id:$i)}`, { i: projectId }); } catch { /* best-effort */ }
 }
 
-// [VERIFY] mint da API key do n8n. O fluxo ativo (client-kit/.mcp.json) precisa de N8N_TOKEN (API key
-// do n8n), que é DISTINTO do token Railway e NÃO existe numa instância recém-criada. Caminhos:
-//   (a) automático: owner-setup REST (/rest/owner/setup → login → /rest/api-keys) — exige smoke test;
-//   (b) manual: usuário gera em <n8n_url>/settings/api (documentado no install.sh).
-// Por ora retorna null (caminho manual). Implementar (a) quando o smoke test de Railway passar.
-async function mintN8nApiKey(/* n8nUrl */) {
-  return null; // [VERIFY] — ver install.sh para o passo manual enquanto isto não está implementado
+// mint da API key do n8n — VALIDADO E2E (2026-06-17) contra n8n real.
+// Fluxo: POST /rest/owner/setup → GET /rest/api-keys/scopes → POST /rest/api-keys (com cookie).
+// Retorna { apiKey, ownerEmail, ownerPassword } (owner descartável p/ o leigo acessar a UI).
+async function n8nRest(method, path, url, body, cookie) {
+  const headers = { 'content-type': 'application/json' };
+  if (cookie) headers.cookie = cookie;
+  const res = await fetch(`${url.replace(/\/$/, '')}/rest${path}`, {
+    method, headers, body: body ? JSON.stringify(body) : undefined,
+  });
+  const setCookie = res.headers.get('set-cookie');
+  const j = await res.json().catch(() => ({}));
+  return { ok: res.ok, status: res.status, j, cookie: setCookie ? setCookie.split(';')[0] : null };
+}
+async function mintN8nApiKey(n8nUrl, slug = 'loja') {
+  const pw = 'A9' + randomBytes(12).toString('base64').replace(/[^A-Za-z0-9]/g, '').slice(0, 14) + 'z';
+  const email = `admin@${slug}.n8n-ops-kit.app`;
+  const su = await n8nRest('POST', '/owner/setup', n8nUrl, { email, firstName: 'Admin', lastName: 'Loja', password: pw });
+  if (!su.ok) throw new Error('owner-setup falhou: HTTP ' + su.status);
+  const sc = await n8nRest('GET', '/api-keys/scopes', n8nUrl, null, su.cookie);
+  const scopes = sc.j.data || sc.j;
+  const ak = await n8nRest('POST', '/api-keys', n8nUrl, { label: 'n8n-ops-kit', expiresAt: null, scopes }, su.cookie);
+  const apiKey = ak.j?.data?.rawApiKey || ak.j?.data?.apiKey;
+  if (!apiKey) throw new Error('api-key não criada: HTTP ' + ak.status);
+  return { apiKey, ownerEmail: email, ownerPassword: pw };
 }
 
 // [VERIFY] serviceDomainCreate — domínio gerado pela Railway (xxx.up.railway.app), sem Cloudflare.
@@ -165,11 +182,13 @@ export async function provision({ token, name, workspaceId, dryRun = false, smok
     const host = await createRailwayDomain(token, projectId, environmentId, services.primary);
     await setN8nEnv(token, projectId, environmentId, services.primary, host);
     log(`  ✓ domínio + env: https://${host}`);
-    const n8nToken = await mintN8nApiKey(`https://${host}`); // null por enquanto → passo manual
+    const n8nCreds = await mintN8nApiKey(`https://${host}`, slug);
+    log(`  ✓ n8n API key gerada (owner: ${n8nCreds.ownerEmail})`);
     return {
       slug, projectId, environmentId, services,
       n8n_url: `https://${host}`,
-      n8n_token: n8nToken, // se null: usuário gera em <n8n_url>/settings/api (ver install.sh)
+      n8n_token: n8nCreds.apiKey,        // → settings.local.json via wire-kit
+      n8n_owner: { email: n8nCreds.ownerEmail, password: n8nCreds.ownerPassword }, // leigo acessa a UI
     };
   } catch (err) {
     log(`  ✗ falhou (${err.message}) — rollback: removendo projeto ${projectId}`);
