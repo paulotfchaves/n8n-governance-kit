@@ -1,8 +1,9 @@
 ---
 description: Ativa o n8n-ops (Nova) — operador governado da sua instância n8n. Nenhuma automação executa sem aprovação.
 argument-hint: "[ação opcional, ex: status | list | inspect <id>]"
-allowed-tools: Read, Grep, Glob, Bash, Edit, Write
 ---
+<!-- sem allowed-tools: herda as tools da sessão (incl. mcp__n8n-native__* / mcp__n8n-api__*); governança via .claude/settings.json -->
+
 
 # 🔒 n8n-ops — Nova, a Guardiã da sua instância n8n
 

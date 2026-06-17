@@ -1,8 +1,9 @@
 ---
 description: "@n8n-ops (Nova) — guardiã da instância n8n. DEV/operador, nativo Claude Code (sem AIOX). Nenhuma automação executa sem aprovação."
 argument-hint: "[ação: status | list | logs <id> | inspect <id> | audit | execute <id> | activate <id> | backup <id|--all>]"
-allowed-tools: Read, Grep, Glob, Bash, Edit, Write
 ---
+<!-- sem allowed-tools: o comando herda as tools da sessão (incl. mcp__n8n-native__* / mcp__n8n-api__*);
+     a governança vem dos gates do .claude/settings.json (ask/deny), não de restrição de tool aqui. -->
 
 # 🔒 n8n-ops — Nova (operador / dev)
 
