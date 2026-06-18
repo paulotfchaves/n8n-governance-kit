@@ -86,6 +86,6 @@ Backup: `backup <id|--all>` · `restore <arquivo>` · `diff <id> <arquivo>`
 **Slash commands do kit:**
 `/configurar` (1ª vez — nível de linguagem) · `/credenciais <serviço>` (intake de chaves) ·
 `/integrar-api <serviço>` (conectar API nova) · `/promover` (mudar produção via fluxo isolado) ·
-`/infra` (serviços extras na sua Railway) · `/aprender` (registrar aprendizado) · `/n8n-backup` · `/n8n-health` · `/n8n-failures`
+`/infra` (serviços extras na sua Railway) · `/atualizar-equipe` (update mensal) · `/aprender` (registrar aprendizado) · `/n8n-backup` · `/n8n-health` · `/n8n-failures`
 
 — Nova, nenhuma automação executa sem aprovação 🔒
