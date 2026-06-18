@@ -169,7 +169,7 @@ async function setN8nEnv(token, projectId, environmentId, serviceId, host) {
   }
 }
 
-export async function provision({ token, name, workspaceId, dryRun = false, smokeTested = false, log = console.log }) {
+export async function provision({ token, name, workspaceId, dryRun = false, smokeTested = false, log = console.log, onPhase = () => {} }) {
   if (!name) throw new Error('--name obrigatório');
   if (!dryRun && !token) throw new Error('RAILWAY_TOKEN obrigatório (via env RAILWAY_TOKEN ou stdin)');
   const slug = slugify(name);
@@ -193,6 +193,7 @@ export async function provision({ token, name, workspaceId, dryRun = false, smok
     throw new Error('Run real bloqueado: smoke test pendente. Use --dry-run, ou --i-confirmed-smoke-tested após validar contra uma conta Railway de teste.');
   }
 
+  onPhase('infra', 'running');
   const ws = await resolveWorkspace(token, workspaceId);
   const { projectId, environmentId } = await createProject(token, ws, name);
   log(`  ✓ projeto ${projectId}`);
@@ -207,14 +208,17 @@ export async function provision({ token, name, workspaceId, dryRun = false, smok
     if (!services.primary) throw new Error('Serviço primary não apareceu');
     await pollDeploy(token, projectId, environmentId, services.primary);
     log('  ✓ n8n deploy SUCCESS');
+    onPhase('infra', 'done'); onPhase('dominio', 'running');
     const host = await createRailwayDomain(token, projectId, environmentId, services.primary);
     await setN8nEnv(token, projectId, environmentId, services.primary, host);
     log(`  ✓ domínio + env: https://${host}`);
+    onPhase('dominio', 'done'); onPhase('setup', 'running');
     const n8n = await setupN8nInstance(`https://${host}`, slug, {
       emailWorkerUrl: process.env.LICENSE_WORKER_URL, emailWorkerSecret: process.env.LICENSE_WORKER_SECRET,
       ownerDomain: process.env.N8N_OWNER_EMAIL_DOMAIN, // ex: <SEU-DOMINIO> (mesmo domínio do email-worker)
     });
     log(`  ✓ n8n pronto: api-key + mcp-token${n8n.licenseActivated ? ' + license' : ''} (owner: ${n8n.ownerEmail})`);
+    onPhase('setup', 'done'); onPhase('licenca', 'done');
     return {
       slug, projectId, environmentId, services,
       n8n_url: `https://${host}`,

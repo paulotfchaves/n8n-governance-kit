@@ -1,0 +1,70 @@
+// provision-runner.mjs — orquestra o provision FASEADO: liga railway-provision a maquina de fases,
+// persiste o estado, e baka a identidade do comprador no kit. As deps (provision, buildKitZip,
+// persistProvision) sao injetaveis → testavel sem Railway/DB. Token Railway NUNCA e persistido.
+import { newState, markPhase } from './provision-state.mjs';
+import { newProvisioningId, deriveUpdateToken } from './identity.mjs';
+
+const CONTROL_URL = 'https://<control>.<SEU-DOMINIO>';
+
+export async function runProvision(args, deps) {
+  const {
+    buyer = null, projectName, railwayToken, workspaceId,
+    masterSecret, kitVersion = 'v1', dryRun = false, smokeTested = false,
+  } = args;
+  const {
+    provision, buildKitZip, persistProvision = async () => {},
+    clientKitDir, buildRoot,
+    provisioningId = newProvisioningId(),
+    provisionId = newProvisioningId(),
+  } = deps;
+
+  const state = newState();
+  const persist = () => persistProvision(provisionId, {
+    buyer_id: buyer?.provisioning_id ?? null,
+    project_name: projectName ?? null,
+    phases: state.phases,
+    state: state.state,
+  });
+
+  markPhase(state, 'solicitacao', 'done');
+  await persist();
+
+  // onPhase liga os passos internos do provision() a maquina de fases (persiste best-effort)
+  const onPhase = (name, status, err) => { markPhase(state, name, status, err); void persist(); };
+
+  let r;
+  try {
+    r = await provision({ token: railwayToken, name: projectName, workspaceId, dryRun, smokeTested, onPhase, log: () => {} });
+  } catch (err) {
+    markPhase(state, state.current_phase || 'infra', 'error', err.message);
+    await persist();
+    throw err;
+  }
+
+  if (dryRun) { await persist(); return { dryRun: true, provisionId, state }; }
+
+  // fase kit: deriva o update_token, baka a identidade e zipa
+  markPhase(state, 'kit', 'running');
+  await persist();
+  const identity = {
+    provisioning_id: provisioningId,
+    email: buyer?.email ?? null,
+    plano: buyer?.plano ?? 'default',
+    control_url: CONTROL_URL,
+    update_token: deriveUpdateToken(masterSecret, provisioningId),
+    kit_version: kitVersion,
+  };
+  const kit = buildKitZip(clientKitDir, buildRoot, provisionId, {
+    n8n_url: r.n8n_url, n8n_token: r.n8n_token, n8n_mcp_token: r.n8n_mcp_token,
+  }, identity);
+  markPhase(state, 'kit', 'done');
+  markPhase(state, 'pronto', 'done');
+  await persist();
+
+  return {
+    provisionId, provisioningId, identity,
+    n8n_url: r.n8n_url, n8n_owner: r.n8n_owner ?? null,
+    zipPath: kit.zipPath, sizeBytes: kit.sizeBytes,
+    state,
+  };
+}

@@ -5,7 +5,7 @@
   "type": "module",
   "description": "Control service da Equipe Invisivel: persistencia, identidade e ingestao hub.la",
   "scripts": {
-    "test": "node test/test-smoke.mjs && node test/test-identity.mjs && node test/test-hubla-webhook.mjs && node test/test-provision-state.mjs && node test/test-db.mjs && node test/test-buyers.mjs && node test/test-limits.mjs",
+    "test": "node test/test-smoke.mjs && node test/test-identity.mjs && node test/test-hubla-webhook.mjs && node test/test-provision-state.mjs && node test/test-provision-runner.mjs && node test/test-db.mjs && node test/test-buyers.mjs && node test/test-limits.mjs",
     "migrate": "node -e \"import('./lib/db.mjs').then(m=>m.runMigrations(m.getPool())).then(a=>console.log('aplicadas:',a)).then(()=>process.exit(0))\""
   },
   "dependencies": {
