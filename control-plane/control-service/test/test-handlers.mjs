@@ -1,6 +1,6 @@
 import pg from 'pg';
 import { runMigrations } from '../lib/db.mjs';
-import { handleHublaWebhook, handleSolicitar, handleStatus, handleAtualizar } from '../lib/handlers.mjs';
+import { handleHublaWebhook, handleSolicitar, handleStatus, handleAtualizar, handleProvisionStart } from '../lib/handlers.mjs';
 import { deriveUpdateToken } from '../lib/identity.mjs';
 import { makeRunner } from './harness.mjs';
 
@@ -16,6 +16,27 @@ t('solicitar email invalido → 400', r.status === 400 && r.body.reason === 'ema
 
 r = await handleAtualizar(null, { provisioningId: 'P1', updateToken: 'errado', masterSecret: SECRET });
 t('atualizar update_token errado → 401', r.status === 401);
+
+// --- handleProvisionStart: gate puro (stubs injetados, sem banco) ---
+const WL = { provisioning_id: 'B1', email: 'a@b.com', status: 'whitelisted', plano: 'default' };
+const okDeps = (started = []) => ({ getBuyer: async () => WL, checkLimit: async () => ({ allowed: true }), startBackground: (a) => { started.push(a); return 'PROVX'; } });
+
+r = await handleProvisionStart(null, { email: 'a@b.com', name: 'Loja', railway_token: 'rw' }, okDeps());
+t('provision ok → 202 + provision_id', r.status === 202 && r.body.provision_id === 'PROVX');
+r = await handleProvisionStart(null, { email: 'a@b.com', railway_token: 'rw' }, okDeps());
+t('provision sem name → 400', r.status === 400);
+r = await handleProvisionStart(null, { email: 'a@b.com', name: 'Loja' }, okDeps());
+t('provision sem railway_token → 400', r.status === 400);
+r = await handleProvisionStart(null, { email: 'x@y.com', name: 'Loja', railway_token: 'rw' }, { getBuyer: async () => null, checkLimit: async () => ({ allowed: true }), startBackground: () => 'X' });
+t('provision nao-assinante → 403', r.status === 403 && r.body.reason === 'nao_assinante');
+r = await handleProvisionStart(null, { email: 'a@b.com', name: 'Loja', railway_token: 'rw' }, { getBuyer: async () => ({ ...WL, status: 'canceled' }), checkLimit: async () => ({ allowed: true }), startBackground: () => 'X' });
+t('provision assinatura cancelada → 403 nao_elegivel', r.status === 403 && r.body.reason === 'nao_elegivel_canceled');
+r = await handleProvisionStart(null, { email: 'a@b.com', name: 'Loja', railway_token: 'rw' }, { getBuyer: async () => WL, checkLimit: async () => ({ allowed: false, count: 3, limit: 3 }), startBackground: () => 'X' });
+t('provision limite excedido → 429', r.status === 429 && r.body.limit === 3);
+const started = [];
+await handleProvisionStart(null, { email: 'a@b.com', name: 'Loja X', railway_token: 'rwtok', workspace_id: 'ws1' }, okDeps(started));
+t('startBackground recebe buyer+projectName+railwayToken+workspace', started[0].buyer === WL && started[0].projectName === 'Loja X' && started[0].railwayToken === 'rwtok' && started[0].workspaceId === 'ws1');
+t('token Railway nao aparece na resposta', !JSON.stringify(r.body).includes('rwtok'));
 
 // --- INTEGRACAO (precisa de Postgres) ---
 const url = process.env.TEST_DATABASE_URL;

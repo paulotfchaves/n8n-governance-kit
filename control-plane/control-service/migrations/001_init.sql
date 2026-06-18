@@ -31,6 +31,7 @@ CREATE TABLE IF NOT EXISTS provisions (
   slug          TEXT,
   n8n_url       TEXT,
   kit_version   TEXT,
+  download_token TEXT,
   phases        JSONB NOT NULL DEFAULT '[]'::jsonb,
   state         TEXT NOT NULL DEFAULT 'requested',
   created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),

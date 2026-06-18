@@ -4,6 +4,7 @@ import { verifyHublaToken, parseHublaEvent } from './hubla-webhook.mjs';
 import { recordHublaEvent, upsertBuyerFromEvent, getBuyerByEmail } from './buyers.mjs';
 import { recordRequest } from './provision-requests.mjs';
 import { verifyUpdateToken } from './identity.mjs';
+import { checkProvisionLimit } from './limits.mjs';
 
 const isEmail = (s) => typeof s === 'string' && /\S+@\S+/.test(s);
 
@@ -30,12 +31,35 @@ export async function handleSolicitar(pool, { request_ip, email, project_name, u
     : { status: 403, body: { authorized: false, reason: gate_result } };
 }
 
+// POST /api/provision — gate (assinante + limite) → dispara o engine em background → 202.
+// Token Railway NUNCA persiste — fica na closure do startBackground (provision-job).
+export async function handleProvisionStart(pool, input, deps) {
+  const { email, name, railway_token, workspace_id, dry_run } = input;
+  const { startBackground, getBuyer = getBuyerByEmail, checkLimit = checkProvisionLimit } = deps;
+  if (!name) return { status: 400, body: { error: 'faltam_campos', need: ['name', 'railway_token'] } };
+  if (!dry_run && !railway_token) return { status: 400, body: { error: 'faltam_campos', need: ['railway_token'] } };
+  const buyer = await getBuyer(pool, email);
+  if (!buyer || buyer.status !== 'whitelisted') {
+    return { status: 403, body: { error: 'nao_autorizado', reason: buyer ? `nao_elegivel_${buyer.status}` : 'nao_assinante' } };
+  }
+  const lim = await checkLimit(pool, buyer);
+  if (!lim.allowed) return { status: 429, body: { error: 'limite_excedido', count: lim.count, limit: lim.limit } };
+  const provision_id = startBackground({ buyer, projectName: name, railwayToken: railway_token, workspaceId: workspace_id, dryRun: dry_run });
+  return { status: 202, body: { provision_id, status: 'requested' } };
+}
+
 // GET /api/status/:id — estado faseado do provisionamento (sem token)
 export async function handleStatus(pool, provisionId) {
-  const r = await pool.query('SELECT id, state, phases, n8n_url FROM provisions WHERE id=$1', [provisionId]);
+  const r = await pool.query('SELECT id, state, phases, n8n_url, download_token FROM provisions WHERE id=$1', [provisionId]);
   if (!r.rowCount) return { status: 404, body: { error: 'provision_nao_encontrado' } };
   const row = r.rows[0];
-  return { status: 200, body: { id: row.id, state: row.state, phases: row.phases, n8n_url: row.n8n_url } };
+  return {
+    status: 200,
+    body: {
+      id: row.id, state: row.state, phases: row.phases, n8n_url: row.n8n_url,
+      download_url: row.download_token ? `/api/download/${row.download_token}` : null,
+    },
+  };
 }
 
 // POST /api/atualizar — manifesto de update do mes (auth: provisioning_id + update_token)
