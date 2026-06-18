@@ -10,3 +10,7 @@ credenciais/
 .n8n-ops-kit-backup-*/
 .n8n-ops-kit-stage-*/
 .n8n-ops-kit-install.log
+
+# Fila bruta de aprendizado (rascunho transitorio com digests de erro) — NAO versionar.
+# Os aprendizados DESTILADOS ficam em memory/learned/ (esses sim sao versionaveis).
+docs/n8n-ops-log/learning-queue.jsonl

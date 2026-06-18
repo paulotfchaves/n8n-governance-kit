@@ -10,8 +10,9 @@ QUEUE="$QUEUE_DIR/learning-queue.jsonl"
 
 PAYLOAD="$(cat 2>/dev/null || true)"
 
-# Só captura se a resposta indicar ERRO de execução/teste.
-printf '%s' "$PAYLOAD" | grep -qiE '"(error|isError)"[[:space:]]*:[[:space:]]*(true|")|"status"[[:space:]]*:[[:space:]]*"(error|failed|crashed)"' || exit 0
+# Só captura se a resposta indicar ERRO REAL: isError:true, status error/failed/crashed,
+# ou um OBJETO error ({...}). NÃO dispara em "error":"" (string vazia/benigna) → evita falso-positivo.
+printf '%s' "$PAYLOAD" | grep -qiE '"isError"[[:space:]]*:[[:space:]]*true|"status"[[:space:]]*:[[:space:]]*"(error|failed|crashed)"|"error"[[:space:]]*:[[:space:]]*\{' || exit 0
 
 TOOL="$(printf '%s' "$PAYLOAD" | grep -oE '"tool_name"[[:space:]]*:[[:space:]]*"[^"]*"' | head -1 | sed -E 's/.*"([^"]*)"$/\1/' 2>/dev/null || true)"
 [ -z "$TOOL" ] && TOOL="unknown"
