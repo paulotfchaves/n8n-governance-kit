@@ -8,7 +8,8 @@ set -u
 ROOT="${CLAUDE_PROJECT_DIR:-.}"
 PREF="$ROOT/preferencias.json"
 
-if [ ! -f "$PREF" ] || ! grep -qE '"preenchido"[[:space:]]*:[[:space:]]*true' "$PREF" 2>/dev/null; then
+# normaliza (tira todo whitespace, incl. quebras de linha) antes de checar — robusto a JSON multilinha
+if [ ! -f "$PREF" ] || ! tr -d '[:space:]' < "$PREF" 2>/dev/null | grep -q '"preenchido":true'; then
   echo "🔒 Antes de modificar qualquer automação, rode /configurar — assim a Nova fala no seu nível (preferencias.json ainda não está preenchido)." >&2
   exit 2
 fi

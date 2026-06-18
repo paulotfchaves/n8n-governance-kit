@@ -10,7 +10,7 @@ Você vai preencher o `preferencias.json` (Claude **e** Codex leem ele antes de 
 
 1. Leia `preferencias.json`. Se `preenchido` já for `true`, diga o que está configurado e pergunte se a pessoa quer **reconfigurar** ou **manter**. Se quiser manter, encerre.
 
-2. Faça as 3 perguntas abaixo usando o tool **AskUserQuestion** (uma chamada, 3 perguntas):
+2. Faça as 3 perguntas abaixo numa única mensagem (use o tool **AskUserQuestion** se estiver disponível; senão, pergunte em texto e aceite a resposta livre):
 
    **a) Nível de linguagem** (`nivel_linguagem`):
    - `extremo` — "Leigo total: explique tudo por analogia, nunca mostre ID/expressão/código cru sem traduzir."

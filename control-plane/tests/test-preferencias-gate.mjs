@@ -31,6 +31,8 @@ t('preenchido:false → bloqueia (exit 2)', runGate('{"preenchido": false}') ===
 t('sem arquivo → bloqueia (exit 2)', runGate(null) === 2);
 t('preenchido:true → libera (exit 0)', runGate('{"preenchido": true}') === 0);
 t('preenchido true com espacos → libera', runGate('{ "preenchido" :  true , "nivel_linguagem":"extremo" }') === 0);
+t('preenchido:true multi-linha → libera (robusto a quebra)', runGate('{\n  "preenchido":\n    true\n}') === 0);
+t('preenchido:false multi-linha → bloqueia', runGate('{\n  "preenchido":\n    false\n}') === 2);
 
 console.log(`\n${fails === 0 ? '🎉 TODOS PASSARAM' : `💥 ${fails} FALHA(S)`} (preferencias-gate)`);
 process.exit(fails === 0 ? 0 : 1);
