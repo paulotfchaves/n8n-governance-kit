@@ -169,6 +169,22 @@ async function setN8nEnv(token, projectId, environmentId, serviceId, host) {
     { i: { projectId, environmentId, serviceId, variables } });
 }
 
+// Espera o n8n ficar HTTP-pronto apos o redeploy do env-change. Sem isso, owner-setup pega 404 do
+// edge da Railway enquanto o container reinicia. Exige 2 respostas 200 seguidas, com delay inicial.
+async function waitForN8n(url, { tries = 48, waitMs = 5000, initialMs = 10000, log = () => {} } = {}) {
+  const base = url.replace(/\/$/, '');
+  await new Promise((r) => setTimeout(r, initialMs));
+  let ok = 0;
+  for (let i = 0; i < tries; i++) {
+    try {
+      const r = await fetch(`${base}/healthz`);
+      if (r.ok) { ok += 1; if (ok >= 2) { log('  ✓ n8n respondendo'); return true; } } else ok = 0;
+    } catch { ok = 0; }
+    await new Promise((r) => setTimeout(r, waitMs));
+  }
+  throw new Error('n8n nao ficou pronto (/healthz) apos o redeploy de env');
+}
+
 export async function provision({ token, name, workspaceId, dryRun = false, smokeTested = false, log = console.log, onPhase = () => {} }) {
   if (!name) throw new Error('--name obrigatório');
   if (!dryRun && !token) throw new Error('RAILWAY_TOKEN obrigatório (via env RAILWAY_TOKEN ou stdin)');
@@ -213,6 +229,7 @@ export async function provision({ token, name, workspaceId, dryRun = false, smok
     await setN8nEnv(token, projectId, environmentId, services.primary, host);
     log(`  ✓ domínio + env: https://${host}`);
     onPhase('dominio', 'done'); onPhase('setup', 'running');
+    await waitForN8n(`https://${host}`, { log });
     const n8n = await setupN8nInstance(`https://${host}`, slug, {
       emailWorkerUrl: process.env.LICENSE_WORKER_URL, emailWorkerSecret: process.env.LICENSE_WORKER_SECRET,
       ownerDomain: process.env.N8N_OWNER_EMAIL_DOMAIN, // ex: <SEU-DOMINIO> (mesmo domínio do email-worker)
