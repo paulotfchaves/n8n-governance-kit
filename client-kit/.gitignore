@@ -1,0 +1,12 @@
+# n8n-ops-kit — NUNCA versionar segredos nem estado local.
+# settings.local.json carrega o N8N_TOKEN (e N8N_MCP_TOKEN) — vazaria se commitado.
+.claude/settings.local.json
+
+# Identidade do comprador + credenciais intake (preenchidas pelo usuario)
+.equipe/
+credenciais/
+
+# Artefatos do instalador
+.n8n-ops-kit-backup-*/
+.n8n-ops-kit-stage-*/
+.n8n-ops-kit-install.log

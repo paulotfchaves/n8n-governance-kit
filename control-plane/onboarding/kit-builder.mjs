@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { writeKitConfig } from '../provisioner/wire-kit.mjs';
 
 // Set distribuído (igual ao install.sh) — SEM squads/ (o /n8n-ops nativo já é o agente) nem install.sh.
-const KIT_ITEMS = ['.claude', '.mcp.json', 'CLAUDE.md', 'knowledge', 'memory', 'rules'];
+const KIT_ITEMS = ['.claude', '.mcp.json', 'CLAUDE.md', 'AGENTS.md', '.gitignore', 'knowledge', 'memory', 'rules'];
 
 // Monta {buildRoot}/kit-{jobId}.zip a partir de clientKitDir + os 3 tokens. Retorna {zipPath, sizeBytes}.
 export function buildKitZip(clientKitDir, buildRoot, jobId, tokens = {}) {
