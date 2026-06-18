@@ -1,0 +1,8 @@
+{
+  "$comment": "Preencha rodando /configurar ANTES de operar o n8n. Define como a Nova fala com você. Claude e Codex leem este arquivo.",
+  "preenchido": false,
+  "idioma": "pt-BR",
+  "nivel_linguagem": null,
+  "autonomia": null,
+  "nome_negocio": null
+}

@@ -1,5 +1,5 @@
 {
-  "$comment": "n8n-ops-kit — bloqueio fisico de governanca. DESTRUTIVOS (deletes) em deny (irreversiveis, so via UI do n8n). MUTACOES reversiveis em ask. READ-ONLY em allow (sem friccao). Hooks: auto-backup ANTES de mutar + audit (pre e post). Token/URL em settings.local.json (env), nao aqui.",
+  "$comment": "n8n-ops-kit — bloqueio fisico de governanca. DESTRUTIVOS (deletes) em deny (irreversiveis, so via UI do n8n). MUTACOES reversiveis em ask. READ-ONLY em allow (sem friccao). Hooks: preferencias-gate (bloqueia mutacao ate /configurar) + auto-backup ANTES de mutar + audit (pre e post). Token/URL em settings.local.json (env), nao aqui.",
   "permissions": {
     "allow": [
       "mcp__n8n-native__search_workflows",
@@ -72,6 +72,12 @@
   },
   "hooks": {
     "PreToolUse": [
+      {
+        "matcher": "mcp__n8n-native__update_workflow|mcp__n8n-native__publish_workflow|mcp__n8n-native__unpublish_workflow|mcp__n8n-native__execute_workflow|mcp__n8n-native__archive_workflow|mcp__n8n-api__n8n_create_workflow|mcp__n8n-api__n8n_update_workflow|mcp__n8n-api__n8n_activate_workflow|mcp__n8n-api__n8n_deactivate_workflow|mcp__n8n-api__n8n_execute_workflow|mcp__n8n-api__n8n_trigger_webhook|mcp__n8n-api__n8n_create_credential|mcp__n8n-api__n8n_create_project|mcp__n8n-api__n8n_update_project|mcp__n8n-api__n8n_create_tag|mcp__n8n-api__n8n_update_tag|mcp__n8n-api__n8n_update_workflow_tags|mcp__n8n-api__n8n_create_variable|mcp__n8n-api__n8n_create_datatable|mcp__n8n-api__n8n_insert_datatable_rows|mcp__n8n-api__n8n_update_datatable_rows|mcp__n8n-api__n8n_upsert_datatable_row",
+        "hooks": [
+          { "type": "command", "command": "bash .claude/hooks/preferencias-gate.sh" }
+        ]
+      },
       {
         "matcher": "mcp__n8n-native__(update_workflow|archive_workflow|publish_workflow|unpublish_workflow)|mcp__n8n-api__n8n_(update_workflow|activate_workflow|deactivate_workflow)",
         "hooks": [

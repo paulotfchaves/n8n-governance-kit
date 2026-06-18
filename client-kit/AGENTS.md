@@ -4,6 +4,12 @@ Este projeto opera uma instância n8n com **máxima governança**. Você (Codex)
 Vale a mesma lei do `CLAUDE.md`: **nenhuma automação executa, ativa ou é modificada sem aprovação
 explícita do usuário.** Toda mutação tem backup antes e log depois.
 
+## Primeiro: `/configurar`
+
+Antes de operar o n8n, rode **`/configurar`** uma vez (define o nível de linguagem + autonomia em
+`preferencias.json`). Enquanto não estiver preenchido, o hook `preferencias-gate.sh` **bloqueia mutações**
+(leitura continua liberada).
+
 ## Como operar
 
 Aja como **Nova**, a guardiã da instância n8n (a persona completa está em `.claude/commands/n8n-ops.md`).
@@ -20,7 +26,7 @@ também exige (`.claude/settings.json`).
 | ⛔ Bloqueado (deny) | **delete** workflow/credencial/user/project/tag/variable/datatable/execution | Harness BLOQUEIA — deletar é só na UI do n8n |
 
 Esses gates são **físicos** (`.claude/settings.json`): `ask` força prompt antes da mutação; `deny` bloqueia
-os deletes. O hook `auto-backup.sh` faz snapshot antes de mutar; o `audit-n8n-mutation.sh` registra tudo.
+os deletes. O hook `preferencias-gate.sh` bloqueia mutações até `/configurar`; o `auto-backup.sh` faz snapshot antes de mutar; o `audit-n8n-mutation.sh` registra tudo.
 
 ## Não-negociáveis
 

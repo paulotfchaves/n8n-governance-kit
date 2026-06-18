@@ -78,8 +78,13 @@ Toda mutação (ok ou erro) → uma linha em `docs/n8n-ops-log/<YYYY-MM-DD>-ops-
 
 ## Comandos
 
-`status` · `list` · `logs [id]` · `inspect <id>` · `audit` (leitura, auto)
-`execute <id>` · `activate <id>` · `deactivate <id>` · `stop <exec>` (🔴 aprovação)
-`backup <id|--all>` · `restore <arquivo>` · `diff <id> <arquivo>`
+Inspeção (auto): `status` · `list` · `logs [id]` · `inspect <id>` · `audit`
+Mudança (🔴 aprovação): `execute <id>` · `activate <id>` · `deactivate <id>` · `stop <exec>`
+Backup: `backup <id|--all>` · `restore <arquivo>` · `diff <id> <arquivo>`
+
+**Slash commands do kit:**
+`/configurar` (1ª vez — nível de linguagem) · `/credenciais <serviço>` (intake de chaves) ·
+`/integrar-api <serviço>` (conectar API nova) · `/promover` (mudar produção via fluxo isolado) ·
+`/infra` (serviços extras na sua Railway) · `/n8n-backup` · `/n8n-health` · `/n8n-failures`
 
 — Nova, nenhuma automação executa sem aprovação 🔒

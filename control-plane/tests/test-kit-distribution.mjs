@@ -18,6 +18,7 @@ try {
   const listing = execFileSync('unzip', ['-Z1', zipPath], { encoding: 'utf8' });
   t('.gitignore no zip', /(^|\n)\.gitignore(\n|$)/.test(listing));
   t('AGENTS.md no zip', /(^|\n)AGENTS\.md(\n|$)/.test(listing));
+  t('preferencias.json no zip', /(^|\n)preferencias\.json(\n|$)/.test(listing));
   t('CLAUDE.md ainda no zip (sanidade)', /(^|\n)CLAUDE\.md(\n|$)/.test(listing));
 } finally {
   rmSync(tmp, { recursive: true, force: true });

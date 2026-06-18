@@ -31,7 +31,7 @@ fi
 [ -f "$SRC/.mcp.json" ] && [ -d "$SRC/.claude" ] || { echo "❌ Fonte incompleta — rode de dentro do client-kit."; exit 1; }
 
 # squads/ NÃO entra: é conceito de runtime AIOX; o /n8n-ops nativo já é o agente.
-ITEMS=(".claude" ".mcp.json" "CLAUDE.md" "AGENTS.md" ".gitignore" "knowledge" "memory" "rules")
+ITEMS=(".claude" ".mcp.json" "CLAUDE.md" "AGENTS.md" "preferencias.json" ".gitignore" "knowledge" "memory" "rules")
 TS="$(date -u +%Y-%m-%dT%H-%M-%SZ)"
 LOG="$DST/.n8n-ops-kit-install.log"
 BACKUP_DIR="$DST/.n8n-ops-kit-backup-$TS"

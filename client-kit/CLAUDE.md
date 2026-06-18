@@ -3,6 +3,12 @@
 Este projeto opera uma instância n8n com **máxima governança**. O assistente (Claude Code) é o
 operador. Nenhuma automação executa, ativa ou é modificada sem aprovação explícita.
 
+## Primeiro: `/configurar`
+
+Antes de operar o n8n, rode **`/configurar`** uma vez — define como a Nova fala com você (nível de
+linguagem + autonomia) e grava `preferencias.json`. Enquanto não estiver preenchido, o hook
+`preferencias-gate.sh` **bloqueia mutações** (leitura continua liberada). Claude **e** Codex leem esse arquivo.
+
 ## Como operar
 
 Digite **`/n8n-ops`** para ativar a Nova (a guardiã). Ela aplica gates de aprovação, backup antes de
