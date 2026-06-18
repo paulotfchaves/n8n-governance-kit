@@ -1,6 +1,37 @@
 {
-  "$comment": "n8n-ops-kit — bloqueio fisico de governanca. DELETEs irreversiveis em deny (so via passo deliberado/UI). Demais mutacoes em ask. Hook audita TODA mutacao (pre e post). Token/URL vivem em settings.local.json (env), nao aqui.",
+  "$comment": "n8n-ops-kit — bloqueio fisico de governanca. DESTRUTIVOS (deletes) em deny (irreversiveis, so via UI do n8n). MUTACOES reversiveis em ask. READ-ONLY em allow (sem friccao). Hooks: auto-backup ANTES de mutar + audit (pre e post). Token/URL em settings.local.json (env), nao aqui.",
   "permissions": {
+    "allow": [
+      "mcp__n8n-native__search_workflows",
+      "mcp__n8n-native__search_nodes",
+      "mcp__n8n-native__search_executions",
+      "mcp__n8n-native__search_data_tables",
+      "mcp__n8n-native__search_folders",
+      "mcp__n8n-native__search_projects",
+      "mcp__n8n-native__get_workflow_details",
+      "mcp__n8n-native__get_execution",
+      "mcp__n8n-native__get_node_types",
+      "mcp__n8n-native__get_suggested_nodes",
+      "mcp__n8n-native__get_sdk_reference",
+      "mcp__n8n-api__n8n_list_workflows",
+      "mcp__n8n-api__n8n_list_credentials",
+      "mcp__n8n-api__n8n_list_executions",
+      "mcp__n8n-api__n8n_list_projects",
+      "mcp__n8n-api__n8n_list_tags",
+      "mcp__n8n-api__n8n_list_users",
+      "mcp__n8n-api__n8n_list_variables",
+      "mcp__n8n-api__n8n_list_datatables",
+      "mcp__n8n-api__n8n_get_workflow",
+      "mcp__n8n-api__n8n_get_workflow_tags",
+      "mcp__n8n-api__n8n_get_execution",
+      "mcp__n8n-api__n8n_get_credential_schema",
+      "mcp__n8n-api__n8n_get_tag",
+      "mcp__n8n-api__n8n_get_user",
+      "mcp__n8n-api__n8n_get_datatable",
+      "mcp__n8n-api__n8n_get_datatable_rows",
+      "mcp__n8n-api__n8n_health_check",
+      "mcp__n8n-api__n8n_generate_audit"
+    ],
     "ask": [
       "mcp__n8n-native__update_workflow",
       "mcp__n8n-native__publish_workflow",
@@ -20,11 +51,23 @@
     ],
     "deny": [
       "mcp__n8n-api__n8n_delete_workflow",
-      "mcp__n8n-api__n8n_delete_credential"
+      "mcp__n8n-api__n8n_delete_credential",
+      "mcp__n8n-api__n8n_delete_user",
+      "mcp__n8n-api__n8n_delete_project",
+      "mcp__n8n-api__n8n_delete_tag",
+      "mcp__n8n-api__n8n_delete_variable",
+      "mcp__n8n-api__n8n_delete_datatable_rows",
+      "mcp__n8n-api__n8n_delete_execution"
     ]
   },
   "hooks": {
     "PreToolUse": [
+      {
+        "matcher": "mcp__n8n-native__(update_workflow|archive_workflow|publish_workflow|unpublish_workflow)|mcp__n8n-api__n8n_(update_workflow|activate_workflow|deactivate_workflow)",
+        "hooks": [
+          { "type": "command", "command": "bash .claude/hooks/auto-backup.sh" }
+        ]
+      },
       {
         "matcher": "mcp__n8n-native__update_workflow|mcp__n8n-native__publish_workflow|mcp__n8n-native__unpublish_workflow|mcp__n8n-native__execute_workflow|mcp__n8n-native__archive_workflow|mcp__n8n-api__n8n_create_workflow|mcp__n8n-api__n8n_update_workflow|mcp__n8n-api__n8n_activate_workflow|mcp__n8n-api__n8n_deactivate_workflow|mcp__n8n-api__n8n_execute_workflow|mcp__n8n-api__n8n_trigger_webhook|mcp__n8n-api__n8n_create_credential",
         "hooks": [
