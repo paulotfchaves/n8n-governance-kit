@@ -53,7 +53,7 @@ if (url) {
     a = await handleAtualizar(pool, { provisioningId: provId, updateToken: tok, masterSecret: SECRET });
     t('atualizar com registry → manifesto 2026-07', a.status === 200 && a.body.version === '2026-07');
     a = await handleAtualizar(pool, { provisioningId: provId, updateToken: tok, masterSecret: SECRET, currentVersion: '2026-07' });
-    t('atualizar ja na versao → 304', a.status === 304);
+    t('atualizar ja na versao → 200 atualizado:true (sem 304/body)', a.status === 200 && a.body.atualizado === true);
     await pool.query('UPDATE buyers SET status=$1 WHERE provisioning_id=$2', ['canceled', provId]);
     a = await handleAtualizar(pool, { provisioningId: provId, updateToken: tok, masterSecret: SECRET });
     t('atualizar assinatura cancelada → 403', a.status === 403);

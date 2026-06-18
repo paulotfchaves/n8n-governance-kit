@@ -47,7 +47,8 @@ export async function handleAtualizar(pool, { provisioningId, updateToken, maste
   if (!upd.rowCount) return { status: 200, body: { atualizado: true, version: currentVersion ?? null } };
   const latest = upd.rows[0];
   if (currentVersion && String(currentVersion) >= String(latest.version)) {
-    return { status: 304, body: { atualizado: true, version: currentVersion } };
+    // 200 (nao 304): RFC 7230 proibe body em 304 — o kit distingue pelo campo `atualizado`.
+    return { status: 200, body: { atualizado: true, version: currentVersion } };
   }
   return { status: 200, body: { version: latest.version, artifacts: latest.artifacts, min_kit_version: latest.min_kit_version } };
 }

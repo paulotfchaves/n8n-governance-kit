@@ -45,7 +45,7 @@ CREATE TABLE IF NOT EXISTS hubla_events (
 );
 
 CREATE TABLE IF NOT EXISTS updates_registry (
-  version         TEXT PRIMARY KEY,
+  version         TEXT PRIMARY KEY CHECK (version ~ '^\d{4}-\d{2}$'),
   artifacts       JSONB NOT NULL,
   min_kit_version TEXT,
   published_at    TIMESTAMPTZ NOT NULL DEFAULT now()
