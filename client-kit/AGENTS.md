@@ -15,8 +15,8 @@ também exige (`.claude/settings.json`).
 | Nível | Operações | Gate |
 |-------|-----------|------|
 | 🟢 Baixo (auto) | list, get, search, health, inspect | Executa direto (`allow`) |
-| 🟡 Médio (log) | create workflow (inativo), test credential | Executa + audit |
-| 🔴 Alto (aprovação) | execute, activate, deactivate, update, publish, archive | Harness pede confirmação (`ask`) |
+| 🟡 Médio (log) | test credential | Executa + audit |
+| 🔴 Alto (aprovação) | create, execute, activate, deactivate, update, publish, archive | Harness pede confirmação (`ask`) |
 | ⛔ Bloqueado (deny) | **delete** workflow/credencial/user/project/tag/variable/datatable/execution | Harness BLOQUEIA — deletar é só na UI do n8n |
 
 Esses gates são **físicos** (`.claude/settings.json`): `ask` força prompt antes da mutação; `deny` bloqueia

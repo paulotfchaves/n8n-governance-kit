@@ -23,5 +23,11 @@ t('aceita workflowId', withWorkflowId.includes('/workflows/backups/wf_9__pre-mut
 const noId = run('{"tool_name":"mcp__n8n-api__n8n_create_workflow","tool_input":{"name":"novo"}}');
 t('sem id (create) → saida vazia', noId === '');
 
+const nodeBefore = run('{"tool_input":{"id":"WF","nodes":[{"id":"NODE"}]}}');
+t('pega id do workflow, nao do node', nodeBefore.includes('/workflows/backups/WF__pre-mutation__'));
+
+const traversal = run('{"tool_input":{"id":"../../etc/x"}}');
+t('id com path traversal → saida vazia', traversal === '');
+
 console.log(`\n${fails === 0 ? '🎉 TODOS PASSARAM' : `💥 ${fails} FALHA(S)`} (auto-backup)`);
 process.exit(fails === 0 ? 0 : 1);

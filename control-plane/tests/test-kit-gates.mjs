@@ -26,5 +26,15 @@ t('sem overlap allow∩ask', inter(allow, ask).length === 0);
 t('sem overlap allow∩deny', inter(allow, deny).length === 0);
 t('sem overlap ask∩deny', inter(ask, deny).length === 0);
 
+// completeness: todo tool de ESCRITA conhecido deve estar GOVERNADO (ask ou deny), nunca livre
+const WRITE_TOOLS = [
+  'mcp__n8n-native__update_workflow', 'mcp__n8n-native__publish_workflow', 'mcp__n8n-native__unpublish_workflow', 'mcp__n8n-native__execute_workflow', 'mcp__n8n-native__archive_workflow',
+  'mcp__n8n-api__n8n_create_workflow', 'mcp__n8n-api__n8n_update_workflow', 'mcp__n8n-api__n8n_activate_workflow', 'mcp__n8n-api__n8n_deactivate_workflow', 'mcp__n8n-api__n8n_execute_workflow', 'mcp__n8n-api__n8n_trigger_webhook', 'mcp__n8n-api__n8n_create_credential',
+  'mcp__n8n-api__n8n_create_project', 'mcp__n8n-api__n8n_update_project', 'mcp__n8n-api__n8n_create_tag', 'mcp__n8n-api__n8n_update_tag', 'mcp__n8n-api__n8n_update_workflow_tags', 'mcp__n8n-api__n8n_create_variable', 'mcp__n8n-api__n8n_create_datatable', 'mcp__n8n-api__n8n_insert_datatable_rows', 'mcp__n8n-api__n8n_update_datatable_rows', 'mcp__n8n-api__n8n_upsert_datatable_row',
+  ...DESTRUCTIVE.map((d) => `mcp__n8n-api__${d}`),
+];
+const governed = new Set([...ask, ...deny]);
+for (const w of WRITE_TOOLS) t(`governado (ask|deny): ${w}`, governed.has(w));
+
 console.log(`\n${fails === 0 ? '🎉 TODOS PASSARAM' : `💥 ${fails} FALHA(S)`} (kit-gates)`);
 process.exit(fails === 0 ? 0 : 1);

@@ -45,6 +45,16 @@
       "mcp__n8n-api__n8n_execute_workflow",
       "mcp__n8n-api__n8n_trigger_webhook",
       "mcp__n8n-api__n8n_create_credential",
+      "mcp__n8n-api__n8n_create_project",
+      "mcp__n8n-api__n8n_update_project",
+      "mcp__n8n-api__n8n_create_tag",
+      "mcp__n8n-api__n8n_update_tag",
+      "mcp__n8n-api__n8n_update_workflow_tags",
+      "mcp__n8n-api__n8n_create_variable",
+      "mcp__n8n-api__n8n_create_datatable",
+      "mcp__n8n-api__n8n_insert_datatable_rows",
+      "mcp__n8n-api__n8n_update_datatable_rows",
+      "mcp__n8n-api__n8n_upsert_datatable_row",
       "Bash(git push:*)",
       "Bash(gh pr create:*)",
       "Bash(gh pr merge:*)"
@@ -69,7 +79,7 @@
         ]
       },
       {
-        "matcher": "mcp__n8n-native__update_workflow|mcp__n8n-native__publish_workflow|mcp__n8n-native__unpublish_workflow|mcp__n8n-native__execute_workflow|mcp__n8n-native__archive_workflow|mcp__n8n-api__n8n_create_workflow|mcp__n8n-api__n8n_update_workflow|mcp__n8n-api__n8n_activate_workflow|mcp__n8n-api__n8n_deactivate_workflow|mcp__n8n-api__n8n_execute_workflow|mcp__n8n-api__n8n_trigger_webhook|mcp__n8n-api__n8n_create_credential",
+        "matcher": "mcp__n8n-native__update_workflow|mcp__n8n-native__publish_workflow|mcp__n8n-native__unpublish_workflow|mcp__n8n-native__execute_workflow|mcp__n8n-native__archive_workflow|mcp__n8n-api__n8n_create_workflow|mcp__n8n-api__n8n_update_workflow|mcp__n8n-api__n8n_activate_workflow|mcp__n8n-api__n8n_deactivate_workflow|mcp__n8n-api__n8n_execute_workflow|mcp__n8n-api__n8n_trigger_webhook|mcp__n8n-api__n8n_create_credential|mcp__n8n-api__n8n_create_project|mcp__n8n-api__n8n_update_project|mcp__n8n-api__n8n_create_tag|mcp__n8n-api__n8n_update_tag|mcp__n8n-api__n8n_update_workflow_tags|mcp__n8n-api__n8n_create_variable|mcp__n8n-api__n8n_create_datatable|mcp__n8n-api__n8n_insert_datatable_rows|mcp__n8n-api__n8n_update_datatable_rows|mcp__n8n-api__n8n_upsert_datatable_row",
         "hooks": [
           { "type": "command", "command": "bash .claude/hooks/audit-n8n-mutation.sh pre" }
         ]
@@ -77,7 +87,7 @@
     ],
     "PostToolUse": [
       {
-        "matcher": "mcp__n8n-native__update_workflow|mcp__n8n-native__publish_workflow|mcp__n8n-native__unpublish_workflow|mcp__n8n-native__execute_workflow|mcp__n8n-native__archive_workflow|mcp__n8n-api__n8n_create_workflow|mcp__n8n-api__n8n_update_workflow|mcp__n8n-api__n8n_activate_workflow|mcp__n8n-api__n8n_deactivate_workflow|mcp__n8n-api__n8n_execute_workflow|mcp__n8n-api__n8n_trigger_webhook|mcp__n8n-api__n8n_create_credential",
+        "matcher": "mcp__n8n-native__update_workflow|mcp__n8n-native__publish_workflow|mcp__n8n-native__unpublish_workflow|mcp__n8n-native__execute_workflow|mcp__n8n-native__archive_workflow|mcp__n8n-api__n8n_create_workflow|mcp__n8n-api__n8n_update_workflow|mcp__n8n-api__n8n_activate_workflow|mcp__n8n-api__n8n_deactivate_workflow|mcp__n8n-api__n8n_execute_workflow|mcp__n8n-api__n8n_trigger_webhook|mcp__n8n-api__n8n_create_credential|mcp__n8n-api__n8n_create_project|mcp__n8n-api__n8n_update_project|mcp__n8n-api__n8n_create_tag|mcp__n8n-api__n8n_update_tag|mcp__n8n-api__n8n_update_workflow_tags|mcp__n8n-api__n8n_create_variable|mcp__n8n-api__n8n_create_datatable|mcp__n8n-api__n8n_insert_datatable_rows|mcp__n8n-api__n8n_update_datatable_rows|mcp__n8n-api__n8n_upsert_datatable_row",
         "hooks": [
           { "type": "command", "command": "bash .claude/hooks/audit-n8n-mutation.sh post" }
         ]

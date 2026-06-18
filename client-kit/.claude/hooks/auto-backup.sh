@@ -14,8 +14,11 @@ read_json() { # $1 = chave
 }
 
 PAYLOAD="$(cat 2>/dev/null || true)"
-WID="$(printf '%s' "$PAYLOAD" | grep -oE '"(workflowId|id)"[[:space:]]*:[[:space:]]*"[^"]*"' | head -1 | sed -E 's/.*"([^"]*)"$/\1/' 2>/dev/null || true)"
+INPUT="$(printf '%s' "$PAYLOAD" | sed -E 's/.*"tool_input"[[:space:]]*:[[:space:]]*\{//' 2>/dev/null || true)"
+[ -z "$INPUT" ] && INPUT="$PAYLOAD"
+WID="$(printf '%s' "$INPUT" | grep -oE '"(workflowId|id)"[[:space:]]*:[[:space:]]*"[^"]*"' | head -1 | sed -E 's/.*"([^"]*)"$/\1/' 2>/dev/null || true)"
 [ -z "$WID" ] && exit 0   # sem id (ex: create) → nada a backupar
+case "$WID" in */*|*..*) exit 0 ;; esac   # id suspeito (path traversal) → aborta best-effort
 
 TS="$(date -u +%Y-%m-%dT%H-%M-%SZ 2>/dev/null || echo unknown)"
 OUT="$OUT_DIR/${WID}__pre-mutation__${TS}.json"

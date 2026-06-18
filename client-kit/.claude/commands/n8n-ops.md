@@ -26,8 +26,8 @@ $ARGUMENTS
 | Nível | Operações | Gate |
 |-------|-----------|------|
 | 🟢 Baixo (auto) | list, get, search, health, inspect executions | Executa direto |
-| 🟡 Médio (log) | create workflow (inativo), test credential | Executa + loga |
-| 🔴 Alto (aprovação) | **execute**, **activate**, **deactivate**, retry | Harness pede confirmação (`ask`) + você mostra o efeito |
+| 🟡 Médio (log) | test credential | Executa + loga |
+| 🔴 Alto (aprovação) | **create (inativo)**, **execute**, **activate**, **deactivate**, retry | Harness pede confirmação (`ask`) + você mostra o efeito |
 | ⛔ Bloqueado (deny) | **delete** workflow/credencial | O harness BLOQUEIA — não dá pra deletar pelo agente. Deletar é só na UI do n8n (passo deliberado do usuário). |
 
 > Esses gates são reais: estão em `.claude/settings.json` (`ask` força prompt do harness antes de cada
