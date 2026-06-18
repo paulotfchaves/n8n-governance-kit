@@ -1,6 +1,23 @@
 # Deploy do control-service (Railway → <control>.<SEU-DOMINIO>)
 
-App Next.js (App Router). Deploy a partir de **`control-plane/control-service/`** (root directory).
+App Next.js (App Router). **Buildado via Dockerfile na raiz do repo** (`/Dockerfile`), porque o
+control-service importa `control-plane/provisioner` + `control-plane/onboarding` (build) e usa
+`client-kit/` (runtime) — o build context precisa do monorepo. O `.railwayignore` sobe só
+`control-plane/` + `client-kit/` + `Dockerfile`. **Root Directory do serviço = vazio** (raiz).
+
+## ✅ Já provisionado (2026-06-18)
+
+| Recurso | ID / valor |
+|---|---|
+| Projeto | `equipe-invisivel` · `<PROJECT-ID>` (workspace <WORKSPACE>) |
+| Postgres | serviço `Postgres` · `<DB-ID>-2397-4f2f-9c9f-ea9193c49427` (schema migrado + validado E2E) |
+| App | serviço `control-service` · `<SERVICE-ID>` · **rodando** |
+| URL | `https://<seu-servico>.up.railway.app` |
+| Envs setados | `DATABASE_URL` (ref Postgres), `MASTER_SECRET`, `LICENSE_WORKER_URL`, `LICENSE_WORKER_SECRET` |
+
+**Falta (manual):** `HUBLA_WEBHOOK_TOKEN` (painel hub.la, passo 5), `N8N_OWNER_EMAIL_DOMAIN`, `SMOKE_TESTED=1` (só após smoke real), domínio custom `<control>.<SEU-DOMINIO>`, e o webhook na hub.la.
+
+Redeploy: `railway up --service control-service --detach` (da raiz do repo).
 
 ## 1. Railway — projeto + Postgres
 
