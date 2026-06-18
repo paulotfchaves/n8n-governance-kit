@@ -157,16 +157,16 @@ async function createRailwayDomain(token, projectId, environmentId, serviceId) {
 
 async function setN8nEnv(token, projectId, environmentId, serviceId, host) {
   const url = `https://${host}`;
-  const vars = {
+  const variables = {
     N8N_EDITOR_BASE_URL: url, WEBHOOK_URL: url, N8N_HOST: host, N8N_PROTOCOL: 'https',
     N8N_TRUST_PROXY: 'true', GENERIC_TIMEZONE: 'America/Sao_Paulo', N8N_DEFAULT_LOCALE: 'pt-BR',
     N8N_DIAGNOSTICS_ENABLED: 'false', N8N_VERSION_NOTIFICATIONS_ENABLED: 'false',
     N8N_HIRING_BANNER_ENABLED: 'false', N8N_PERSONALIZATION_ENABLED: 'false',
   };
-  for (const [name, value] of Object.entries(vars)) {
-    await gql(token, `mutation($i:VariableUpsertInput!){variableUpsert(input:$i)}`,
-      { i: { projectId, environmentId, serviceId, name, value } });
-  }
+  // 1 mutation em batch → 1 redeploy só (10 variableUpsert separados estouravam o
+  // "Service deployment rate limit exceeded" do Railway).
+  await gql(token, `mutation($i:VariableCollectionUpsertInput!){variableCollectionUpsert(input:$i)}`,
+    { i: { projectId, environmentId, serviceId, variables } });
 }
 
 export async function provision({ token, name, workspaceId, dryRun = false, smokeTested = false, log = console.log, onPhase = () => {} }) {
