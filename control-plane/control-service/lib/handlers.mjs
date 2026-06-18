@@ -38,6 +38,7 @@ export async function handleProvisionStart(pool, input, deps) {
   const { startBackground, getBuyer = getBuyerByEmail, checkLimit = checkProvisionLimit } = deps;
   if (!name) return { status: 400, body: { error: 'faltam_campos', need: ['name', 'railway_token'] } };
   if (!dry_run && !railway_token) return { status: 400, body: { error: 'faltam_campos', need: ['railway_token'] } };
+  if (!isEmail(email)) return { status: 400, body: { error: 'email_invalido' } };
   const buyer = await getBuyer(pool, email);
   if (!buyer || buyer.status !== 'whitelisted') {
     return { status: 403, body: { error: 'nao_autorizado', reason: buyer ? `nao_elegivel_${buyer.status}` : 'nao_assinante' } };

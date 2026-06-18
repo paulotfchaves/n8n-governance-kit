@@ -2,11 +2,14 @@ export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 import { consumeDownload } from '../../../../lib/downloads.mjs';
+import { getPool } from '../../../../lib/db.mjs';
 import { readFile, rm } from 'node:fs/promises';
 
 export async function GET(_req, { params }) {
   const d = consumeDownload(params.token);
   if (!d) return Response.json({ error: 'download_invalido_ou_expirado' }, { status: 404 });
+  // limpa o token no banco → /status para de oferecer um download ja consumido (best-effort)
+  getPool().query('UPDATE provisions SET download_token=NULL WHERE download_token=$1', [params.token]).catch(() => {});
   let buf;
   try {
     buf = await readFile(d.zipPath);

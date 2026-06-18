@@ -27,6 +27,8 @@ r = await handleProvisionStart(null, { email: 'a@b.com', railway_token: 'rw' }, 
 t('provision sem name → 400', r.status === 400);
 r = await handleProvisionStart(null, { email: 'a@b.com', name: 'Loja' }, okDeps());
 t('provision sem railway_token → 400', r.status === 400);
+r = await handleProvisionStart(null, { email: 'sem-arroba', name: 'Loja', railway_token: 'rw' }, okDeps());
+t('provision email invalido → 400 email_invalido', r.status === 400 && r.body.error === 'email_invalido');
 r = await handleProvisionStart(null, { email: 'x@y.com', name: 'Loja', railway_token: 'rw' }, { getBuyer: async () => null, checkLimit: async () => ({ allowed: true }), startBackground: () => 'X' });
 t('provision nao-assinante → 403', r.status === 403 && r.body.reason === 'nao_assinante');
 r = await handleProvisionStart(null, { email: 'a@b.com', name: 'Loja', railway_token: 'rw' }, { getBuyer: async () => ({ ...WL, status: 'canceled' }), checkLimit: async () => ({ allowed: true }), startBackground: () => 'X' });
