@@ -2,7 +2,7 @@
 
 CREATE TABLE IF NOT EXISTS buyers (
   provisioning_id        TEXT PRIMARY KEY,
-  email                  TEXT UNIQUE NOT NULL,
+  email                  TEXT UNIQUE NOT NULL CHECK (email = lower(trim(email))),
   nome                   TEXT,
   plano                  TEXT NOT NULL DEFAULT 'default',
   status                 TEXT NOT NULL DEFAULT 'whitelisted',
@@ -33,7 +33,8 @@ CREATE TABLE IF NOT EXISTS provisions (
   kit_version   TEXT,
   phases        JSONB NOT NULL DEFAULT '[]'::jsonb,
   state         TEXT NOT NULL DEFAULT 'requested',
-  created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
+  created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at    TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS provisions_buyer_month_idx ON provisions (buyer_id, created_at);
 
