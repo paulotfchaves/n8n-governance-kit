@@ -12,24 +12,141 @@ const LABELS = {
   pronto: 'Pronto',
 };
 
-const C = {
-  bg: 'linear-gradient(135deg,#d9d0f0 0%,#c3b3ea 55%,#b6a3e6 100%)',
-  card: '#16131f', ink: '#ece9f5', muted: '#9c95b5', acc: '#7c5cff',
-  ok: '#5ad19a', err: '#ff6b6b', inputBg: '#0f0d18', border: '#2b2540',
-};
+const RAILWAY_TOKENS_URL = 'https://railway.com/account/tokens';
+const RAILWAY_DOCS_URL = 'https://docs.railway.com/guides/public-api';
+const SUPORTE_WHATSAPP = '447729602404';
+const SUPORTE_EMAIL = '<EMAIL-DO-OPERADOR>';
+const SUPORTE_HREF = SUPORTE_WHATSAPP
+  ? `https://wa.me/${SUPORTE_WHATSAPP}?text=${encodeURIComponent('Oi! Travei pra pegar meu Railway Token na Equipe Invisível.')}`
+  : `mailto:${SUPORTE_EMAIL}?subject=${encodeURIComponent('Ajuda — Railway Token')}`;
 
-const btn = (busy) => ({
-  width: '100%', marginTop: 18, padding: '12px', border: 0, borderRadius: 10,
-  background: busy ? '#4a3f7a' : 'linear-gradient(135deg,#7c5cff,#9a6bff)',
-  color: '#fff', fontSize: 15, fontWeight: 600, cursor: busy ? 'not-allowed' : 'pointer',
-});
+function Mark() {
+  return (
+    <svg className="mark" viewBox="0 0 120 140" aria-hidden="true">
+      <g fill="none" stroke="currentColor" strokeWidth="3" strokeLinejoin="round" opacity="0.26">
+        <path d="M74 24 L104 39 L74 54 L44 39 Z" />
+        <path d="M104 39 L104 69 L74 84 L74 54 Z" />
+        <path d="M44 39 L44 69 L74 84 L74 54 Z" />
+      </g>
+      <path d="M60 36 L90 51 L60 66 L30 51 Z" fill="currentColor" />
+      <path d="M90 51 L90 96 L60 111 L60 66 Z" fill="none" stroke="currentColor" strokeWidth="3" strokeLinejoin="round" opacity="0.55" />
+      <path d="M30 51 L30 96 L60 111 L60 66 Z" fill="none" stroke="currentColor" strokeWidth="3" strokeLinejoin="round" opacity="0.55" />
+    </svg>
+  );
+}
+
+const ArrowUR = () => (
+  <svg className="arr" width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true">
+    <path d="M3.5 8.5 8.5 3.5M8.5 3.5H4M8.5 3.5V8" stroke="currentColor" strokeWidth="1.6" strokeLinecap="square" />
+  </svg>
+);
+const ArrowDown = () => (
+  <svg className="arr" width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true">
+    <path d="M6 2.5v7M6 9.5 3 6.5M6 9.5 9 6.5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="square" strokeLinejoin="round" />
+  </svg>
+);
+const Check = () => (
+  <svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true">
+    <path d="M2.5 6.2 5 8.5 9.5 3.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="square" strokeLinejoin="round" />
+  </svg>
+);
+
+function GlassCube() {
+  return (
+    <div className="scene" aria-hidden="true">
+      <div className="glow" />
+      <div className="tilt">
+        <div className="cube">
+          <div className="face f-front" />
+          <div className="face f-back" />
+          <div className="face f-right" />
+          <div className="face f-left" />
+          <div className="face f-top" />
+          <div className="face f-bottom" />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function GuideModal({ open, onClose }) {
+  useEffect(() => {
+    if (!open) return undefined;
+    const onKey = (e) => { if (e.key === 'Escape') onClose(); };
+    document.addEventListener('keydown', onKey);
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => { document.removeEventListener('keydown', onKey); document.body.style.overflow = prev; };
+  }, [open, onClose]);
+  if (!open) return null;
+  return (
+    <div className="guide-overlay" onClick={onClose}>
+      <div className="guide-modal" role="dialog" aria-modal="true" aria-label="Como pegar seu Railway Token" onClick={(e) => e.stopPropagation()}>
+        <button className="guide-x" onClick={onClose} aria-label="Fechar">✕</button>
+        <span className="plabel">Passo a passo</span>
+        <h3 className="guide-title">Como pegar seu Railway Token</h3>
+        <p className="guide-lead">Leva uns 30 segundos. Esse código serve só pra a gente criar o seu n8n pra você — nada além disso.</p>
+        <a className="btn" href={RAILWAY_TOKENS_URL} target="_blank" rel="noopener noreferrer">Abrir o Railway numa nova aba<ArrowUR /></a>
+
+        <ol className="gsteps">
+          <li className="gstep">
+            <div className="gnum">1</div>
+            <div className="gbody">
+              <p className="gt">Faça login no Railway e abra a página <b>Tokens</b></p>
+              <p className="gd">Use o botão acima. No menu da esquerda, <b>Tokens</b> já vem selecionado. Você vai cair nesta tela:</p>
+              <a className="gshot" href="/guide/railway-1-tokens.png" target="_blank" rel="noopener noreferrer">
+                <img src="/guide/railway-1-tokens.png" alt="Página de Tokens do Railway com o menu Tokens selecionado e a seção New Token" loading="lazy" />
+              </a>
+              <span className="gshot-cap">Toque na imagem pra ampliar</span>
+            </div>
+          </li>
+          <li className="gstep">
+            <div className="gnum">2</div>
+            <div className="gbody">
+              <p className="gt">Dê um nome e clique em <b>Create</b></p>
+              <p className="gd">No campo <b>Name</b>, escreva qualquer nome (ex.: <i>ProjetoX</i>). Deixe <b>Workspace</b> como está (<i>No workspace</i>) e clique no botão roxo <b>Create</b>.</p>
+              <a className="gshot" href="/guide/railway-2-create.png" target="_blank" rel="noopener noreferrer">
+                <img src="/guide/railway-2-create.png" alt="Campo Name preenchido com ProjetoX e o botão Create destacado" loading="lazy" />
+              </a>
+            </div>
+          </li>
+          <li className="gstep">
+            <div className="gnum">3</div>
+            <div className="gbody">
+              <p className="gt">Copie o código — ele aparece <b>só uma vez</b></p>
+              <p className="gd">O Railway mostra o token uma única vez. Clique no ícone de <b>copiar</b> à direita. Não feche essa caixa antes de copiar!</p>
+              <a className="gshot" href="/guide/railway-3-copy.png" target="_blank" rel="noopener noreferrer">
+                <img src="/guide/railway-3-copy.png" alt="Caixa New Token mostrando o token e o ícone de copiar" loading="lazy" />
+              </a>
+            </div>
+          </li>
+          <li className="gstep">
+            <div className="gnum">4</div>
+            <div className="gbody">
+              <p className="gt">Cole aqui e crie sua equipe</p>
+              <p className="gd">Volte pra esta página, cole o código no campo <span className="gkbd">Railway Account Token</span> e clique em <b>Criar minha equipe</b>. Pronto. ✅</p>
+            </div>
+          </li>
+        </ol>
+
+        <div className="guide-foot">
+          <p className="gd">Travou em algum passo?</p>
+          <div className="guide-foot-btns">
+            <a className="btn ghost small" href={RAILWAY_DOCS_URL} target="_blank" rel="noopener noreferrer">Doc do Railway<ArrowUR /></a>
+            <a className="btn small" href={SUPORTE_HREF} target="_blank" rel="noopener noreferrer">Falar com o suporte<ArrowUR /></a>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 function Field({ label, hint, ...props }) {
   return (
-    <label style={{ display: 'block', marginTop: 12 }}>
-      <span style={{ display: 'block', color: C.muted, fontSize: 12, marginBottom: 5 }}>{label}</span>
-      <input {...props} style={{ width: '100%', boxSizing: 'border-box', padding: '10px 12px', borderRadius: 9, border: `1px solid ${C.border}`, background: C.inputBg, color: C.ink, fontSize: 14, outline: 'none' }} />
-      {hint && <span style={{ display: 'block', color: C.muted, fontSize: 11, marginTop: 4 }}>{hint}</span>}
+    <label className="field">
+      <span className="lab">{label}</span>
+      <input {...props} />
+      {hint && <span className="hint">{hint}</span>}
     </label>
   );
 }
@@ -37,19 +154,15 @@ function Field({ label, hint, ...props }) {
 function Stepper({ phases }) {
   const byName = Object.fromEntries((phases || []).map((p) => [p.name, p.status]));
   return (
-    <div style={{ margin: '6px 0' }}>
+    <div className="steps">
       {PHASES.map((name, i) => {
         const st = byName[name] || 'pending';
-        const color = st === 'done' ? C.ok : st === 'error' ? C.err : st === 'running' ? C.acc : C.muted;
-        const glyph = st === 'done' ? '✓' : st === 'error' ? '✕' : st === 'running' ? '●' : i + 1;
-        const filled = st === 'done' || st === 'running' || st === 'error';
+        const cls = st === 'done' ? 'done' : st === 'error' ? 'error' : st === 'running' ? 'running' : 'pending';
         return (
-          <div key={name} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '7px 0' }}>
-            <div style={{ width: 28, height: 28, borderRadius: '50%', flex: '0 0 auto', display: 'grid', placeItems: 'center', border: `2px solid ${color}`, background: filled ? color : 'transparent', color: filled ? '#15121d' : color, fontSize: 13, fontWeight: 700 }}>
-              {glyph}
-            </div>
-            <div style={{ color: st === 'pending' ? C.muted : C.ink, fontSize: 14 }}>{LABELS[name]}</div>
-            {st === 'running' && <span style={{ marginLeft: 'auto', color: C.muted, fontSize: 12 }}>…</span>}
+          <div key={name} className={`step ${cls}`}>
+            <div className="node">{st === 'done' ? <Check /> : st === 'error' ? '✕' : i + 1}</div>
+            <div className="slabel">{LABELS[name]}</div>
+            {st === 'running' && <div className="spin" />}
           </div>
         );
       })}
@@ -64,6 +177,7 @@ export default function Home() {
   const [err, setErr] = useState('');
   const [provId, setProvId] = useState(null);
   const [status, setStatus] = useState(null);
+  const [guide, setGuide] = useState(false);
   const timer = useRef(null);
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
 
@@ -101,54 +215,106 @@ export default function Home() {
   }, [provId]);
 
   return (
-    <main style={{ minHeight: '100vh', background: C.bg, display: 'grid', placeItems: 'center', fontFamily: 'system-ui,-apple-system,sans-serif', padding: 24 }}>
-      <div style={{ width: '100%', maxWidth: 440, background: C.card, border: `1px solid ${C.border}`, borderRadius: 18, padding: 28, boxShadow: '0 24px 60px rgba(60,40,120,.28)' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 18 }}>
-          <span style={{ fontWeight: 700, color: C.ink, fontSize: 18 }}>Equipe Invisível</span>
+    <main className="stage">
+      <div className="grain" />
+      <div className="vignette" />
+
+      <header className="nav">
+        <div className="brand">
+          <Mark />
+          <span className="wordmark">EQUIPE <span className="inv">INVISÍVEL</span></span>
+        </div>
+        <span className="by">BY PAULO CHAVES</span>
+      </header>
+
+      <section className="hero">
+        <GlassCube />
+        <div className="hero-copy">
+          <span className="eyebrow rise d1">PROVISIONAMENTO AUTÔNOMO</span>
+          <h1 className="rise d2">Sua equipe <span className="inv">invisível</span>,<br />no ar em minutos.</h1>
+          <p className="lede rise d3">Um n8n dedicado, licenciado e blindado — provisionado na sua própria conta Railway e entregue como um kit pronto pro Claude Code. Você não vê o trabalho. Só o resultado.</p>
+          <ul className="facts rise d4">
+            <li>n8n dedicado</li>
+            <li>Licença ativada</li>
+            <li>Kit governado</li>
+            <li>Zero config</li>
+          </ul>
         </div>
 
-        {screen === 'form' && (
-          <>
-            <h1 style={{ color: C.ink, fontSize: 22, margin: '0 0 4px' }}>Crie sua Equipe 🚀</h1>
-            <p style={{ color: C.muted, fontSize: 14, margin: '0 0 16px' }}>Em minutos você tem seu n8n governado rodando.</p>
-            <Field label="Nome do projeto" value={form.name} onChange={set('name')} placeholder="ex: Minha Loja" />
-            <Field label="Email de compra" type="email" value={form.email} onChange={set('email')} placeholder="o email que você usou na hub.la" />
-            <Field label="Railway Account Token" type="password" value={form.token} onChange={set('token')} placeholder="cole o Account Token" hint="Pegue em railway.com/account/tokens → Create Token. Não compartilhe." />
-            <details style={{ marginTop: 10 }}>
-              <summary style={{ color: C.muted, fontSize: 13, cursor: 'pointer' }}>Opções avançadas</summary>
-              <Field label="Workspace ID (opcional)" value={form.ws} onChange={set('ws')} placeholder="deixe vazio — descobrimos automaticamente" />
-            </details>
-            {err && <p style={{ color: C.err, fontSize: 13, marginTop: 12 }}>{err}</p>}
-            <button onClick={submit} disabled={busy} style={btn(busy)}>{busy ? 'Validando…' : 'Criar minha Equipe'}</button>
-          </>
-        )}
+        <div className="panel rise d3">
+          {screen === 'form' && (
+            <>
+              <span className="plabel">Provisionamento</span>
+              <h2 className="ptitle">Crie sua equipe</h2>
+              <p className="psub">Três campos. O resto a equipe invisível resolve por você.</p>
+              <Field label="Nome do projeto" value={form.name} onChange={set('name')} placeholder="ex: Minha Loja" />
+              <Field label="Email de compra" type="email" value={form.email} onChange={set('email')} placeholder="o email que você usou na hub.la" />
+              <Field label="Railway Account Token" type="password" value={form.token} onChange={set('token')} placeholder="cole o Account Token" hint="A gente usa só pra criar seu n8n. Não compartilhe com mais ninguém." />
+              <div className="help-row">
+                <button type="button" className="help-btn" onClick={() => setGuide(true)}>
+                  <span className="qmark">?</span> Não sei onde achar esse token — me mostra o passo a passo
+                </button>
+                <a className="help-open" href={RAILWAY_TOKENS_URL} target="_blank" rel="noopener noreferrer">Abrir Railway <ArrowUR /></a>
+              </div>
+              <details className="adv">
+                <summary>Opções avançadas</summary>
+                <Field label="Workspace ID (opcional)" value={form.ws} onChange={set('ws')} placeholder="deixe vazio — descobrimos automaticamente" />
+              </details>
+              {err && <p className="err">{err}</p>}
+              <button onClick={submit} disabled={busy} className="btn">
+                {busy ? 'Validando…' : 'Criar minha equipe'}<ArrowUR />
+              </button>
+            </>
+          )}
 
-        {(screen === 'progress' || screen === 'error') && (
-          <>
-            <h1 style={{ color: C.ink, fontSize: 20, margin: '0 0 14px' }}>{screen === 'error' ? 'Algo falhou' : 'Criando sua Equipe…'}</h1>
-            <Stepper phases={status?.phases} />
-            {screen === 'error' && <p style={{ color: C.err, fontSize: 13, marginTop: 10 }}>Uma etapa falhou. Tente de novo ou fale com o suporte.</p>}
-            {screen === 'progress' && <p style={{ color: C.muted, fontSize: 12, marginTop: 10 }}>Pode levar alguns minutos. Não feche a página.</p>}
-          </>
-        )}
+          {(screen === 'progress' || screen === 'error') && (
+            <>
+              <span className="plabel">{screen === 'error' ? 'Falha' : 'Em andamento'}</span>
+              <h2 className="ptitle">{screen === 'error' ? 'Algo falhou' : 'Montando sua equipe…'}</h2>
+              <p className="psub">{screen === 'error' ? 'Uma etapa não concluiu.' : 'Sete etapas. Pode levar alguns minutos.'}</p>
+              <div style={{ marginTop: 22 }}><Stepper phases={status?.phases} /></div>
+              {screen === 'error'
+                ? <p className="err">Uma etapa falhou. Tente de novo ou fale com o suporte.</p>
+                : <p className="note">Não feche a página enquanto a equipe trabalha.</p>}
+            </>
+          )}
 
-        {screen === 'done' && (
-          <>
-            <h1 style={{ color: C.ok, fontSize: 22, margin: '0 0 8px' }}>✅ Tudo pronto!</h1>
-            {status?.n8n_url && (
-              <p style={{ color: C.muted, fontSize: 13 }}>
-                Seu n8n: <a href={status.n8n_url} target="_blank" rel="noopener noreferrer" style={{ color: C.acc }}>{status.n8n_url}</a>
-              </p>
-            )}
-            {status?.download_url && (
-              <a href={status.download_url}><button style={btn(false)}>⬇️ Baixar meu client-kit (.zip)</button></a>
-            )}
-            <p style={{ color: C.muted, fontSize: 12, marginTop: 14 }}>
-              Descompacte, abra a pasta no Claude Code e digite <code style={{ color: C.ink }}>/configurar</code>.
-            </p>
-          </>
-        )}
-      </div>
+          {screen === 'done' && (
+            <>
+              <div className="done-mark"><Check /></div>
+              <span className="plabel">Tudo pronto</span>
+              <h2 className="ptitle">Sua equipe está no ar</h2>
+              {status?.n8n_url && (
+                <p className="linkrow">
+                  n8n: <a href={status.n8n_url} target="_blank" rel="noopener noreferrer">{status.n8n_url}</a>
+                </p>
+              )}
+              {status?.download_url && (
+                <a href={status.download_url}>
+                  <button className="btn">Baixar meu client-kit<ArrowDown /></button>
+                </a>
+              )}
+              <p className="note">Descompacte, abra a pasta no Claude Code e digite <code>/configurar</code>.</p>
+            </>
+          )}
+        </div>
+      </section>
+
+      <footer className="foot">
+        <div className="cols">
+          <div className="col">
+            <h4>Produto</h4>
+            <p>n8n governado · Client-kit · Atualização mensal</p>
+          </div>
+          <div className="col">
+            <h4>Como funciona</h4>
+            <p>Compra na hub.la → provisão → download do kit</p>
+          </div>
+        </div>
+        <span className="fbrand">© 2026 Equipe Invisível · by the author</span>
+      </footer>
+
+      <GuideModal open={guide} onClose={() => setGuide(false)} />
     </main>
   );
 }

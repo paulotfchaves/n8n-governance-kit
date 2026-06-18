@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 160" width="560" height="160" fill="none">
+  <rect width="560" height="160" fill="#000000"/>
+  <g transform="translate(40,18)">
+    <g fill="none" stroke="#ffffff" stroke-width="2.4" stroke-linejoin="round" opacity="0.26">
+      <path d="M58 16 L82 28 L58 40 L34 28 Z"/>
+      <path d="M82 28 L82 56 L58 68 L58 40 Z"/>
+      <path d="M34 28 L34 56 L58 68 L58 40 Z"/>
+    </g>
+    <path d="M46 28 L70 40 L46 52 L22 40 Z" fill="#ffffff"/>
+    <path d="M70 40 L70 80 L46 92 L46 52 Z" fill="none" stroke="#ffffff" stroke-width="2.6" stroke-linejoin="round" opacity="0.55"/>
+    <path d="M22 40 L22 80 L46 92 L46 52 Z" fill="none" stroke="#ffffff" stroke-width="2.6" stroke-linejoin="round" opacity="0.55"/>
+  </g>
+  <g font-family="'Geist Mono',ui-monospace,monospace" letter-spacing="6">
+    <text x="150" y="74" fill="#ffffff" font-size="30" font-weight="600">EQUIPE</text>
+    <text x="150" y="74" fill="#ffffff" font-size="30" font-weight="600" opacity="0.5" dx="148">INVISÍVEL</text>
+    <text x="150" y="104" fill="#54545b" font-size="13" letter-spacing="4">BY PAULO CHAVES</text>
+  </g>
+</svg>
