@@ -13,7 +13,23 @@ const LABELS = {
 };
 
 const RAILWAY_TOKENS_URL = 'https://railway.com/account/tokens';
+const RAILWAY_PLANS_URL = 'https://railway.com/account/plans';
 const RAILWAY_DOCS_URL = 'https://docs.railway.com/guides/public-api';
+
+function classifyError(raw) {
+  const s = String(raw || '');
+  const inner = (s.match(/"message":"([^"]+)"/) || [])[1] || s;
+  if (/trial has expired|select a plan|please select a plan/i.test(s)) {
+    return { msg: 'Sua conta no Railway está sem plano ativo (o período de teste expirou). Ative um plano — leva 1 minuto — e clique em Tentar de novo.', plan: true, detail: inner };
+  }
+  if (/too quickly|1 project per|rate limit/i.test(s)) {
+    return { msg: 'Você tentou rápido demais. Espere uns 30 segundos e clique em Tentar de novo.', detail: inner };
+  }
+  if (/token recusado|account token|not authorized/i.test(s)) {
+    return { msg: 'Esse token não é um Account Token do Railway. Pegue o token certo (com Workspace = "No workspace") e tente de novo.', token: true, detail: inner };
+  }
+  return { msg: inner || 'Uma etapa não concluiu. Tente de novo ou fale com o suporte.', detail: inner !== s ? inner : '' };
+}
 const SUPORTE_WHATSAPP = '447729602404';
 const SUPORTE_EMAIL = '<EMAIL-DO-OPERADOR>';
 const SUPORTE_HREF = SUPORTE_WHATSAPP
@@ -141,6 +157,15 @@ function GuideModal({ open, onClose }) {
   );
 }
 
+function Copy({ value }) {
+  const [done, setDone] = useState(false);
+  return (
+    <button type="button" className="copy" aria-label="Copiar" onClick={async () => {
+      try { await navigator.clipboard.writeText(value); setDone(true); setTimeout(() => setDone(false), 1500); } catch { /* clipboard indisponível */ }
+    }}>{done ? 'copiado' : 'copiar'}</button>
+  );
+}
+
 function Field({ label, hint, ...props }) {
   return (
     <label className="field">
@@ -198,6 +223,11 @@ export default function Home() {
     } catch (e) { setErr('Falha de rede: ' + e.message); setBusy(false); }
   }
 
+  function reset() {
+    if (timer.current) clearInterval(timer.current);
+    setScreen('form'); setProvId(null); setStatus(null); setBusy(false); setErr('');
+  }
+
   useEffect(() => {
     if (!provId) return undefined;
     const poll = async () => {
@@ -213,6 +243,9 @@ export default function Home() {
     timer.current = setInterval(poll, 3000);
     return () => clearInterval(timer.current);
   }, [provId]);
+
+  const errPhase = (status?.phases || []).find((p) => p.status === 'error');
+  const errInfo = classifyError(errPhase?.error);
 
   return (
     <main className="stage">
@@ -269,13 +302,30 @@ export default function Home() {
 
           {(screen === 'progress' || screen === 'error') && (
             <>
-              <span className="plabel">{screen === 'error' ? 'Falha' : 'Em andamento'}</span>
-              <h2 className="ptitle">{screen === 'error' ? 'Algo falhou' : 'Montando sua equipe…'}</h2>
-              <p className="psub">{screen === 'error' ? 'Uma etapa não concluiu.' : 'Sete etapas. Pode levar alguns minutos.'}</p>
+              <span className="plabel">{screen === 'error' ? 'Não deu pra criar agora' : 'Em andamento'}</span>
+              <h2 className="ptitle">{screen === 'error' ? 'Quase lá — só ajustar' : 'Montando sua equipe…'}</h2>
+              <p className="psub">{screen === 'error' ? 'Veja o motivo abaixo. Quase sempre é só corrigir e tentar de novo.' : 'Sete etapas. Pode levar alguns minutos.'}</p>
               <div style={{ marginTop: 22 }}><Stepper phases={status?.phases} /></div>
-              {screen === 'error'
-                ? <p className="err">Uma etapa falhou. Tente de novo ou fale com o suporte.</p>
-                : <p className="note">Não feche a página enquanto a equipe trabalha.</p>}
+              {screen === 'error' ? (
+                <>
+                  <p className="err">{errInfo.msg}</p>
+                  <button onClick={reset} className="btn">Tentar de novo<ArrowUR /></button>
+                  {errInfo.plan ? (
+                    <a href={RAILWAY_PLANS_URL} target="_blank" rel="noopener noreferrer">
+                      <button className="btn ghost" style={{ marginTop: 12 }}>Ativar plano no Railway<ArrowUR /></button>
+                    </a>
+                  ) : errInfo.token ? (
+                    <button type="button" onClick={() => setGuide(true)} className="btn ghost" style={{ marginTop: 12 }}>Ver como pegar o token certo</button>
+                  ) : (
+                    <a href={SUPORTE_HREF} target="_blank" rel="noopener noreferrer">
+                      <button className="btn ghost" style={{ marginTop: 12 }}>Falar com o suporte<ArrowUR /></button>
+                    </a>
+                  )}
+                  {errInfo.detail && <p className="note" style={{ opacity: 0.6 }}>Detalhe técnico: {errInfo.detail}</p>}
+                </>
+              ) : (
+                <p className="note">Não feche a página enquanto a equipe trabalha.</p>
+              )}
             </>
           )}
 
@@ -288,6 +338,22 @@ export default function Home() {
                 <p className="linkrow">
                   n8n: <a href={status.n8n_url} target="_blank" rel="noopener noreferrer">{status.n8n_url}</a>
                 </p>
+              )}
+              {status?.n8n_owner && (
+                <div className="creds">
+                  <span className="creds-label">Acesso ao painel do n8n</span>
+                  <div className="cred-row">
+                    <span className="ck">Email</span>
+                    <code className="cv">{status.n8n_owner.email}</code>
+                    <Copy value={status.n8n_owner.email} />
+                  </div>
+                  <div className="cred-row">
+                    <span className="ck">Senha</span>
+                    <code className="cv">{status.n8n_owner.password}</code>
+                    <Copy value={status.n8n_owner.password} />
+                  </div>
+                  <p className="creds-tip">Guarde agora — mostramos só aqui. Você só precisa disso pra entrar no n8n pelo navegador. Se preferir, troque a senha (e o email) dentro do n8n em <b>Settings → Users</b>.</p>
+                </div>
               )}
               {status?.download_url && (
                 <a href={status.download_url}>

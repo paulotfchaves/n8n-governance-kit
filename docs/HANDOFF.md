@@ -35,7 +35,8 @@ Provision real (conta cliente B, token de teste) → projeto Railway + n8n queue
 ## Próximos passos
 - **Merge dos PRs #1 e #2** (decisão do dono; `git push`/merge = @devops/confirmação).
 - (Opcional) rerodar o **painel** pra ver a UX completa até o download do kit (cria um n8n de teste — deletar depois).
-- Follow-ups menores (ver `.git/sdd/progress.md`): rate-limit/WAF no `/status` (enumeração por ULID); credenciais do owner n8n não expostas no `/status` (o kit opera via API token, não a UI); create/delete do MCP `n8n-native` não listados no `settings.json` do kit (nomes incertos; default já é prompt).
+- Follow-ups menores (ver `.git/sdd/progress.md`): rate-limit/WAF no `/status` (enumeração por ULID); create/delete do MCP `n8n-native` não listados no `settings.json` do kit (nomes incertos; default já é prompt).
+- **BACKLOG — one-time clear da senha do owner n8n**: hoje `n8n_owner_password` persiste plaintext em `provisions` (migration 002) e é exibida na tela final. Apagar a senha do DB após o 1º acesso à tela `ready` (ou após o download do kit), espelhando o padrão one-time do `download_token`.
 - hub.la: o dono já configurou o `HUBLA_WEBHOOK_TOKEN` no painel hub.la.
 
 ## Comandos úteis

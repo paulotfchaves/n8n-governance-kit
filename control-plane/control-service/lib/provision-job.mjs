@@ -37,8 +37,10 @@ export function startProvisionJob(pool, { buyer, projectName, railwayToken, work
     if (result?.dryRun) return;
     const token = registerDownload(result.zipPath, slug);
     await pool.query(
-      'UPDATE provisions SET n8n_url=$2, kit_version=$3, download_token=$4, updated_at=now() WHERE id=$1',
-      [provisionId, result.n8n_url ?? null, result.identity?.kit_version ?? null, token],
+      `UPDATE provisions SET n8n_url=$2, kit_version=$3, download_token=$4,
+         n8n_owner_email=$5, n8n_owner_password=$6, updated_at=now() WHERE id=$1`,
+      [provisionId, result.n8n_url ?? null, result.identity?.kit_version ?? null, token,
+        result.n8n_owner?.email ?? null, result.n8n_owner?.password ?? null],
     );
   }).catch(() => { /* erro de fase ja foi marcado pelo runProvision via persistProvision */ });
 

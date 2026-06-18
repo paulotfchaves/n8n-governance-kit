@@ -51,7 +51,7 @@ export async function handleProvisionStart(pool, input, deps) {
 
 // GET /api/status/:id — estado faseado do provisionamento (sem token)
 export async function handleStatus(pool, provisionId) {
-  const r = await pool.query('SELECT id, state, phases, n8n_url, download_token FROM provisions WHERE id=$1', [provisionId]);
+  const r = await pool.query('SELECT id, state, phases, n8n_url, download_token, n8n_owner_email, n8n_owner_password FROM provisions WHERE id=$1', [provisionId]);
   if (!r.rowCount) return { status: 404, body: { error: 'provision_nao_encontrado' } };
   const row = r.rows[0];
   return {
@@ -59,6 +59,7 @@ export async function handleStatus(pool, provisionId) {
     body: {
       id: row.id, state: row.state, phases: row.phases, n8n_url: row.n8n_url,
       download_url: row.download_token ? `/api/download/${row.download_token}` : null,
+      n8n_owner: row.n8n_owner_email ? { email: row.n8n_owner_email, password: row.n8n_owner_password } : null,
     },
   };
 }
