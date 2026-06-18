@@ -101,7 +101,7 @@ Error handler workflows themselves are exempt from this rule (they end the chain
 
 ## 6. Audit Log — All MCP n8n_* Calls
 
-Every successful or failed `mcp__n8n-native__*` and `mcp__n8n-api__n8n_*` call MUST be appended to `docs/audit/n8n-mcp-<YYYY-MM-DD>.jsonl` with one JSON object per line:
+Every successful or failed `mcp__n8n-native__*` and `mcp__n8n-api__n8n_*` mutation is logged **automatically** by the `audit-n8n-mutation.sh` hook to `docs/n8n-ops-log/<YYYY-MM-DD>-ops-log.md` (a markdown table: timestamp · tool · target · status) — this is the canonical path in the kit (see `CLAUDE.md` → Convenções canônicas). The JSONL shape below documents the conceptual fields:
 
 ```json
 {"ts":"2026-05-19T14:32:11Z","agent":"n8n-ops","tool":"mcp__n8n-native__update_workflow","args_digest":"sha256:...","workflow_id":"abc123","backup_path":"workflows/abc123__beautyglow-calendar-sync__2026-05-19T14-31-58Z.json","status":"ok","duration_ms":842}
@@ -126,15 +126,15 @@ need to touch n8n?
                 ├─ validate (workflow SDK)
                 ├─ apply via mcp__n8n-native__ (fallback to mcp__n8n-api__)
                 ├─ confirm error trigger attached (if activating)
-                └─ append entry to docs/audit/n8n-mcp-<date>.jsonl
+                └─ audit logged automatically to docs/n8n-ops-log/<date>-ops-log.md (hook)
 ```
 
 ---
 
 ## 8. References
 
-- Squad definition: `squads/n8n-ops/config.yaml` and `squads/n8n-ops/agents/`
-- Railway / infra governance: `infra/railway/GOVERNANCE.md`
-- Backups: `workflows/`
-- Audit logs: `docs/audit/`
-- Settings deny rules enforcing this policy: `.claude/settings.json` (`permissions.deny`)
+- Operator agent: `.claude/commands/n8n-ops.md` (a Nova; no kit não há `squads/`)
+- Slash commands: `/promover`, `/credenciais`, `/integrar-api`, `/infra`, `/n8n-backup`, `/n8n-health`, `/n8n-failures` (`.claude/commands/`)
+- Backups: `workflows/backups/` (hook `auto-backup.sh` faz snapshot antes de mutar)
+- Audit log: `docs/n8n-ops-log/<date>-ops-log.md` (hook `audit-n8n-mutation.sh`)
+- Settings gates enforcing this policy: `.claude/settings.json` (`permissions.ask`/`deny` + hooks)

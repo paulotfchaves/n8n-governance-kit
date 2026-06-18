@@ -8,6 +8,7 @@
 - [Só @n8n-ops toca n8n](feedback_n8n_ops_exclusive_ownership.md) — @n8n-ops é o único executor/quality_gate para qualquer story que mexa em workflows, credenciais, tags ou execuções n8n; @dev e @architect nunca são papéis válidos.
 - [Validação n8n só conta se for E2E real](feedback_n8n_real_e2e_validation_only.md) — `validate_workflow` e `test_workflow` pinado dão falsa confiança (só checam sintaxe/topologia); só execução end-to-end com payload de produção pega os bugs que importam.
 - [Decisões humanas sempre via AskUserQuestion](feedback_human_decisions_via_askuserquestion.md) — toda escolha que precisa de input humano vai pelo tool estruturado, com opções explicadas por impacto técnico E prático; nunca fechar um gate em prosa solta.
+- [Operating model do kit: use os comandos, não ad-hoc](feedback_operating_model_kit.md) — mudar produção via `/promover`, chave via `/credenciais`, API nova via `/integrar-api`, infra via `/infra`, e `/configurar` antes de mutar. Sem isso, a Nova recria os riscos que os comandos previnem.
 
 ## Padrões de design n8n (agent / tools / contexto)
 
