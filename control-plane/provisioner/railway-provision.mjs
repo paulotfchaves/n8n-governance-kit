@@ -218,7 +218,7 @@ export async function provision({ token, name, workspaceId, dryRun = false, smok
       ownerDomain: process.env.N8N_OWNER_EMAIL_DOMAIN, // ex: <SEU-DOMINIO> (mesmo domínio do email-worker)
     });
     log(`  ✓ n8n pronto: api-key + mcp-token${n8n.licenseActivated ? ' + license' : ''} (owner: ${n8n.ownerEmail})`);
-    onPhase('setup', 'done'); onPhase('licenca', 'done');
+    onPhase('setup', 'done'); onPhase('licenca', 'running'); onPhase('licenca', 'done');
     return {
       slug, projectId, environmentId, services,
       n8n_url: `https://${host}`,

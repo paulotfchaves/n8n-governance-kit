@@ -14,6 +14,9 @@ export async function runProvision(args, deps) {
   const {
     provision, buildKitZip, persistProvision = async () => {},
     clientKitDir, buildRoot,
+    // DOIS ids distintos de proposito:
+    //   provisioningId = id do COMPRADOR (vai no identity.json, base do update_token HKDF)
+    //   provisionId    = id do JOB/provisao (chave da tabela provisions, nome do zip)
     provisioningId = newProvisioningId(),
     provisionId = newProvisioningId(),
   } = deps;
