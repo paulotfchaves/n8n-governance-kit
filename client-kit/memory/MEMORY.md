@@ -9,6 +9,7 @@
 - [Validação n8n só conta se for E2E real](feedback_n8n_real_e2e_validation_only.md) — `validate_workflow` e `test_workflow` pinado dão falsa confiança (só checam sintaxe/topologia); só execução end-to-end com payload de produção pega os bugs que importam.
 - [Decisões humanas sempre via AskUserQuestion](feedback_human_decisions_via_askuserquestion.md) — toda escolha que precisa de input humano vai pelo tool estruturado, com opções explicadas por impacto técnico E prático; nunca fechar um gate em prosa solta.
 - [Operating model do kit: use os comandos, não ad-hoc](feedback_operating_model_kit.md) — mudar produção via `/promover`, chave via `/credenciais`, API nova via `/integrar-api`, infra via `/infra`, e `/configurar` antes de mutar. Sem isso, a Nova recria os riscos que os comandos previnem.
+- [Auto-aprendizado: toda falha vira regra](learned/README.md) — após consertar uma falha de teste/execução, rode `/aprender`; antes de mexer num fluxo que já falhou, leia `memory/learned/`. É o anti-erro-consecutivo.
 
 ## Padrões de design n8n (agent / tools / contexto)
 
@@ -32,3 +33,9 @@
 - [Tool Health Monitor (3h)](project_isaque_health_monitor.md) — workflow de digest de anomalias a cada 3h sobre tool_calls/handoffs/messages/conversations, com design de 2 agentes, salva relatórios sempre e alerta via WhatsApp só em anomalia.
 - [Topologia dos secrets Z-API](reference_zapi_secret_topology.md) — onde vivem os 3 secrets Z-API por instância (credencial + URL hardcode + header inline) e o que trocar para fazer cutover de instância; varra o objeto inteiro do workflow (incl. pinData).
 - [Workflow de replay V1→V2](reference_v2_replay_workflow.md) — como extrair cenários V1 do histórico de chat, montar fixtures, replay com substituição de telefone e poll de outbound, antes de cutover do webhook Z-API v1→v2.
+
+## Aprendizados (auto)
+
+Cicatrizes específicas do n8n DESTE usuário, registradas via `/aprender` (ver `learned/README.md`). A Nova lê esta seção + a pasta `learned/` antes de mexer num fluxo que já falhou — é o anti-erro-consecutivo.
+
+<!-- /aprender adiciona aqui: - [<descrição>](learned/<UTC>-<slug>.md) — <como evitar> -->

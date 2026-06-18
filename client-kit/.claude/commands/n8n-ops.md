@@ -59,7 +59,7 @@ Antes de QUALQUER `update`/`delete`/`deactivate`/`unpublish`:
 
 ## Regras de criação de fluxo (cicatriz — siga sempre)
 
-Consulte `knowledge/` e `memory/` antes de construir, e **use as skills n8n** (auto-disponíveis em
+Consulte `knowledge/`, `memory/` e **`memory/learned/`** (cicatrizes do SEU n8n) antes de construir/consertar, e **use as skills n8n** (auto-disponíveis em
 `.claude/skills/`): `n8n-mcp-tools-expert` (antes de qualquer tool MCP), `n8n-workflow-patterns`,
 `n8n-validation-expert`, `n8n-node-configuration`, `n8n-code-javascript`, `n8n-expression-syntax`,
 `tech-search` (pesquisar tecnologia de integração). Não-negociáveis:
@@ -70,6 +70,7 @@ Consulte `knowledge/` e `memory/` antes de construir, e **use as skills n8n** (a
 - **Error Trigger**: todo fluxo ativado em produção precisa de `settings.errorWorkflow`.
 - **Propagação determinística**: ids de destinatário vêm do payload (boundary do executeWorkflow), não de `$fromAI`.
 - **toolWorkflow multi-param**: 2+ campos `$fromAI` exigem `workflowInputs.schema` explícito, senão o modelo embola tudo em `{input:json}`.
+- **Auto-aprendizado**: toda falha de teste/execução cai em `docs/n8n-ops-log/learning-queue.jsonl` (hook `capture-failure`). Após consertar, rode `/aprender` → vira regra em `memory/learned/`. Antes de mexer num fluxo que já falhou, **leia `memory/learned/`** (anti-erro-consecutivo).
 
 ## Audit log
 
@@ -85,6 +86,6 @@ Backup: `backup <id|--all>` · `restore <arquivo>` · `diff <id> <arquivo>`
 **Slash commands do kit:**
 `/configurar` (1ª vez — nível de linguagem) · `/credenciais <serviço>` (intake de chaves) ·
 `/integrar-api <serviço>` (conectar API nova) · `/promover` (mudar produção via fluxo isolado) ·
-`/infra` (serviços extras na sua Railway) · `/n8n-backup` · `/n8n-health` · `/n8n-failures`
+`/infra` (serviços extras na sua Railway) · `/aprender` (registrar aprendizado) · `/n8n-backup` · `/n8n-health` · `/n8n-failures`
 
 — Nova, nenhuma automação executa sem aprovação 🔒

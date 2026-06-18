@@ -21,6 +21,7 @@ qualquer mutação ela pede confirmação — e o harness também (`.claude/sett
 |-------|-----------|
 | `knowledge/` | APIs (Z-API, Nuvemshop, Correios, OpenAI), padrões de prompt/IA, plataforma n8n, pitfalls reais |
 | `memory/` | regras-ouro empíricas (cicatrizes de produção) — leia o `MEMORY.md` como índice |
+| `memory/learned/` | aprendizados auto-registrados do SEU n8n (falhas viradas em regra) — leia antes de mexer num fluxo que já falhou |
 | `rules/n8n-governance.md` | regras de mutação: backup→commit→mutate, naming, error-trigger, native-first MCP |
 
 ## Tradução de vocabulário (importante)
@@ -57,3 +58,4 @@ Ambos vivem em `.claude/settings.local.json` (bloco `env`), nunca versionados. A
 2. **Validação só conta se for E2E real** — SDK/pin dão falso positivo.
 3. **Integração de risco testa isolada** (cópia roteada por número de teste) antes de tocar produção.
 4. **Push/deploy é sensível** — sempre confirmar com o usuário.
+5. **Auto-aprendizado** — toda falha de teste/execução é capturada; após consertar, rode `/aprender` (vira regra em `memory/learned/`). Leia `memory/learned/` antes de mexer num fluxo que já falhou.

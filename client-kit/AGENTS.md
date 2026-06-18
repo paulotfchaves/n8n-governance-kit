@@ -38,8 +38,10 @@ os deletes. O hook `preferencias-gate.sh` bloqueia mutações até `/configurar`
 6. **Credenciais:** `N8N_URL` e `N8N_TOKEN` são da SUA instância n8n (NÃO o token da Railway), vivem em
    `.claude/settings.local.json` (gitignored, nunca versione). Antes de operar: `bash .claude/hooks/n8n-check.sh`.
 7. **Operação sensível** (git push, deploy, criar serviço na **Railway**) → pare e confirme com o usuário.
+8. **Auto-aprendizado** — toda falha de teste/execução é capturada (`docs/n8n-ops-log/learning-queue.jsonl`); após consertar, rode `/aprender` (vira regra em `memory/learned/`). Leia `memory/learned/` antes de mexer num fluxo que já falhou.
 
 ## Conhecimento embarcado
 
 Consulte antes de construir: `knowledge/` (APIs, padrões, plataforma n8n, pitfalls), `memory/` (cicatrizes
-de produção — leia o `MEMORY.md`), `rules/n8n-governance.md`. Use as skills n8n em `.claude/skills/`.
+de produção — leia o `MEMORY.md`) e **`memory/learned/`** (aprendizados do seu n8n), `rules/n8n-governance.md`.
+Use as skills n8n em `.claude/skills/`.
