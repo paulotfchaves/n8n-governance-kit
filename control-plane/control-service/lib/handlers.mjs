@@ -3,8 +3,9 @@
 import { verifyHublaToken, parseHublaEvent } from './hubla-webhook.mjs';
 import { recordHublaEvent, upsertBuyerFromEvent, getBuyerByEmail } from './buyers.mjs';
 import { recordRequest } from './provision-requests.mjs';
-import { verifyUpdateToken } from './identity.mjs';
+import { verifyUpdateToken, newProvisioningId } from './identity.mjs';
 import { checkProvisionLimit } from './limits.mjs';
+import { isFreeMode, checkIpLimit as checkIpLimitDefault } from './free-mode.mjs';
 
 const isEmail = (s) => typeof s === 'string' && /\S+@\S+/.test(s);
 
@@ -19,33 +20,55 @@ export async function handleHublaWebhook(pool, { token, idempotencyKey, body, ex
   return { status: 200, body: { ok: true, action: parsed.action, email: buyer?.email ?? null, status: buyer?.status ?? null } };
 }
 
-// POST /api/solicitar — registra a solicitacao (IP) + roda o gate de assinante
-export async function handleSolicitar(pool, { request_ip, email, project_name, user_agent }) {
+// POST /api/solicitar — registra a solicitacao (IP) + gate. No modo grátis autoriza sem comprador.
+export async function handleSolicitar(pool, { request_ip, email, project_name, user_agent }, deps = {}) {
+  const { getBuyer = getBuyerByEmail, record = recordRequest } = deps;
   if (!isEmail(email)) return { status: 400, body: { authorized: false, reason: 'email_invalido' } };
-  const buyer = await getBuyerByEmail(pool, email);
+
+  if (isFreeMode()) {
+    // sem comprador: a tentativa continua registrada, e o id é efêmero (não há linha em buyers).
+    await record(pool, { request_ip, email, project_name, user_agent, gate_result: 'free_mode' });
+    return { status: 200, body: { authorized: true, provisioning_id: newProvisioningId() } };
+  }
+
+  const buyer = await getBuyer(pool, email);
   const authorized = !!buyer && buyer.status === 'whitelisted';
   const gate_result = authorized ? 'authorized' : (buyer ? `nao_elegivel_${buyer.status}` : 'nao_assinante');
-  await recordRequest(pool, { request_ip, email, project_name, user_agent, gate_result });
+  await record(pool, { request_ip, email, project_name, user_agent, gate_result });
   return authorized
     ? { status: 200, body: { authorized: true, provisioning_id: buyer.provisioning_id } }
     : { status: 403, body: { authorized: false, reason: gate_result } };
 }
 
-// POST /api/provision — gate (assinante + limite) → dispara o engine em background → 202.
+// POST /api/provision — modo grátis: sem comprador, limite por IP. REQUIRE_PURCHASE=1 volta o gate.
 // Token Railway NUNCA persiste — fica na closure do startBackground (provision-job).
 export async function handleProvisionStart(pool, input, deps) {
-  const { email, name, railway_token, workspace_id, dry_run } = input;
-  const { startBackground, getBuyer = getBuyerByEmail, checkLimit = checkProvisionLimit } = deps;
+  const { email, name, railway_token, workspace_id, dry_run, request_ip } = input;
+  const {
+    startBackground, getBuyer = getBuyerByEmail,
+    checkLimit = checkProvisionLimit, checkIpLimit = checkIpLimitDefault,
+  } = deps;
   if (!name) return { status: 400, body: { error: 'faltam_campos', need: ['name', 'railway_token'] } };
   if (!dry_run && !railway_token) return { status: 400, body: { error: 'faltam_campos', need: ['railway_token'] } };
   if (!isEmail(email)) return { status: 400, body: { error: 'email_invalido' } };
-  const buyer = await getBuyer(pool, email);
-  if (!buyer || buyer.status !== 'whitelisted') {
-    return { status: 403, body: { error: 'nao_autorizado', reason: buyer ? `nao_elegivel_${buyer.status}` : 'nao_assinante' } };
+
+  let buyer = null;
+  if (isFreeMode()) {
+    const lim = await checkIpLimit(pool, request_ip);
+    if (!lim.allowed) return { status: 429, body: { error: 'limite_excedido', count: lim.count, limit: lim.limit } };
+  } else {
+    buyer = await getBuyer(pool, email);
+    if (!buyer || buyer.status !== 'whitelisted') {
+      return { status: 403, body: { error: 'nao_autorizado', reason: buyer ? `nao_elegivel_${buyer.status}` : 'nao_assinante' } };
+    }
+    const lim = await checkLimit(pool, buyer);
+    if (!lim.allowed) return { status: 429, body: { error: 'limite_excedido', count: lim.count, limit: lim.limit } };
   }
-  const lim = await checkLimit(pool, buyer);
-  if (!lim.allowed) return { status: 429, body: { error: 'limite_excedido', count: lim.count, limit: lim.limit } };
-  const provision_id = startBackground({ buyer, projectName: name, railwayToken: railway_token, workspaceId: workspace_id, dryRun: dry_run });
+
+  const provision_id = startBackground({
+    buyer, projectName: name, railwayToken: railway_token,
+    workspaceId: workspace_id, dryRun: dry_run, requestIp: request_ip ?? null,
+  });
   return { status: 202, body: { provision_id, status: 'requested' } };
 }
 

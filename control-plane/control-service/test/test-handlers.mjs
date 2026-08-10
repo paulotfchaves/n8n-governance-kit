@@ -7,6 +7,10 @@ import { makeRunner } from './harness.mjs';
 const { t, done } = makeRunner('handlers');
 const SECRET = 'master-secret-de-teste-32-bytes-aqui-ok';
 
+// Este arquivo valida o gate PAGO (comprador em `buyers`). O modo grátis (default) tem suite
+// própria em test-free-mode.mjs; aqui forçamos REQUIRE_PURCHASE=1 para exercitar o gate de sempre.
+process.env.REQUIRE_PURCHASE = '1';
+
 // --- PURO (sem banco): branches de auth/validacao, os criticos de seguranca ---
 let r = await handleHublaWebhook(null, { token: 'errado', expectedToken: 'certo', body: {} });
 t('hubla token errado → 401 (antes de tocar o banco)', r.status === 401);
