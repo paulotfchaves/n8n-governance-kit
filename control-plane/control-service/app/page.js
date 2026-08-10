@@ -33,7 +33,7 @@ function classifyError(raw) {
 const SUPORTE_WHATSAPP = '447729602404';
 const SUPORTE_EMAIL = process.env.NEXT_PUBLIC_SUPPORT_EMAIL || '';
 const SUPORTE_HREF = SUPORTE_WHATSAPP
-  ? `https://wa.me/${SUPORTE_WHATSAPP}?text=${encodeURIComponent('Hi! I got stuck getting my Railway Token on Invisible Team.')}`
+  ? `https://wa.me/${SUPORTE_WHATSAPP}?text=${encodeURIComponent('Hi! I got stuck getting my Railway Token on n8n-governance-kit.')}`
   : `mailto:${SUPORTE_EMAIL}?subject=${encodeURIComponent('Help — Railway Token')}`;
 
 function Mark() {
@@ -282,7 +282,7 @@ export default function Home() {
         <div className="hero-copy">
           <span className="eyebrow rise d1">AUTONOMOUS PROVISIONING</span>
           <h1 className="rise d2">Your <span className="inv">invisible</span> team,<br />live in minutes.</h1>
-          <p className="lede rise d3">A dedicated, licensed and hardened n8n — provisioned in your own Railway account and delivered as a ready-to-use kit for Claude Code. You never see the work. Only the result.</p>
+          <p className="lede rise d3">A dedicated, licensed and hardened n8n — provisioned in your own Railway account and delivered as a ready-to-use kit for Claude Code. You keep full control. The kit does the setup.</p>
           <ul className="facts rise d4">
             <li>Dedicated n8n</li>
             <li>License activated</li>
@@ -296,7 +296,7 @@ export default function Home() {
             <>
               <span className="plabel">Provisioning</span>
               <h2 className="ptitle">Create your team</h2>
-              <p className="psub">Four fields. The invisible team handles the rest.</p>
+              <p className="psub">Four fields. The kit handles the rest.</p>
               <Field label="Project name" value={form.name} onChange={set('name')} placeholder="e.g. My Store" />
               <Field label="Your email" type="email" value={form.email} onChange={set('email')} placeholder="this will be your n8n login" />
               <Field label="n8n administrator password" type="password" value={form.pw} onChange={set('pw')} placeholder="8 to 64 characters, 1 uppercase and 1 number" hint="This is the password we submit to n8n in the last step. The final screen shows the exact email and password that were accepted — save what appears there, because this instance does not send password-recovery emails." />
@@ -401,7 +401,7 @@ export default function Home() {
             <p>Purchase on hub.la → provisioning → kit download</p>
           </div>
         </div>
-        <span className="fbrand">© 2026 Invisible Team · by the author</span>
+        <span className="fbrand">© 2026 Paulo Chaves · n8n-governance-kit</span>
       </footer>
 
       <GuideModal open={guide} onClose={() => setGuide(false)} />
