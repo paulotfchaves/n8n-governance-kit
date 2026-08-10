@@ -30,14 +30,18 @@ function argsFor(file, tmpDir) {
 
 function runFile(file, extraArgs) {
   const absPath = join(ROOT, file);
+  const timeoutMs = parseInt(process.env.TEST_FILE_TIMEOUT_MS || '120000', 10);
   const result = spawnSync(process.execPath, [absPath, ...extraArgs], {
     cwd: ROOT,
     encoding: 'utf8',
     // captura stdout+stderr combinados para preservar a ordem real de saída
     stdio: ['ignore', 'pipe', 'pipe'],
+    timeout: timeoutMs,
   });
   const output = (result.stdout || '') + (result.stderr || '');
-  return { output, status: result.status ?? 1 };
+  // Detecta timeout via signal SIGTERM ou error code ETIMEDOUT
+  const timedOut = result.signal === 'SIGTERM' || result.error?.code === 'ETIMEDOUT';
+  return { output, status: result.status ?? 1, timedOut };
 }
 
 // Conta asserções linha a linha (nunca assume que toda linha é asserção —
@@ -81,20 +85,31 @@ if (files.some((f) => f.endsWith('test-wire.mjs'))) {
 
 let totalPassed = 0;
 let totalFailed = 0;
-let totalSkipped = 0;
 let anyFailure = false;
 const results = [];
 
 for (const file of files) {
   const extraArgs = argsFor(file, tmpDir);
-  const { output, status } = runFile(file, extraArgs);
+  const { output, status, timedOut } = runFile(file, extraArgs);
   const { passed, failed, skipLines } = countAssertions(output);
 
   const isSkippedEntirely =
     status === 0 && passed === 0 && failed === 0 && skipLines.length > 0;
 
+  // Saída vazia (0 asserções executadas) é FAIL, não PASS.
+  const zeroAssertions = passed === 0 && failed === 0 && skipLines.length === 0;
+
   let statusLabel;
-  if (failed > 0 || (status !== 0 && !isSkippedEntirely)) {
+  let failReason = null;
+  if (timedOut) {
+    statusLabel = '❌ FAIL';
+    failReason = 'timeout';
+    anyFailure = true;
+  } else if (zeroAssertions) {
+    statusLabel = '❌ FAIL';
+    failReason = 'zero-assertions';
+    anyFailure = true;
+  } else if (failed > 0 || (status !== 0 && !isSkippedEntirely)) {
     statusLabel = '❌ FAIL';
     anyFailure = true;
   } else if (isSkippedEntirely) {
@@ -105,11 +120,17 @@ for (const file of files) {
 
   totalPassed += passed;
   totalFailed += failed;
-  if (skipLines.length > 0) totalSkipped += skipLines.length;
 
-  const countStr = isSkippedEntirely
-    ? ''
-    : ` (${passed}/${passed + failed} asserções)`;
+  let countStr = '';
+  if (isSkippedEntirely) {
+    countStr = '';
+  } else if (zeroAssertions) {
+    countStr = ' (0 asserções executadas — teste não imprimiu nada)';
+  } else if (timedOut) {
+    countStr = ` (timeout após ${process.env.TEST_FILE_TIMEOUT_MS || 120000}ms)`;
+  } else {
+    countStr = ` (${passed}/${passed + failed} asserções)`;
+  }
 
   console.log(`\n${statusLabel}  ${file}${countStr}`);
 
@@ -120,12 +141,12 @@ for (const file of files) {
   }
 
   // Em falha: mostra a saída completa para diagnóstico.
-  if (failed > 0 || (status !== 0 && !isSkippedEntirely)) {
+  if (failed > 0 || (status !== 0 && !isSkippedEntirely) || timedOut || zeroAssertions) {
     const indent = output.split('\n').map((l) => '    ' + l).join('\n');
     console.log(indent);
   }
 
-  results.push({ file, statusLabel, passed, failed, skipLines, isSkippedEntirely });
+  results.push({ file, statusLabel, passed, failed, skipLines, isSkippedEntirely, failReason });
 }
 
 // Limpa tmpdir do wire.
@@ -140,10 +161,7 @@ console.log(`\n📋 RESUMO — ${files.length} arquivo(s)\n`);
 for (const r of results) {
   const countStr = r.isSkippedEntirely ? '' : ` — ${r.passed}/${r.passed + r.failed} asserções`;
   console.log(`  ${r.statusLabel}  ${r.file}${countStr}`);
-  if (r.skipLines.length > 0 && !r.isSkippedEntirely) {
-    for (const sl of r.skipLines) console.log(`           ${sl}`);
-  }
-  if (r.isSkippedEntirely) {
+  if (r.skipLines.length > 0) {
     for (const sl of r.skipLines) console.log(`           ${sl}`);
   }
 }
@@ -155,7 +173,7 @@ console.log(`\n  Asserções executadas : ${totalPassed + totalFailed}`);
 console.log(`  Passaram             : ${totalPassed}`);
 console.log(`  Falharam             : ${totalFailed}`);
 if (skippedCount > 0) {
-  console.log(`  Arquivos skiped      : ${skippedCount} (recurso externo indisponível)`);
+  console.log(`  Arquivos skipped     : ${skippedCount} (recurso externo indisponível)`);
 }
 if (partialSkips.length > 0) {
   console.log(`  Skips parciais       : ${partialSkips.length} arquivo(s) com casos pulados`);
