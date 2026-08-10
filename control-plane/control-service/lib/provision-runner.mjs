@@ -4,12 +4,11 @@
 import { newState, markPhase } from './provision-state.mjs';
 import { newProvisioningId, deriveUpdateToken } from './identity.mjs';
 
-const CONTROL_URL = 'https://<control>.<SEU-DOMINIO>';
-
 export async function runProvision(args, deps) {
   const {
     buyer = null, projectName, railwayToken, workspaceId,
     masterSecret, kitVersion = 'v1', dryRun = false, smokeTested = false,
+    controlUrl = process.env.CONTROL_URL || null,
   } = args;
   const {
     provision, buildKitZip, persistProvision = async () => {},
@@ -53,7 +52,7 @@ export async function runProvision(args, deps) {
     provisioning_id: provisioningId,
     email: buyer?.email ?? null,
     plano: buyer?.plano ?? 'default',
-    control_url: CONTROL_URL,
+    control_url: controlUrl,
     update_token: deriveUpdateToken(masterSecret, provisioningId),
     kit_version: kitVersion,
   };

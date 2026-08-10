@@ -16,7 +16,7 @@ function fakeProvision({ onPhase }) {
 const builtCalls = [];
 const persisted = [];
 const res = await runProvision(
-  { buyer: { provisioning_id: 'BUYER1', email: 'a@b.com', plano: 'default' }, projectName: 'Loja X', railwayToken: 'rwtok', masterSecret: SECRET },
+  { buyer: { provisioning_id: 'BUYER1', email: 'a@b.com', plano: 'default' }, projectName: 'Loja X', railwayToken: 'rwtok', masterSecret: SECRET, controlUrl: 'https://control.exemplo' },
   {
     provision: fakeProvision,
     buildKitZip: (kitDir, root, jobId, tokens, identity) => { builtCalls.push({ tokens, identity }); return { zipPath: '/tmp/z.zip', sizeBytes: 123 }; },
@@ -30,7 +30,7 @@ t('state final ready', res.state.state === 'ready');
 t('identity.provisioning_id = PROV1', res.identity.provisioning_id === 'PROV1');
 t('identity.email do buyer', res.identity.email === 'a@b.com');
 t('identity.update_token = HKDF(secret, PROV1)', res.identity.update_token === deriveUpdateToken(SECRET, 'PROV1'));
-t('control_url correto', res.identity.control_url === 'https://<control>.<SEU-DOMINIO>');
+t('control_url vem da config, não hardcoded', res.identity.control_url === 'https://control.exemplo');
 t('buildKitZip recebeu a identity', builtCalls[0].identity.provisioning_id === 'PROV1');
 t('buildKitZip recebeu os 3 tokens', builtCalls[0].tokens.n8n_url === 'https://x.up.railway.app' && builtCalls[0].tokens.n8n_token === 'tok' && builtCalls[0].tokens.n8n_mcp_token === 'mcp');
 t('persist chamado com estado final ready', persisted.includes('ready'));
@@ -54,4 +54,19 @@ const dry = await runProvision(
 );
 t('real provision dryRun → dryRun:true (onPhase additivo nao quebra)', dry.dryRun === true);
 t('dryRun nao baka kit (sem identity)', dry.identity === undefined);
+
+// --- control_url vem de args/env, nunca hardcoded ---
+{
+  const deps = {
+    provision: fakeProvision,
+    buildKitZip: () => ({ zipPath: '/tmp/z.zip', sizeBytes: 1 }),
+    persistProvision: async () => {},
+  };
+  const r1 = await runProvision({ projectName: 'p', masterSecret: SECRET, controlUrl: 'https://meu-fork.exemplo' }, deps);
+  t('control_url vem de args', r1.identity.control_url === 'https://meu-fork.exemplo');
+
+  delete process.env.CONTROL_URL;
+  const r2 = await runProvision({ projectName: 'p', masterSecret: SECRET }, deps);
+  t('control_url é null quando não configurado', r2.identity.control_url === null);
+}
 done();
