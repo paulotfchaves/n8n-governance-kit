@@ -286,7 +286,7 @@ export default function Home() {
             <>
               <span className="plabel">Provisionamento</span>
               <h2 className="ptitle">Crie sua equipe</h2>
-              <p className="psub">Três campos. O resto a equipe invisível resolve por você.</p>
+              <p className="psub">Quatro campos. O resto a equipe invisível resolve por você.</p>
               <Field label="Nome do projeto" value={form.name} onChange={set('name')} placeholder="ex: Minha Loja" />
               <Field label="Seu email" type="email" value={form.email} onChange={set('email')} placeholder="será o login do seu n8n" />
               <Field label="Senha do administrador do seu n8n" type="password" value={form.pw} onChange={set('pw')} placeholder="mínimo 8 caracteres, 1 maiúscula e 1 número" hint="Você vai entrar no n8n com este email e esta senha. Guarde: esta instância não envia email de recuperação." />

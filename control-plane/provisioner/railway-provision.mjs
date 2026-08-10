@@ -128,13 +128,20 @@ export function licensePhaseStatus(licenseActivated) {
 // CRÍTICO: o n8n ROTACIONA o cookie n8n-auth a cada mutação bem-sucedida em /me (o JWT carrega um
 // claim derivado do usuário). Reusar o cookie original na segunda chamada devolve 401. `n8nRest` já
 // extrai o Set-Cookie da resposta — basta usar o cookie devolvido.
+// NUNCA lança: a troca acontece no minuto ~12, depois do n8n no ar, das chaves mintadas e da licença
+// community já consumida. Um throw aqui cairia no catch de `provision()`, que deleta o projeto — o
+// usuário perderia tudo por causa do último passo. Devolve qual metade passou para o chamador escolher
+// que credencial entregar. `error` nunca contém a senha.
 async function swapOwnerIdentity(n8nUrl, cookie, { currentPassword, newEmail, newPassword }) {
   const p = await n8nRest('PATCH', '/me', n8nUrl, { email: newEmail, firstName: 'Admin', lastName: 'Loja', currentPassword }, cookie);
-  if (!p.ok) throw new Error('troca de email falhou: HTTP ' + p.status);
-  const rotated = p.cookie || cookie;
-  const s = await n8nRest('PATCH', '/me/password', n8nUrl, { currentPassword, newPassword }, rotated);
-  if (!s.ok) throw new Error('troca de senha falhou: HTTP ' + s.status);
-  return { cookie: s.cookie || rotated };
+  if (!p.ok) return { emailChanged: false, passwordChanged: false, error: `PATCH /me falhou: HTTP ${p.status}` };
+  // 2xx SEM Set-Cookie significa que o n8n parou de rotacionar o cookie a cada mutação em /me — a
+  // premissa deste fluxo mudou. Reusar o cookie antigo daria 401 na chamada seguinte e o erro sairia
+  // como "troca de senha falhou", escondendo a causa real. Falha aqui, nomeando a causa.
+  if (!p.cookie) return { emailChanged: true, passwordChanged: false, error: 'PATCH /me devolveu 2xx sem Set-Cookie: a rotação de cookie do n8n mudou (nenhum cookie válido para PATCH /me/password)' };
+  const s = await n8nRest('PATCH', '/me/password', n8nUrl, { currentPassword, newPassword }, p.cookie);
+  if (!s.ok) return { emailChanged: true, passwordChanged: false, error: `PATCH /me/password falhou: HTTP ${s.status}` };
+  return { emailChanged: true, passwordChanged: true, error: null };
 }
 
 async function setupN8nInstance(n8nUrl, slug = 'loja', opts = {}) {
@@ -164,10 +171,18 @@ async function setupN8nInstance(n8nUrl, slug = 'loja', opts = {}) {
       if (key) licenseActivated = (await n8nRest('POST', '/license/activate', n8nUrl, { activationKey: key }, cookie)).ok;
     }
   } catch { /* licença é non-fatal */ }
-  // Identidade final: se o usuário escolheu e-mail e senha, troca e não devolve senha nenhuma.
+  // Identidade final: se o usuário escolheu e-mail e senha, troca — non-fatal, como a licença acima.
+  // Em qualquer desfecho o retorno é um login que FUNCIONA; o pior caso apenas degrada para o
+  // comportamento antigo (credencial gerada, exibida uma vez) em vez de destruir o projeto.
+  const log = opts.log || (() => {});
   if (opts.ownerEmail && opts.ownerPassword) {
-    await swapOwnerIdentity(n8nUrl, cookie, { currentPassword: pw, newEmail: opts.ownerEmail, newPassword: opts.ownerPassword });
-    return { apiKey, mcpToken, ownerEmail: opts.ownerEmail, ownerPassword: null, licenseActivated };
+    const swap = await swapOwnerIdentity(n8nUrl, cookie, { currentPassword: pw, newEmail: opts.ownerEmail, newPassword: opts.ownerPassword });
+    if (swap.error) log(`  ! troca de identidade do owner incompleta (email=${swap.emailChanged} senha=${swap.passwordChanged}): ${swap.error}`);
+    // as duas metades passaram → login é o e-mail/senha do usuário; nada a exibir nem a persistir.
+    if (swap.emailChanged && swap.passwordChanged) return { apiKey, mcpToken, ownerEmail: opts.ownerEmail, ownerPassword: null, licenseActivated };
+    // só o e-mail mudou → login é o e-mail do usuário com a senha gerada, entregue show-once.
+    if (swap.emailChanged) return { apiKey, mcpToken, ownerEmail: opts.ownerEmail, ownerPassword: pw, licenseActivated };
+    // nenhuma metade mudou → credencial gerada intacta, idêntica ao caminho pago.
   }
   return { apiKey, mcpToken, ownerEmail: email, ownerPassword: pw, licenseActivated };
 }
@@ -258,7 +273,7 @@ export async function provision({ token, name, workspaceId, dryRun = false, smok
     const n8n = await setupN8nInstance(`https://${host}`, slug, {
       emailWorkerUrl: process.env.LICENSE_WORKER_URL, emailWorkerSecret: process.env.LICENSE_WORKER_SECRET,
       ownerDomain: process.env.N8N_OWNER_EMAIL_DOMAIN, // ex: <SEU-DOMINIO> (mesmo domínio do email-worker)
-      ownerEmail, ownerPassword,
+      ownerEmail, ownerPassword, log,
     });
     log(`  ✓ n8n pronto: api-key + mcp-token${n8n.licenseActivated ? ' + license' : ''} (owner: ${n8n.ownerEmail})`);
     onPhase('setup', 'done');

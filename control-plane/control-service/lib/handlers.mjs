@@ -7,10 +7,15 @@ import { verifyUpdateToken, newProvisioningId } from './identity.mjs';
 import { checkProvisionLimit } from './limits.mjs';
 import { isFreeMode } from './free-mode.mjs';
 
-const isEmail = (s) => typeof s === 'string' && /\S+@\S+/.test(s);
+// Exige TLD separado por ponto. O e-mail escolhido no modo grátis vira o login do n8n, e o n8n valida
+// com `z.string().email()` (zod), que rejeita `a@b`, `joao@localhost` e `x@y.`. Sem essa exigência aqui
+// a primeira validação real aconteceria dentro do provisionamento, ~12 minutos depois do submit.
+// Deliberadamente NÃO é um validador RFC 5322 — só fecha a distância para o validador do n8n.
+const isEmail = (s) => typeof s === 'string' && /^[^\s@]+@[^\s@]+\.[A-Za-z]{2,}$/.test(s);
 
-// senha do owner n8n: 8+ caracteres, ao menos 1 maiúscula e 1 dígito (forma que o n8n aceita).
-export const isValidPassword = (s) => typeof s === 'string' && s.length >= 8 && /[A-Z]/.test(s) && /[0-9]/.test(s);
+// senha do owner n8n: 8 a 64 caracteres, ao menos 1 maiúscula e 1 dígito. Teto de 64 espelha o
+// MAX_LENGTH do password.schema do n8n (@n8n/api-types) — acima disso o PATCH /me/password é rejeitado.
+export const isValidPassword = (s) => typeof s === 'string' && s.length >= 8 && s.length <= 64 && /[A-Z]/.test(s) && /[0-9]/.test(s);
 
 // POST /api/webhook/hubla — ingestao event-driven (token + idempotencia + upsert)
 export async function handleHublaWebhook(pool, { token, idempotencyKey, body, expectedToken }) {
@@ -55,8 +60,10 @@ export async function handleProvisionStart(pool, input, deps) {
 
   let buyer = null;
   if (isFreeMode()) {
-    if (!isValidPassword(owner_password)) {
-      return { status: 400, body: { error: 'senha_invalida', regra: 'minimo 8 caracteres, 1 maiuscula e 1 digito' } };
+    // dry_run não provisiona nada e nunca chega na troca de identidade — exigir senha ali só quebraria
+    // o plano-only sem proteger coisa alguma.
+    if (!dry_run && !isValidPassword(owner_password)) {
+      return { status: 400, body: { error: 'senha_invalida', regra: 'de 8 a 64 caracteres, 1 maiuscula e 1 digito' } };
     }
   } else {
     buyer = await getBuyer(pool, email);
