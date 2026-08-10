@@ -24,6 +24,7 @@ OK  owner/setup → HTTP 200 {"data":{"createdAt":"2026-08-10T01:21:05.863Z","id
 OK  api-keys (antes da troca) → HTTP 200 {"data":{"updatedAt":"2026-08-10T01:21:15.434Z",...,"rawApiKey":"eyJhbGci...FQrM",...}}
 OK  PATCH /me (email + currentPassword) → HTTP 200 {"data":{...,"email":"cliente-real@example.com",...}}
 OK  PATCH /me (email sem currentPassword) → HTTP 200 {"data":{...,"email":"cliente-real@example.com",...}}
+    ↑ Este 200 é um no-op: o e-mail já estava no valor-alvo após a chamada anterior (com currentPassword). Não demonstra que o campo é opcional — a prova está no probe isolado (seção "Request shapes confirmados" abaixo).
 OK  PATCH /me/password → HTTP 200 {"data":{"success":true}}
 OK  GET /login (quem sou eu, depois) → HTTP 200 {"data":{...,"email":"cliente-real@example.com",...}}
 OK  POST /login (credenciais novas) → HTTP 200 {"data":{...,"email":"cliente-real@example.com",...}}

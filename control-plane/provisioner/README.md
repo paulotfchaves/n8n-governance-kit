@@ -22,9 +22,9 @@ RAILWAY_TOKEN=<token> node railway-provision.mjs --name "<Cliente>" --i-confirme
 ```
 
 - **RAILWAY_TOKEN**: consumido **in-flight** (env ou stdin), nunca persistido nem logado.
-- Saída: `{ n8n_url, n8n_token }`. Hoje `n8n_token` = `null` (stub) → o usuário gera a API key em
-  `<n8n_url>/settings/api` e cola em `.claude/settings.local.json` (ver `client-kit/install.sh`).
-  Mint automático da API key é item pendente, marcado `[VERIFY]` no código.
+- Saída: `{ n8n_url, n8n_token, n8n_mcp_token }`. A API key e o MCP token são mintados automaticamente
+  por `setupN8nInstance` durante o provisionamento (`railway-provision.mjs:130-133` — VALIDADO E2E 2026-08-10).
+  Nenhuma ação manual do usuário é necessária para gerar as chaves.
 - Falha no meio → **rollback** automático (deleta o projeto Railway, não deixa lixo na conta do leigo).
 
 ## Decisão pendente

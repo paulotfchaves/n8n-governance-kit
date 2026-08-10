@@ -16,7 +16,7 @@ import { randomBytes } from 'node:crypto';
 
 const GQL = 'https://backboard.railway.com/graphql/v2';
 const TEMPLATE_CODE = 'n8n-with-workers';
-const TEMPLATE_ID = 'f5053e64-b965-4cb5-bba6-cd4b49c6b04c'; // [VERIFY] template público n8n queue
+const TEMPLATE_ID = 'f5053e64-b965-4cb5-bba6-cd4b49c6b04c'; // VALIDADO E2E 2026-08-10 (provisionamento real)
 const NAME_MATCH = { primary: /^(primary|n8n)$/i, worker: /worker/i, postgres: /postgres/i, redis: /redis/i };
 
 const slugify = (s) => String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
@@ -200,7 +200,7 @@ export async function setupN8nInstance(n8nUrl, slug = 'loja', opts = {}) {
   return { apiKey, mcpToken, ownerEmail: email, ownerPassword: pw, licenseActivated };
 }
 
-// [VERIFY] serviceDomainCreate — domínio gerado pela Railway (xxx.up.railway.app), sem Cloudflare.
+// VALIDADO E2E 2026-08-10 (provisionamento real) — domínio gerado pela Railway (xxx.up.railway.app), sem Cloudflare.
 async function createRailwayDomain(token, projectId, environmentId, serviceId) {
   const d = await gql(token,
     `mutation($i:ServiceDomainCreateInput!){serviceDomainCreate(input:$i){domain}}`,
