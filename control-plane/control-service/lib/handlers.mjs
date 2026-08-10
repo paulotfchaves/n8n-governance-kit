@@ -49,17 +49,37 @@ export async function handleProvisionStart(pool, input, deps) {
   return { status: 202, body: { provision_id, status: 'requested' } };
 }
 
-// GET /api/status/:id — estado faseado do provisionamento (sem token)
+// GET /api/status/:id — estado faseado (sem token). Credencial gerada sai UMA vez, num claim atomico.
 export async function handleStatus(pool, provisionId) {
-  const r = await pool.query('SELECT id, state, phases, n8n_url, download_token, n8n_owner_email, n8n_owner_password FROM provisions WHERE id=$1', [provisionId]);
+  const r = await pool.query('SELECT id, state, phases, n8n_url, download_token FROM provisions WHERE id=$1', [provisionId]);
   if (!r.rowCount) return { status: 404, body: { error: 'provision_nao_encontrado' } };
   const row = r.rows[0];
+
+  // Claim atomico: so UMA chamada concorrente consegue a credencial. As demais recebem 0 linhas.
+  // Sem isso, duas chamadas simultaneas leem a senha antes de qualquer UPDATE, e a entrega unica
+  // deixa de servir como sinal de que alguem mais leu.
+  const c = await pool.query(
+    `WITH claimed AS (
+       SELECT n8n_owner_email AS email, n8n_owner_password AS password
+         FROM provisions
+        WHERE id=$1 AND n8n_owner_email IS NOT NULL
+        FOR UPDATE
+     ), wiped AS (
+       UPDATE provisions SET n8n_owner_email=NULL, n8n_owner_password=NULL, updated_at=now()
+        WHERE id=$1 AND n8n_owner_email IS NOT NULL
+       RETURNING id
+     )
+     SELECT email, password FROM claimed`,
+    [provisionId],
+  );
+  const owner = c.rowCount ? { email: c.rows[0].email, password: c.rows[0].password } : null;
+
   return {
     status: 200,
     body: {
       id: row.id, state: row.state, phases: row.phases, n8n_url: row.n8n_url,
       download_url: row.download_token ? `/api/download/${row.download_token}` : null,
-      n8n_owner: row.n8n_owner_email ? { email: row.n8n_owner_email, password: row.n8n_owner_password } : null,
+      n8n_owner: owner,
     },
   };
 }

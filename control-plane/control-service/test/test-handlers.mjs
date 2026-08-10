@@ -40,6 +40,35 @@ await handleProvisionStart(null, { email: 'a@b.com', name: 'Loja X', railway_tok
 t('startBackground recebe buyer+projectName+railwayToken+workspace', started[0].buyer === WL && started[0].projectName === 'Loja X' && started[0].railwayToken === 'rwtok' && started[0].workspaceId === 'ws1');
 t('token Railway nao aparece na resposta', !JSON.stringify(r.body).includes('rwtok'));
 
+// --- handleStatus: claim atomico da credencial (pool falso, distingue por SQL) ---
+{
+  let row = {
+    id: 'p1', state: 'ready', phases: [], n8n_url: 'https://x.up.railway.app',
+    download_token: 'tok', n8n_owner_email: 'a@b.c', n8n_owner_password: 'A9segredo1z',
+  };
+  const pool = {
+    // Distingue as duas queries pelo SQL, nao pela ordem de chamada. O claim so devolve linha
+    // enquanto a credencial ainda estiver presente — depois disso simula 0 linhas, como o
+    // `WHERE ... AND n8n_owner_email IS NOT NULL` faria no Postgres real.
+    query: async (sql) => {
+      if (/UPDATE provisions SET n8n_owner_email=NULL/.test(sql)) {
+        if (row.n8n_owner_email === null) return { rowCount: 0, rows: [] };
+        const claimed = { email: row.n8n_owner_email, password: row.n8n_owner_password };
+        row = { ...row, n8n_owner_email: null, n8n_owner_password: null };
+        return { rowCount: 1, rows: [claimed] };
+      }
+      return { rowCount: 1, rows: [row] };
+    },
+  };
+
+  const first = await handleStatus(pool, 'p1');
+  t('1a leitura devolve a senha', first.body.n8n_owner?.password === 'A9segredo1z');
+
+  const second = await handleStatus(pool, 'p1');
+  t('2a leitura devolve n8n_owner null', second.body.n8n_owner === null);
+  t('2a leitura ainda devolve o resto', second.body.n8n_url === 'https://x.up.railway.app');
+}
+
 // --- INTEGRACAO (precisa de Postgres) ---
 const url = process.env.TEST_DATABASE_URL;
 if (url) {
