@@ -3,7 +3,9 @@
 **Data:** 2026-08-09
 **n8n testado:** `n8nio/n8n:latest` → `docker exec n8n-spike n8n --version` = **2.33.7**
 **Ambiente:** container Docker local (`n8n-spike`), sem tocar Railway.
-**Script:** `control-plane/provisioner/spike-owner-swap.mjs` (verbatim conforme o brief da Task 1)
+**Script:** `control-plane/provisioner/spike-owner-swap.mjs` — corrigido pós-review (rotação de cookie entre chamadas, rota `GET /rest/login` no lugar de `GET /rest/me`, e um bloco de veredito explícito com os 4 critérios do spike).
+
+**Nota:** o script foi corrigido após o review desta task — a versão original, verbatim conforme o brief, tinha um bug de não-rotação de cookie que produzia 3 falsos `FAIL`. A saída registrada abaixo em "O que rodou" já é da versão corrigida; ver `.superpowers/sdd/task-1-report.md` para o detalhe da correção.
 
 ## Veredito
 
@@ -11,40 +13,40 @@
 
 Há uma ressalva importante de design (não bloqueia o plano, mas afeta a assinatura de `swapOwnerIdentity` na Task 6): **o n8n rotaciona o cookie de sessão (`n8n-auth`) a cada mutação bem-sucedida em `/rest/me` ou `/rest/me/password`** — o JWT tem um claim `hash` derivado dos dados do usuário, e qualquer PATCH em `/me` muda esse hash e invalida cookies anteriores. Isso significa que a troca de e-mail e a troca de senha **não podem reusar o mesmo cookie estático**: cada chamada precisa capturar o `Set-Cookie` da resposta anterior e usá-lo na próxima.
 
-## O que rodou — saída bruta do script literal
+## O que rodou — saída da versão corrigida do script (pós-review)
 
-Rodando `node control-plane/provisioner/spike-owner-swap.mjs http://localhost:5678` exatamente como especificado no brief (reusando o cookie único capturado em `owner/setup` para todas as chamadas subsequentes, sem rotacionar):
+O script original (o "verbatim conforme o brief" citado acima) tinha um bug: capturava o `Set-Cookie` rotacionado de cada resposta em `rest()`, mas o chamador nunca reatribuía esse valor às chamadas seguintes — todas reusavam o cookie estático de `owner/setup`. Isso produzia 3 falsos `FAIL` (diagnóstico completo na seção "Investigação do porquê" abaixo). O script foi corrigido: rotação de cookie explícita entre chamadas, `GET /rest/login` no lugar da rota inexistente `GET /rest/me`, e um bloco de veredito explícito para os 4 critérios do spike.
+
+Rodando `node control-plane/provisioner/spike-owner-swap.mjs http://localhost:5678` (versão corrigida) contra um container Docker `n8n-spike` novo (`n8nio/n8n`, versão confirmada `2.33.7` via `docker exec n8n-spike n8n --version`):
 
 ```
-OK  owner/setup → HTTP 200 {"data":{... "email":"alias-abc123@example.invalid" ...}}
-OK  api-keys (antes da troca) → HTTP 200 {"data":{... "rawApiKey":"eyJhbGci...f1C0" ...}}
-OK  PATCH /me (email + currentPassword) → HTTP 200 {"data":{... "email":"cliente-real@example.com" ...}}
-FAIL PATCH /me (email sem currentPassword) → HTTP 401 {"status":"error","message":"Unauthorized"}
-FAIL PATCH /me/password → HTTP 401 {"status":"error","message":"Unauthorized"}
-FAIL GET /me (depois) → HTTP 404 {}
-FAIL POST /login (credenciais novas) → HTTP 401 {"code":401,"message":"Wrong username or password. Do you have caps lock on?"}
+OK  owner/setup → HTTP 200 {"data":{"createdAt":"2026-08-10T01:21:05.863Z","id":"1d759ca0-3dca-4294-9395-df118917a39f","email":"alias-abc123@example.invalid",...}}
+OK  api-keys (antes da troca) → HTTP 200 {"data":{"updatedAt":"2026-08-10T01:21:15.434Z",...,"rawApiKey":"eyJhbGci...FQrM",...}}
+OK  PATCH /me (email + currentPassword) → HTTP 200 {"data":{...,"email":"cliente-real@example.com",...}}
+OK  PATCH /me (email sem currentPassword) → HTTP 200 {"data":{...,"email":"cliente-real@example.com",...}}
+OK  PATCH /me/password → HTTP 200 {"data":{"success":true}}
+OK  GET /login (quem sou eu, depois) → HTTP 200 {"data":{...,"email":"cliente-real@example.com",...}}
+OK  POST /login (credenciais novas) → HTTP 200 {"data":{...,"email":"cliente-real@example.com",...}}
 OK  api-key sobreviveu → HTTP 200
 ```
 
-Resumo estruturado completo (JSON):
+(Corpos truncados a 300 caracteres — isso é o próprio script fazendo `JSON.stringify(r.j).slice(0, 300)` no `rec()`, não uma edição deste documento.)
 
-```json
-[
-  { "name": "owner/setup", "status": 200, "ok": true },
-  { "name": "api-keys (antes da troca)", "status": 200, "ok": true },
-  { "name": "PATCH /me (email + currentPassword)", "status": 200, "ok": true },
-  { "name": "PATCH /me (email sem currentPassword)", "status": 401, "ok": false,
-    "body": { "status": "error", "message": "Unauthorized" } },
-  { "name": "PATCH /me/password", "status": 401, "ok": false,
-    "body": { "status": "error", "message": "Unauthorized" } },
-  { "name": "GET /me (depois)", "status": 404, "ok": false, "body": {} },
-  { "name": "POST /login (credenciais novas)", "status": 401, "ok": false,
-    "body": { "code": 401, "message": "Wrong username or password. Do you have caps lock on?" } },
-  { "name": "api-key pos-troca", "status": 200, "ok": true }
-]
+Veredito impresso pelo próprio script:
+
+```
+--- VEREDITO ---
+✅ troca de e-mail retorna 2xx
+✅ troca de senha retorna 2xx
+✅ login com e-mail e senha NOVOS retorna 2xx
+✅ API key mintada ANTES da troca ainda autentica em /api/v1/workflows
+
+🎉 VIÁVEL — os 4 critérios passaram
 ```
 
-À primeira vista isso parece **INVIÁVEL**: só a troca de e-mail (com `currentPassword`) retornou 2xx; a troca de senha, o "quem sou eu" e o login com credenciais novas falharam. Mas os 3 critérios do brief para "seguir o plano" além da troca de e-mail não bateram **por causa de um detalhe do script literal**, não por limitação da API — ver investigação abaixo.
+`process.exit(0)`. Os 4 critérios do spike passam. O script também imprime um `--- RESUMO ---` com o JSON estruturado completo e sem truncamento (inclui as listas completas de `globalScopes` de cada usuário, ~700 linhas) — **omitido aqui por tamanho**; rodar o script reproduz esse dump.
+
+Os `FAIL`s da execução anterior (troca de senha 401, `GET /me` 404, login novo 401) eram artefato do bug de cookie do script — não limitação da API. A investigação abaixo, feita com `curl -v` manual contra o mesmo container durante o review, foi o que revelou a causa raiz e orientou a correção.
 
 ## Investigação do porquê (root cause dos FAILs)
 
@@ -125,5 +127,5 @@ Isso é uma nota de design para quem implementar a Task 6 — não um bloqueio �
 
 ## Arquivos
 
-- `control-plane/provisioner/spike-owner-swap.mjs` — script do spike, verbatim conforme o brief.
+- `control-plane/provisioner/spike-owner-swap.mjs` — script do spike, corrigido pós-review (rotação de cookie, rota `GET /rest/login`, veredito explícito). Ver `.superpowers/sdd/task-1-report.md`.
 - Este arquivo.
