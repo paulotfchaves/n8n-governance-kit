@@ -218,7 +218,9 @@ echo ""
 SCAN3_ERROR=""
 GITLOG_OUT=$(mktemp); GITLOG_ERR=$(mktemp)
 GITLOG_EXIT=0
-git log --all -p 2>"$GITLOG_ERR" > "$GITLOG_OUT" || GITLOG_EXIT=$?
+# Exclui o próprio gate do diff do histórico: ele carrega as marcas como padrões
+# de busca (não como dado vazado), igual às varreduras 1 e 2 já fazem no estado atual.
+git log --all -p -- . ':(exclude)scripts/secret-gate.sh' 2>"$GITLOG_ERR" > "$GITLOG_OUT" || GITLOG_EXIT=$?
 GITLOG_STDERR=$(cat "$GITLOG_ERR"); rm -f "$GITLOG_ERR"
 
 if [ $GITLOG_EXIT -ne 0 ]; then
