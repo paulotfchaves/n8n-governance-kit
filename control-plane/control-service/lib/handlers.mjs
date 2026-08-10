@@ -9,6 +9,9 @@ import { isFreeMode } from './free-mode.mjs';
 
 const isEmail = (s) => typeof s === 'string' && /\S+@\S+/.test(s);
 
+// senha do owner n8n: 8+ caracteres, ao menos 1 maiúscula e 1 dígito (forma que o n8n aceita).
+export const isValidPassword = (s) => typeof s === 'string' && s.length >= 8 && /[A-Z]/.test(s) && /[0-9]/.test(s);
+
 // POST /api/webhook/hubla — ingestao event-driven (token + idempotencia + upsert)
 export async function handleHublaWebhook(pool, { token, idempotencyKey, body, expectedToken }) {
   if (!verifyHublaToken(token, expectedToken)) return { status: 401, body: { error: 'token_invalido' } };
@@ -44,14 +47,18 @@ export async function handleSolicitar(pool, { request_ip, email, project_name, u
 // usuário). REQUIRE_PURCHASE=1 volta o gate. Token Railway NUNCA persiste — fica na closure do
 // startBackground (provision-job).
 export async function handleProvisionStart(pool, input, deps) {
-  const { email, name, railway_token, workspace_id, dry_run } = input;
+  const { email, name, railway_token, workspace_id, dry_run, owner_password } = input;
   const { startBackground, getBuyer = getBuyerByEmail, checkLimit = checkProvisionLimit } = deps;
   if (!name) return { status: 400, body: { error: 'faltam_campos', need: ['name', 'railway_token'] } };
   if (!dry_run && !railway_token) return { status: 400, body: { error: 'faltam_campos', need: ['railway_token'] } };
   if (!isEmail(email)) return { status: 400, body: { error: 'email_invalido' } };
 
   let buyer = null;
-  if (!isFreeMode()) {
+  if (isFreeMode()) {
+    if (!isValidPassword(owner_password)) {
+      return { status: 400, body: { error: 'senha_invalida', regra: 'minimo 8 caracteres, 1 maiuscula e 1 digito' } };
+    }
+  } else {
     buyer = await getBuyer(pool, email);
     if (!buyer || buyer.status !== 'whitelisted') {
       return { status: 403, body: { error: 'nao_autorizado', reason: buyer ? `nao_elegivel_${buyer.status}` : 'nao_assinante' } };
@@ -63,6 +70,8 @@ export async function handleProvisionStart(pool, input, deps) {
   const provision_id = startBackground({
     buyer, projectName: name, railwayToken: railway_token,
     workspaceId: workspace_id, dryRun: dry_run,
+    ownerEmail: isFreeMode() ? email : null,
+    ownerPassword: isFreeMode() ? owner_password : null,
   });
   return { status: 202, body: { provision_id, status: 'requested' } };
 }

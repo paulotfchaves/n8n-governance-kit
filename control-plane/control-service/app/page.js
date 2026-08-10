@@ -198,7 +198,7 @@ function Stepper({ phases }) {
 
 export default function Home() {
   const [screen, setScreen] = useState('form');
-  const [form, setForm] = useState({ name: '', email: '', token: '', ws: '' });
+  const [form, setForm] = useState({ name: '', email: '', token: '', ws: '', pw: '' });
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const [provId, setProvId] = useState(null);
@@ -210,14 +210,14 @@ export default function Home() {
 
   async function submit() {
     setErr('');
-    if (!form.name || !form.email || !form.token) { setErr('Preencha projeto, email e token.'); return; }
+    if (!form.name || !form.email || !form.token || !form.pw) { setErr('Preencha projeto, email, senha e token.'); return; }
     setBusy(true);
     try {
       const g = await fetch('/api/solicitar', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: form.email, name: form.name }) });
       const gd = await g.json().catch(() => ({}));
       if (g.status === 403) { setErr(gd.reason === 'nao_assinante' ? 'Este email não consta como comprador na hub.la.' : 'Não autorizado.'); setBusy(false); return; }
       if (!g.ok) { setErr('Erro: ' + (gd.error || g.status)); setBusy(false); return; }
-      const p = await fetch('/api/provision', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: form.email, name: form.name, railway_token: form.token, workspace_id: form.ws || undefined }) });
+      const p = await fetch('/api/provision', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: form.email, name: form.name, railway_token: form.token, workspace_id: form.ws || undefined, owner_password: form.pw }) });
       const pd = await p.json().catch(() => ({}));
       if (p.status !== 202) { setErr('Erro: ' + (pd.error || p.status)); setBusy(false); return; }
       setProvId(pd.provision_id);
@@ -288,7 +288,8 @@ export default function Home() {
               <h2 className="ptitle">Crie sua equipe</h2>
               <p className="psub">Três campos. O resto a equipe invisível resolve por você.</p>
               <Field label="Nome do projeto" value={form.name} onChange={set('name')} placeholder="ex: Minha Loja" />
-              <Field label="Email de compra" type="email" value={form.email} onChange={set('email')} placeholder="o email que você usou na hub.la" />
+              <Field label="Seu email" type="email" value={form.email} onChange={set('email')} placeholder="será o login do seu n8n" />
+              <Field label="Senha do administrador do seu n8n" type="password" value={form.pw} onChange={set('pw')} placeholder="mínimo 8 caracteres, 1 maiúscula e 1 número" hint="Você vai entrar no n8n com este email e esta senha. Guarde: esta instância não envia email de recuperação." />
               <Field label="Railway Account Token" type="password" value={form.token} onChange={set('token')} placeholder="cole o Account Token" hint="A gente usa só pra criar seu n8n. Não compartilhe com mais ninguém." />
               <div className="help-row">
                 <button type="button" className="help-btn" onClick={() => setGuide(true)}>
@@ -354,12 +355,18 @@ export default function Home() {
                     <code className="cv">{status.n8n_owner.email}</code>
                     <Copy value={status.n8n_owner.email} />
                   </div>
-                  <div className="cred-row">
-                    <span className="ck">Senha</span>
-                    <code className="cv">{status.n8n_owner.password}</code>
-                    <Copy value={status.n8n_owner.password} />
-                  </div>
-                  <p className="creds-tip">Guarde agora — mostramos só aqui. Você só precisa disso pra entrar no n8n pelo navegador. Se preferir, troque a senha (e o email) dentro do n8n em <b>Settings → Users</b>.</p>
+                  {status.n8n_owner.password && (
+                    <div className="cred-row">
+                      <span className="ck">Senha</span>
+                      <code className="cv">{status.n8n_owner.password}</code>
+                      <Copy value={status.n8n_owner.password} />
+                    </div>
+                  )}
+                  <p className="creds-tip">
+                    {status.n8n_owner.password
+                      ? <>Guarde agora — mostramos só aqui. Você só precisa disso pra entrar no n8n pelo navegador. Se preferir, troque a senha (e o email) dentro do n8n em <b>Settings → Users</b>.</>
+                      : 'Entre no n8n com o email e a senha que você escolheu no formulário.'}
+                  </p>
                 </div>
               )}
               {status?.download_url && (

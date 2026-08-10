@@ -19,7 +19,7 @@ delete process.env.REQUIRE_PURCHASE;
   let started = null;
   const res = await handleProvisionStart(
     {},
-    { email: 'qualquer@pessoa.com', name: 'Loja Teste', railway_token: 'tok' },
+    { email: 'qualquer@pessoa.com', name: 'Loja Teste', railway_token: 'tok', owner_password: 'Escolhida99' },
     { startBackground: (a) => { started = a; return 'prov-1'; } },
   );
   t('modo grátis aceita sem comprador', res.status === 202);
@@ -31,7 +31,7 @@ delete process.env.REQUIRE_PURCHASE;
 {
   const res = await handleProvisionStart(
     {},
-    { email: 'sem-ip@pessoa.com', name: 'Loja Sem IP', railway_token: 'tok' },
+    { email: 'sem-ip@pessoa.com', name: 'Loja Sem IP', railway_token: 'tok', owner_password: 'Escolhida99' },
     { startBackground: () => 'prov-2' },
   );
   t('modo grátis funciona mesmo sem IP reconhecível', res.status === 202);

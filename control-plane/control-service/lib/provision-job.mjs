@@ -17,7 +17,7 @@ const slugify = (s) => String(s || 'cliente').toLowerCase().normalize('NFD')
   .replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '').slice(0, 40) || 'cliente';
 
 // Dispara o job, retorna o provisionId imediatamente. O trabalho continua async (Railway = processo vivo).
-export function startProvisionJob(pool, { buyer, projectName, railwayToken, workspaceId, dryRun = false, smokeTested = false }) {
+export function startProvisionJob(pool, { buyer, projectName, railwayToken, workspaceId, dryRun = false, smokeTested = false, ownerEmail = null, ownerPassword = null }) {
   const provisionId = newProvisioningId();
   const slug = slugify(projectName);
 
@@ -31,7 +31,7 @@ export function startProvisionJob(pool, { buyer, projectName, railwayToken, work
   };
 
   runProvision(
-    { buyer, projectName, railwayToken, workspaceId, masterSecret: process.env.MASTER_SECRET, dryRun, smokeTested: smokeTested || process.env.SMOKE_TESTED === '1' },
+    { buyer, projectName, railwayToken, workspaceId, masterSecret: process.env.MASTER_SECRET, dryRun, smokeTested: smokeTested || process.env.SMOKE_TESTED === '1', ownerEmail, ownerPassword },
     { provision: realProvision, buildKitZip, persistProvision, clientKitDir: CLIENT_KIT_DIR, buildRoot: BUILD_ROOT, provisionId, provisioningId: buyer?.provisioning_id },
   ).then(async (result) => {
     if (result?.dryRun) return;

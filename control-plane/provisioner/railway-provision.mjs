@@ -122,6 +122,21 @@ export function licensePhaseStatus(licenseActivated) {
   return licenseActivated ? 'done' : 'skipped';
 }
 
+// Troca a identidade do owner para o que o usuário escolheu. Roda DEPOIS da licença — o registro
+// e a captura da chave dependem do alias no domínio do operador.
+// Confirmado contra n8n 2.33.7 — ver docs/research/2026-08-09-n8n-owner-swap-spike.md.
+// CRÍTICO: o n8n ROTACIONA o cookie n8n-auth a cada mutação bem-sucedida em /me (o JWT carrega um
+// claim derivado do usuário). Reusar o cookie original na segunda chamada devolve 401. `n8nRest` já
+// extrai o Set-Cookie da resposta — basta usar o cookie devolvido.
+async function swapOwnerIdentity(n8nUrl, cookie, { currentPassword, newEmail, newPassword }) {
+  const p = await n8nRest('PATCH', '/me', n8nUrl, { email: newEmail, firstName: 'Admin', lastName: 'Loja', currentPassword }, cookie);
+  if (!p.ok) throw new Error('troca de email falhou: HTTP ' + p.status);
+  const rotated = p.cookie || cookie;
+  const s = await n8nRest('PATCH', '/me/password', n8nUrl, { currentPassword, newPassword }, rotated);
+  if (!s.ok) throw new Error('troca de senha falhou: HTTP ' + s.status);
+  return { cookie: s.cookie || rotated };
+}
+
 async function setupN8nInstance(n8nUrl, slug = 'loja', opts = {}) {
   const pw = 'A9' + randomBytes(12).toString('base64').replace(/[^A-Za-z0-9]/g, '').slice(0, 14) + 'z';
   // email no APEX do domínio (o catch-all do Email Routing pega *@dominio, não *@sub.dominio).
@@ -149,6 +164,11 @@ async function setupN8nInstance(n8nUrl, slug = 'loja', opts = {}) {
       if (key) licenseActivated = (await n8nRest('POST', '/license/activate', n8nUrl, { activationKey: key }, cookie)).ok;
     }
   } catch { /* licença é non-fatal */ }
+  // Identidade final: se o usuário escolheu e-mail e senha, troca e não devolve senha nenhuma.
+  if (opts.ownerEmail && opts.ownerPassword) {
+    await swapOwnerIdentity(n8nUrl, cookie, { currentPassword: pw, newEmail: opts.ownerEmail, newPassword: opts.ownerPassword });
+    return { apiKey, mcpToken, ownerEmail: opts.ownerEmail, ownerPassword: null, licenseActivated };
+  }
   return { apiKey, mcpToken, ownerEmail: email, ownerPassword: pw, licenseActivated };
 }
 
@@ -190,7 +210,7 @@ async function waitForN8n(url, { tries = 48, waitMs = 5000, initialMs = 10000, l
   throw new Error('n8n nao ficou pronto (/healthz) apos o redeploy de env');
 }
 
-export async function provision({ token, name, workspaceId, dryRun = false, smokeTested = false, log = console.log, onPhase = () => {} }) {
+export async function provision({ token, name, workspaceId, dryRun = false, smokeTested = false, ownerEmail = null, ownerPassword = null, log = console.log, onPhase = () => {} }) {
   if (!name) throw new Error('--name obrigatório');
   if (!dryRun && !token) throw new Error('RAILWAY_TOKEN obrigatório (via env RAILWAY_TOKEN ou stdin)');
   const slug = slugify(name);
@@ -238,6 +258,7 @@ export async function provision({ token, name, workspaceId, dryRun = false, smok
     const n8n = await setupN8nInstance(`https://${host}`, slug, {
       emailWorkerUrl: process.env.LICENSE_WORKER_URL, emailWorkerSecret: process.env.LICENSE_WORKER_SECRET,
       ownerDomain: process.env.N8N_OWNER_EMAIL_DOMAIN, // ex: <SEU-DOMINIO> (mesmo domínio do email-worker)
+      ownerEmail, ownerPassword,
     });
     log(`  ✓ n8n pronto: api-key + mcp-token${n8n.licenseActivated ? ' + license' : ''} (owner: ${n8n.ownerEmail})`);
     onPhase('setup', 'done');

@@ -10,7 +10,7 @@ export async function POST(req) {
   const pool = getPool();
   const res = await handleProvisionStart(
     pool,
-    { email: body.email, name: body.name, railway_token: body.railway_token, workspace_id: body.workspace_id, dry_run: body.dry_run },
+    { email: body.email, name: body.name, railway_token: body.railway_token, workspace_id: body.workspace_id, dry_run: body.dry_run, owner_password: body.owner_password },
     { startBackground: (args) => startProvisionJob(pool, args) },
   );
   return Response.json(res.body, { status: res.status });

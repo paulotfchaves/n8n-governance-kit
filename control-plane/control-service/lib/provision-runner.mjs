@@ -9,6 +9,7 @@ export async function runProvision(args, deps) {
     buyer = null, projectName, railwayToken, workspaceId,
     masterSecret, kitVersion = 'v1', dryRun = false, smokeTested = false,
     controlUrl = process.env.CONTROL_URL || null,
+    ownerEmail = null, ownerPassword = null,
   } = args;
   const {
     provision, buildKitZip, persistProvision = async () => {},
@@ -36,7 +37,7 @@ export async function runProvision(args, deps) {
 
   let r;
   try {
-    r = await provision({ token: railwayToken, name: projectName, workspaceId, dryRun, smokeTested, onPhase, log: () => {} });
+    r = await provision({ token: railwayToken, name: projectName, workspaceId, dryRun, smokeTested, ownerEmail, ownerPassword, onPhase, log: () => {} });
   } catch (err) {
     markPhase(state, state.current_phase || 'infra', 'error', err.message);
     await persist();
