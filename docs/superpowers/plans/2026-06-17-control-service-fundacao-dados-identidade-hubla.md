@@ -974,7 +974,7 @@ git commit -m "feat(control-service): registro de solicitacoes (IP) + limite men
 ## Próximos planos (ordem)
 
 1. **Plano 2 — Engine de provisão faseada:** `onPhase` aditivo em `railway-provision.mjs` + identity baking em `kit-builder.mjs` + `provision-runner.mjs` (orquestra fases → persiste em `provisions`).
-2. **Plano 3 — App Next.js + rotas:** scaffold Next.js no `control-service`, route handlers consumindo as libs (`/api/webhook/hubla`, `/api/solicitar`, `/api/provision`, `/api/status/:id`, `/api/download/:token`), deploy Railway em `<control>.<SEU-DOMINIO>`.
+2. **Plano 3 — App Next.js + rotas:** scaffold Next.js no `control-service`, route handlers consumindo as libs (`/api/webhook/hubla`, `/api/solicitar`, `/api/provision`, `/api/status/:id`, `/api/download/:token`), deploy Railway em `<SEU-DOMINIO>`.
 3. **Plano 4 — Painel:** UI Next.js (form → stepper faseado → download `equipe_invisivel_{slug}.zip`), visual do mockup.
 4. **Plano 5 — Governança do kit (Fase 2):** `preferencias.json` + gate duplo + `/configurar` · `credenciais/` · `/promover` · `/integrar-api` · portar `/n8n-backup|health|failures`.
 5. **Plano 6 — Update mensal (Fase 3):** `/api/atualizar` + `updates_registry` + `/atualizar-equipe`.

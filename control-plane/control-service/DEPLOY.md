@@ -1,4 +1,4 @@
-# Deploy do control-service (Railway → <control>.<SEU-DOMINIO>)
+# Deploy do control-service (Railway → <SEU-DOMINIO>)
 
 App Next.js (App Router). **Buildado via Dockerfile na raiz do repo** (`/Dockerfile`), porque o
 control-service importa `control-plane/provisioner` + `control-plane/onboarding` (build) e usa
@@ -15,7 +15,7 @@ control-service importa `control-plane/provisioner` + `control-plane/onboarding`
 | URL | `https://<seu-servico>.up.railway.app` |
 | Envs setados | `DATABASE_URL` (ref Postgres), `MASTER_SECRET`, `LICENSE_WORKER_URL`, `LICENSE_WORKER_SECRET` |
 
-**Falta (manual):** `HUBLA_WEBHOOK_TOKEN` (painel hub.la, passo 5), `N8N_OWNER_EMAIL_DOMAIN`, `SMOKE_TESTED=1` (só após smoke real), domínio custom `<control>.<SEU-DOMINIO>`, e o webhook na hub.la.
+**Falta (manual):** `HUBLA_WEBHOOK_TOKEN` (painel hub.la, passo 5), `N8N_OWNER_EMAIL_DOMAIN`, `SMOKE_TESTED=1` (só após smoke real), domínio custom `<SEU-DOMINIO>`, e o webhook na hub.la.
 
 Redeploy: `railway up --service control-service --detach` (da raiz do repo).
 
@@ -47,12 +47,12 @@ npm run migrate    # aplica migrations/001_init.sql (idempotente)
 
 ## 4. Domínio
 
-Aponte **`<control>.<SEU-DOMINIO>`** pro serviço (Railway → Settings → Networking → Custom Domain → criar CNAME no DNS).
+Aponte **`<SEU-DOMINIO>`** pro serviço (Railway → Settings → Networking → Custom Domain → criar CNAME no DNS).
 
 ## 5. Webhook da hub.la (Produto 1 — entrada)
 
 No painel do **produtor** na hub.la: **Integrações → Webhooks → Ativar** (gera o token → cole em `HUBLA_WEBHOOK_TOKEN`), depois **Adicionar regra**:
-- **URL:** `https://<control>.<SEU-DOMINIO>/api/webhook/hubla`
+- **URL:** `https://<SEU-DOMINIO>/api/webhook/hubla`
 - **Eventos:** `customer.member_added`, `customer.member_removed` (essenciais) + `invoice.payment_succeeded`, `subscription.deactivated`, `invoice.refunded`, `invoice.payment_failed`.
 - Confirme que a regra está em **v2.0.0**.
 - ⚠️ Pegue a **lista de IPs** da hub.la no suporte se quiser allowlist no proxy (opcional — o `x-hubla-token` já autentica).
@@ -60,7 +60,7 @@ No painel do **produtor** na hub.la: **Integrações → Webhooks → Ativar** (
 ## 6. Smoke E2E (validação só conta E2E real)
 
 1. **Webhook:** faça uma compra de teste na hub.la → confirme um `buyers` com `status=whitelisted` (capture os valores reais de `type`/`status` do 1º evento).
-2. **Painel:** abra `<control>.<SEU-DOMINIO>`, preencha email (do teste) + nome + Railway Account Token de teste → acompanhe o stepper → baixe o kit.
+2. **Painel:** abra `<SEU-DOMINIO>`, preencha email (do teste) + nome + Railway Account Token de teste → acompanhe o stepper → baixe o kit.
 3. **Update:** `node publish-update.mjs --version 2026-07 --changelog "teste"` → no kit, `/atualizar-equipe` → confirme que recebe o manifesto.
 4. Só então defina `SMOKE_TESTED=1` pra liberar provisões reais.
 

@@ -30,7 +30,7 @@ Este spec fecha esses gaps mantendo as duas linhas vermelhas do produto:
 | # | Decisão | Escolha |
 |---|---------|---------|
 | D1 | Entrada hub.la → whitelist | **Webhook/postback hub.la** (event-driven; banco é a fonte de verdade — não há API REST pública de leitura) |
-| D2 | Stack do control-service + banco | **Railway + Postgres**; painel em **Next.js** (App Router, fullstack) em `<control>.<SEU-DOMINIO>` |
+| D2 | Stack do control-service + banco | **Railway + Postgres**; painel em **Next.js** (App Router, fullstack) em `<SEU-DOMINIO>` |
 | D3 | Mecanismo de update mensal | **Manifesto versionado + import local governado** (kit aplica via n8n MCP no fluxo isolado; token Railway nunca sai da máquina do comprador) |
 | D4 | `preferencias.json` | **3 níveis de linguagem + campo de proatividade** |
 | D5 | Auth da rota `/atualizar` | **`provisioning_id` + `update_token` opaco** (derivado por HKDF de um master secret; banco não guarda segredo reversível) |
@@ -51,7 +51,7 @@ hub.la (compra aprovada)
    │  POST webhook v2  { type, version:"2.0.0", event:{...} }   header: x-hubla-token, x-hubla-idempotency
    ▼
 ┌─────────────────────────────────────────────────────────────────────────────┐
-│ CONTROL SERVICE — Next.js (App Router) @ <control>.<SEU-DOMINIO> · Railway │
+│ CONTROL SERVICE — Next.js (App Router) @ <SEU-DOMINIO> · Railway │
 │                                                                              │
 │  Rotas (app/api):                              Postgres (Railway):           │
 │   POST /api/webhook/hubla   ── valida token ──▶  buyers                       │
@@ -119,7 +119,7 @@ Destilados de `cliente-a` + `automacoes-n8n` (referência; NÃO modificar) e já
 
 ### 6.1 Control Service (Next.js fullstack + Postgres)
 
-**Decisão de stack:** uma única app **Next.js (App Router)** rodando como serviço Node de longa duração na Railway em `<control>.<SEU-DOMINIO>`. Route handlers (`app/api/**/route.ts`) implementam a API; importam as libs de provisão **já validadas** (`control-plane/provisioner/railway-provision.mjs`, `kit-builder.mjs`, `wire-kit.mjs`) **sem reescrevê-las**. Postgres acessado via `pg` (leve, sem ORM pesado; migrations = arquivos SQL versionados). A provisão de longa duração roda como task assíncrona in-process, persistindo o estado de fases no Postgres; o painel faz poll. _(Alternativa considerada: Next painel + NestJS API separados. Rejeitada para Fase 0-1 por adicionar um serviço sem ganho; caminho de escala = extrair um worker, como já comentado no `server.mjs` atual.)_
+**Decisão de stack:** uma única app **Next.js (App Router)** rodando como serviço Node de longa duração na Railway em `<SEU-DOMINIO>`. Route handlers (`app/api/**/route.ts`) implementam a API; importam as libs de provisão **já validadas** (`control-plane/provisioner/railway-provision.mjs`, `kit-builder.mjs`, `wire-kit.mjs`) **sem reescrevê-las**. Postgres acessado via `pg` (leve, sem ORM pesado; migrations = arquivos SQL versionados). A provisão de longa duração roda como task assíncrona in-process, persistindo o estado de fases no Postgres; o painel faz poll. _(Alternativa considerada: Next painel + NestJS API separados. Rejeitada para Fase 0-1 por adicionar um serviço sem ganho; caminho de escala = extrair um worker, como já comentado no `server.mjs` atual.)_
 
 **Rotas:**
 
@@ -219,7 +219,7 @@ Cada fase: `{name, status: pending|running|done|error, started_at, ended_at, err
 
 **Limites por plano (Fase 4):** const `PLAN_LIMITS = { default: null }` (null=ilimitado). No `/api/provision`: conta `provisions` do buyer no mês corrente; se `>= limite` → `429` + `gate_result=limite_excedido`. `/api/atualizar` é gated só por assinatura **ativa** (status do buyer), não por contagem.
 
-### 6.2 Frontend Panel (Next.js @ <control>.<SEU-DOMINIO>)
+### 6.2 Frontend Panel (Next.js @ <SEU-DOMINIO>)
 
 **Visual (do mockup aprovado):** tema escuro (card quase-preto sobre fundo gradiente lavanda/violeta), accent violeta (`#7c5cff`-ish), cantos arredondados, bordas sutis. **Stepper numerado** (círculos com número, conectados por linha; ativo preenchido em violeta) + card de conteúdo + navegação. Topbar com logo "Equipe Invisível".
 
@@ -240,7 +240,7 @@ Cada fase: `{name, status: pending|running|done|error, started_at, ended_at, err
 ### 6.3 Client-kit — identidade baked (kit-builder)
 
 `kit-builder.mjs` ganha 2 passos:
-- Grava `.equipe/identity.json`: `{ provisioning_id, email, plano, control_url: "https://<control>.<SEU-DOMINIO>", update_token, kit_version }`.
+- Grava `.equipe/identity.json`: `{ provisioning_id, email, plano, control_url: "https://<SEU-DOMINIO>", update_token, kit_version }`.
 - Grava `.equipe/version.json`: `{ kit_version, applied_updates: [] }`.
 - Zip nomeado `equipe_invisivel_{slug}.zip` (slug do nome do projeto). `/api/download` serve com esse `content-disposition`.
 - `.equipe/` entra no `.gitignore` do kit (identidade do comprador não vaza se ele versionar o kit).

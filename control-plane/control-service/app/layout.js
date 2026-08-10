@@ -1,9 +1,9 @@
 import './globals.css';
 
 export const metadata = {
-  title: 'Equipe Invisível — by the author',
+  title: 'Equipe Invisível',
   description: 'Provisione, em minutos, seu próprio n8n governado por uma equipe que você não vê.',
-  metadataBase: new URL('https://<control>.<SEU-DOMINIO>'),
+  metadataBase: new URL(process.env.CONTROL_URL || 'http://localhost:3000'),
   openGraph: {
     title: 'Equipe Invisível',
     description: 'Sua equipe invisível, no ar em minutos.',

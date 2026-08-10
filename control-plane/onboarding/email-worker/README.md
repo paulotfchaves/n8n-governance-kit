@@ -9,22 +9,21 @@ extrai a chave e guarda no KV. O provisionador faz poll em `/key` e ativa a lice
 
 O catch-all `*@<dominio>` **intercepta TODO email daquele domínio** e entrega ao Worker (que NÃO
 reencaminha). Então **dedique um domínio só pra captura** — um que você NÃO use para email real.
-Tendo `<SEU-DOMINIO>` e `<SEU-DOMINIO>`: guarde um pra marca/email e use o outro só aqui.
-(Recomendado: capturar em `<SEU-DOMINIO>`, manter `<SEU-DOMINIO>` livre.)
+Se você tiver mais de um domínio: guarde um pra marca/email e use o outro só aqui.
+(Recomendado: capturar em um domínio dedicado, manter o principal livre.)
 
 O domínio escolhido vai em **2 lugares**: o catch-all do Email Routing E a env `N8N_OWNER_EMAIL_DOMAIN`
 do provisionador (pra n8n criar o owner nesse domínio).
 
 ## ✅ Status (2026-06-17) — já feito (eu)
 
-Conta correta: **<CONTA-CLOUDFLARE>** (`<CF-ACCOUNT-ID>…`) — onde mora `<SEU-DOMINIO>`. (Deploy inicial foi
-por engano na conta <CONTA-CLOUDFLARE>; corrigido e a errada foi limpa.)
+Deploy na conta Cloudflare que hospeda o domínio de captura.
 
 - KV `equipe_invisivel_email_keys` (`4982f3dc…`) na conta certa, bindado no `wrangler.jsonc`.
 - Worker **deployado** com custom domain: **`https://ei-license.<SEU-DOMINIO>`** (vivo: auth→401/404 ok).
 - `READ_SECRET` setado; provisionador pronto em `control-plane/.env` (gitignored, 3 envs).
 
-**Pendente (só no dashboard, depende de você):** Email Routing já está **Enabled** em `<SEU-DOMINIO>`;
+**Pendente (só no dashboard, depende de você):** Email Routing já está **Enabled** no domínio de captura;
 falta a regra **catch-all** (aba *Routing rules*) → *Send to a Worker* → `equipe-invisivel-email-license`
 (agora aparece no dropdown, pois está na conta certa).
 
@@ -32,7 +31,6 @@ falta a regra **catch-all** (aba *Routing rules*) → *Send to a Worker* → `eq
 
 **0. Domínio no Cloudflare**
    - O domínio de captura precisa estar na sua conta Cloudflare (nameservers apontando pra CF).
-   - `<CONTA-GITHUB>` / conta `<CF-ACCOUNT-ID>`.
 
 **1. KV namespace**
 ```bash

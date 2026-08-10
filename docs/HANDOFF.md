@@ -1,10 +1,10 @@
 # Handoff — Equipe Invisível (2026-06-19)
 
 ## TL;DR
-Sistema **inteiro construído, deployado e vivo** na Railway (`<control>.<SEU-DOMINIO>`). Provisionamento real funciona ponta a ponta (n8n + licença + kit). **Sessão 2026-06-19:** redesign completo do painel (UI "obsidian" estilo poly-block) + logo + guia visual do token Railway + erros traduzidos pra leigo + credenciais do n8n na tela final — tudo commitado/pushado/**deployado live** (branch `feat/control-service-impl`, HEAD `d922c83`). Os 2 PRs seguem abertos (não-merged).
+Sistema **inteiro construído, deployado e vivo** na Railway (`<SEU-DOMINIO>`). Provisionamento real funciona ponta a ponta (n8n + licença + kit). **Sessão 2026-06-19:** redesign completo do painel (UI "obsidian" estilo poly-block) + logo + guia visual do token Railway + erros traduzidos pra leigo + credenciais do n8n na tela final — tudo commitado/pushado/**deployado live** (branch `feat/control-service-impl`, HEAD `d922c83`). Os 2 PRs seguem abertos (não-merged).
 
 ## O que é
-Provisiona, pra um usuário **leigo**, seu próprio n8n na Railway + entrega um **client-kit** governado pro Claude Code/Codex (agente `/n8n-ops`). 3 produtos: (1) kit + n8n auto-provisionado, (2) atualização mensal, (3) limite por assinatura. Domínio: `<control>.<SEU-DOMINIO>`. Entrada via webhook hub.la.
+Provisiona, pra um usuário **leigo**, seu próprio n8n na Railway + entrega um **client-kit** governado pro Claude Code/Codex (agente `/n8n-ops`). 3 produtos: (1) kit + n8n auto-provisionado, (2) atualização mensal, (3) limite por assinatura. Domínio: `<SEU-DOMINIO>`. Entrada via webhook hub.la.
 
 ## Estado por parte
 
@@ -22,7 +22,7 @@ Next.js 14 (App Router). Planos 1–4 + Produto 2:
 ## Deploy — VIVO
 - **Projeto Railway** `equipe-invisivel` (`<PROJECT-ID>`), workspace **<WORKSPACE>** (`<WORKSPACE-ID>-…`), env production (`<ENV-ID>-…`).
 - **Postgres** (`<DB-ID>-…`): schema migrado + **validado E2E** (todos os testes de integração verdes contra o Postgres real).
-- **App `control-service`** (`<SERVICE-ID>-…`): `https://<seu-servico>.up.railway.app` + custom **`<control>.<SEU-DOMINIO>`** (DNS OK).
+- **App `control-service`** (`<SERVICE-ID>-…`): `https://<seu-servico>.up.railway.app` + custom **`<SEU-DOMINIO>`** (DNS OK).
 - **Build via Dockerfile na RAIZ** (`/Dockerfile`) — NÃO Nixpacks: o control-service importa `control-plane/provisioner`+`onboarding` (build) e usa `client-kit/` (runtime), então o build context precisa do monorepo. `.railwayignore` sobe só `control-plane/`+`client-kit/`+`Dockerfile`. **Root Directory do serviço = vazio**.
 - **Envs setados:** `DATABASE_URL` (ref Postgres), `MASTER_SECRET` (NÃO mudar — invalida update_tokens), `LICENSE_WORKER_URL/SECRET`, `N8N_OWNER_EMAIL_DOMAIN=<SEU-DOMINIO>`, `SMOKE_TESTED=1`.
 - **Whitelist:** `<EMAIL-DO-OPERADOR>` inserido em `buyers` (status=whitelisted) pra smoke.
