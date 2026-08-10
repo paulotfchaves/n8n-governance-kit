@@ -19,7 +19,7 @@ try {
   const id = await recordRequest(pool, { request_ip: '1.2.3.4', email: 'a@b.com', project_name: 'Loja X', user_agent: 'jest', gate_result: 'authorized' });
   t('recordRequest devolve id numerico', Number.isInteger(id) && id > 0);
   const row = (await pool.query('SELECT * FROM provision_requests WHERE id=$1', [id])).rows[0];
-  t('request_ip gravado', row.request_ip === '1.2.3.4');
+  t('request_ip NAO gravado — IP fora da coleta mesmo se enviado (privacidade, Task 7)', row.request_ip === null);
   t('gate_result gravado', row.gate_result === 'authorized');
 
   // buyer + limites
