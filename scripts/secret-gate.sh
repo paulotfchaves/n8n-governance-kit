@@ -76,22 +76,21 @@ GREP_FILES() {
   stderr_content=$(cat "$tmperr")
   rm -f "$tmperr" "$tmpfiles"
 
-  # 3. Classificar resultado
-  # No macOS, "Permission denied" e outros erros de I/O produzem exit=1 (não ≥2).
-  # Portanto precisamos inspecionar stderr além do exit code.
-  if [ -n "$stderr_content" ] && echo "$stderr_content" | grep -qiE 'permission denied|no such file|input/output error|i/o error'; then
-    GREP_FILES_ERROR="erro de I/O durante grep: $stderr_content"
+  # 3. Classificar resultado — SINAL CONFIÁVEL É O STDERR, NÃO O EXIT CODE.
+  # `xargs -0 grep` devolve 123 quando o grep não acha nada (grep exit 1) — indistinguível
+  # de erro pelo código, e o comportamento diverge entre BSD (macOS) e GNU (Ubuntu/CI). Já um
+  # erro real de varredura (permission denied, no such file, I/O, regex inválido, grep ausente)
+  # SEMPRE escreve em stderr. Uma varredura limpa — com ou sem matches — tem stderr vazio.
+  # Portanto: stderr não-vazio ⇒ ERRO DE VARREDURA (o gate não conseguiu olhar tudo);
+  # stderr vazio ⇒ limpo, e os matches (se houver) já estão em stdout. Assim "erro nunca
+  # passa por limpo" continua valendo, sem falso-erro no exit 123 do xargs.
+  if [ -n "$stderr_content" ]; then
+    GREP_FILES_ERROR="erro de varredura (stderr não-vazio): $stderr_content"
     rm -f "$tmpout"
     return 0
   fi
 
-  if [ $grep_exit -ge 2 ]; then
-    GREP_FILES_ERROR="grep retornou exit $grep_exit: $stderr_content"
-    rm -f "$tmpout"
-    return 0
-  fi
-
-  # exit 0 (matches) ou exit 1 (sem matches, sem erro) — ambos OK
+  # stderr vazio: exit 0 (matches) ou 1/123 (sem matches) — todos OK
   GREP_FILES_RESULT=$(cat "$tmpout")
   rm -f "$tmpout"
   return 0
@@ -143,10 +142,9 @@ git ls-files -z | \
   grep -v '5511999999999\|5511955550000' > "$PHONE_OUT" || PHONE_EXIT=$?
 
 PHONE_STDERR=$(cat "$PHONE_ERR"); rm -f "$PHONE_ERR"
-if echo "$PHONE_STDERR" | grep -qiE 'permission denied|input/output error|i/o error'; then
-  SCAN1_ERRORS+=("varredura 1f (telefone): erro de I/O: $PHONE_STDERR")
-elif [ $PHONE_EXIT -ge 2 ]; then
-  SCAN1_ERRORS+=("varredura 1f (telefone): grep exit $PHONE_EXIT: $PHONE_STDERR")
+# Erro real emite stderr; xargs devolve 123 sem stderr quando grep não acha nada (portável).
+if [ -n "$PHONE_STDERR" ]; then
+  SCAN1_ERRORS+=("varredura 1f (telefone): erro de varredura (stderr): $PHONE_STDERR")
 else
   HITS_PHONE=$(cat "$PHONE_OUT")
 fi
@@ -188,10 +186,9 @@ git ls-files -z | \
 
 SCAN2_STDERR=$(cat "$SCAN2_ERR"); rm -f "$SCAN2_ERR"
 SCAN2_ERROR=""
-if echo "$SCAN2_STDERR" | grep -qiE 'permission denied|input/output error|i/o error'; then
-  SCAN2_ERROR="erro de I/O: $SCAN2_STDERR"
-elif [ $SCAN2_EXIT -ge 2 ]; then
-  SCAN2_ERROR="grep exit $SCAN2_EXIT: $SCAN2_STDERR"
+# Erro real emite stderr; xargs devolve 123 sem stderr quando grep não acha nada (portável).
+if [ -n "$SCAN2_STDERR" ]; then
+  SCAN2_ERROR="erro de varredura (stderr): $SCAN2_STDERR"
 fi
 SCAN2_HITS=$(cat "$SCAN2_TMP"); rm -f "$SCAN2_TMP"
 
