@@ -242,12 +242,14 @@ export async function provision({ token, name, workspaceId, dryRun = false, smok
   if (!name) throw new Error('--name obrigatório');
   if (!dryRun && !token) throw new Error('RAILWAY_TOKEN obrigatório (via env RAILWAY_TOKEN ou stdin)');
   const slug = slugify(name);
-  log(`▶ Provisionando "${name}" (slug: ${slug})`);
+  // `name` é texto livre digitado pelo usuário — nunca vai ao log. O slug é nome de recurso Railway
+  // na conta do próprio usuário: diagnóstico legítimo, sem PII.
+  log(`▶ Provisionando (slug: ${slug})`);
 
   if (dryRun) {
     log('  [DRY-RUN] plano (nada será executado):');
     log('   1. resolveWorkspace(token)' + (workspaceId ? ` = ${workspaceId} (manual)` : ' (descobre do token)'));
-    log(`   2. projectCreate { name: "${name}" }`);
+    log(`   2. projectCreate { slug: "${slug}" }`);
     log(`   3. templateDeployV2 { code: "${TEMPLATE_CODE}" }  → n8n + worker + postgres + redis`);
     log('   4. poll deploy do primary até SUCCESS (≤12min)');
     log('   5. serviceDomainCreate(primary) → URL pública .up.railway.app');
@@ -288,7 +290,8 @@ export async function provision({ token, name, workspaceId, dryRun = false, smok
       ownerDomain: process.env.N8N_OWNER_EMAIL_DOMAIN, // ex: <SEU-DOMINIO> (mesmo domínio do email-worker)
       ownerEmail, ownerPassword, log,
     });
-    log(`  ✓ n8n pronto: api-key + mcp-token${n8n.licenseActivated ? ' + license' : ''} (owner: ${n8n.ownerEmail})`);
+    // owner e-mail NUNCA vai ao log — no modo grátis é o e-mail real do usuário.
+    log(`  ✓ n8n pronto: api-key + mcp-token${n8n.licenseActivated ? ' + license' : ''}`);
     onPhase('setup', 'done');
     onPhase('licenca', 'running');
     onPhase('licenca', licensePhaseStatus(n8n.licenseActivated));
