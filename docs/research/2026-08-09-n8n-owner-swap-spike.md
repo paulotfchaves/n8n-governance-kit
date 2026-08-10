@@ -5,7 +5,7 @@
 **Ambiente:** container Docker local (`n8n-spike`), sem tocar Railway.
 **Script:** `control-plane/provisioner/spike-owner-swap.mjs` — corrigido pós-review (rotação de cookie entre chamadas, rota `GET /rest/login` no lugar de `GET /rest/me`, e um bloco de veredito explícito com os 4 critérios do spike).
 
-**Nota:** o script foi corrigido após o review desta task — a versão original, verbatim conforme o brief, tinha um bug de não-rotação de cookie que produzia 3 falsos `FAIL`. A saída registrada abaixo em "O que rodou" já é da versão corrigida; ver `.superpowers/sdd/task-1-report.md` para o detalhe da correção.
+**Nota:** o script foi corrigido após o review desta task — a versão original, verbatim conforme o brief, tinha um bug de não-rotação de cookie que produzia 3 falsos `FAIL`. A saída registrada abaixo em "O que rodou" já é da versão corrigida; ver registro interno da sessão de execução para o detalhe da correção.
 
 ## Veredito
 
@@ -93,7 +93,7 @@ Content-Type: application/json
   "currentPassword": "<senha atual>"
 }
 ```
-→ `200 OK`. **`currentPassword` é obrigatório** — confirmado por um probe isolado (`control-plane/provisioner/probe-currentpassword-me.mjs`, ver `.superpowers/sdd/task-1-report.md` seção "Fix 2") que controlou as duas variáveis que os runs anteriores deste spike não isolavam: cookie sempre recém-rotacionado (nunca reusado de uma chamada antiga) e e-mail-alvo sempre genuinamente diferente do e-mail atual da conta (nunca um no-op). Com esses controles, `PATCH /rest/me` sem `currentPassword` retorna **`400 Bad Request`** com `{"code":400,"message":"Current password is required to change email"}` — reproduzido em 2 execuções independentes contra instâncias n8n 2.33.7 novas. (Nota: os runs anteriores deste spike registraram um `401` para essa variante, mas por causa de um cookie obsoleto, não da ausência do campo — ver investigação acima; o `400` medido pelo probe isolado é a evidência real do comportamento do campo.) A resposta bem-sucedida traz um **`Set-Cookie` novo** que precisa substituir o cookie anterior nas chamadas seguintes.
+→ `200 OK`. **`currentPassword` é obrigatório** — confirmado por um probe isolado (`control-plane/provisioner/probe-currentpassword-me.mjs`, ver registro interno da sessão de execução seção "Fix 2") que controlou as duas variáveis que os runs anteriores deste spike não isolavam: cookie sempre recém-rotacionado (nunca reusado de uma chamada antiga) e e-mail-alvo sempre genuinamente diferente do e-mail atual da conta (nunca um no-op). Com esses controles, `PATCH /rest/me` sem `currentPassword` retorna **`400 Bad Request`** com `{"code":400,"message":"Current password is required to change email"}` — reproduzido em 2 execuções independentes contra instâncias n8n 2.33.7 novas. (Nota: os runs anteriores deste spike registraram um `401` para essa variante, mas por causa de um cookie obsoleto, não da ausência do campo — ver investigação acima; o `400` medido pelo probe isolado é a evidência real do comportamento do campo.) A resposta bem-sucedida traz um **`Set-Cookie` novo** que precisa substituir o cookie anterior nas chamadas seguintes.
 
 **Troca de senha** — `PATCH /rest/me/password`
 ```
@@ -130,6 +130,6 @@ A assinatura proposta já **envia** `currentPassword` em `PATCH /rest/me` — a 
 
 ## Arquivos
 
-- `control-plane/provisioner/spike-owner-swap.mjs` — script do spike, corrigido pós-review (rotação de cookie, rota `GET /rest/login`, veredito explícito). Ver `.superpowers/sdd/task-1-report.md`.
-- `control-plane/provisioner/probe-currentpassword-me.mjs` — probe isolado pós-re-review que resolve se `currentPassword` é obrigatório em `PATCH /rest/me`. Ver `.superpowers/sdd/task-1-report.md` seção "Fix 2".
+- `control-plane/provisioner/spike-owner-swap.mjs` — script do spike, corrigido pós-review (rotação de cookie, rota `GET /rest/login`, veredito explícito). Ver registro interno da sessão de execução.
+- `control-plane/provisioner/probe-currentpassword-me.mjs` — probe isolado pós-re-review que resolve se `currentPassword` é obrigatório em `PATCH /rest/me`. Ver registro interno da sessão de execução seção "Fix 2".
 - Este arquivo.

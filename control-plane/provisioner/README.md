@@ -1,8 +1,8 @@
 # provisioner — motor de provisionamento Railway (genérico)
 
-> Status: **esqueleto**. Base de reaproveitamento: `cliente-b/plataforma/genio/` (motor CLI por fases).
+> Status: **esqueleto**. Base de reaproveitamento: repo privado de referência (motor CLI por fases).
 
-## O que reaproveitar do cliente-b
+## O que reaproveitar do repo privado de referência
 
 | Manter (generalizar) | Cortar (específico do genio) |
 |----------------------|------------------------------|

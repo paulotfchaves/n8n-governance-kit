@@ -34,7 +34,8 @@ NÃO modificar nenhum deles.**
 
 ## Testes (rodar antes de commitar)
 
-```
+```bash
+npm install --prefix control-plane/control-service  # obrigatório no clone limpo
 npm test
 ```
 

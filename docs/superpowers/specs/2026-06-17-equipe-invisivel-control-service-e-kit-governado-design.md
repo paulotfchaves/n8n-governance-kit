@@ -202,7 +202,7 @@ CREATE TABLE updates_registry (
 - `provisioning_id` = ULID, gerado no provision; chave do `buyers`/kit.
 - `update_token` = `base64url(HKDF-SHA256(MASTER_SECRET, salt=provisioning_id, info="equipe-invisivel/update"))`. Opaco, vai no kit (`.equipe/identity.json`). O server **revalida derivando** — não guarda segredo reversível no banco. (Distinto do `x-hubla-token`, que é o segredo de entrada da hub.la.)
 
-**Máquina de fases (espelha `cliente-b/plataforma/genio/lib/provision-state.mjs`):**
+**Máquina de fases (espelha lógica de `provision-state.mjs` do repo privado de referência):**
 ```
 PHASES = ['solicitacao', 'infra', 'dominio', 'setup', 'licenca', 'kit', 'pronto']
 ```

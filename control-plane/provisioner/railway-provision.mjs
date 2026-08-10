@@ -1,5 +1,5 @@
 // railway-provision.mjs — provisiona n8n (queue: n8n + worker + postgres + redis) na conta
-// Railway DO LEIGO, a partir do token dele. Adaptado de cliente-b/plataforma (prova em produção),
+// Railway DO LEIGO, a partir do token dele. Adaptado de repo privado de referência (prova em produção),
 // generalizado: workspace descoberto do token (não hardcoded), domínio Railway gerado (sem Cloudflare),
 // sem Z-API/Nuvemshop.
 //
@@ -95,7 +95,7 @@ async function deleteProject(token, projectId) {
 
 // setup completo do n8n recém-provisionado — VALIDADO E2E (2026-06-17) contra n8n real.
 // owner-setup → API key (público) → MCP token (aud:mcp-server-api) → license community (registro +
-// ativação via email worker se configurado). Endpoints auditados do cliente-b.
+// ativação via email worker se configurado). Endpoints auditados do repo privado de referência.
 async function n8nRest(method, path, url, body, cookie) {
   const headers = { 'content-type': 'application/json' };
   if (cookie) headers.cookie = cookie;

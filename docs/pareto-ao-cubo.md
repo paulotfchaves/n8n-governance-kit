@@ -23,7 +23,7 @@ sofrido o build. Esse é o 0,8%.
 - KB destilada (~3 k linhas): Z-API, Nuvemshop, Correios, OpenAI + patterns prompt/hallucination/tool-design
 
 ### 🚀 20% — Impacto (~80%) → torna o produto INSTALÁVEL pelo leigo
-- Motor de provisionamento genérico (fases infra/env/dns/verify) — fonte: cliente-b
+- Motor de provisionamento genérico (fases infra/env/dns/verify) — fonte: repo privado de referência
 - IMPORT-SPEC + ID-remap (planta um starter sem IDs hardcoded)
 - MCP switching zero-secret (`.mcp.json` + envvars)
 - 6 skills n8n + tech-search + onboarding worker

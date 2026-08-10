@@ -19,15 +19,14 @@ sozinho. Ver `docs/pareto-ao-cubo.md` para o diagnóstico que define o escopo.
 
 ```
 control-plane/   → o que VOCÊ (operador) roda para provisionar o cliente
-  provisioner/       motor genérico Railway (n8n + postgres + redis)  — base: cliente-b
+  provisioner/       motor genérico Railway (n8n + postgres + redis)  — base: repo privado de referência
   onboarding/        kit-builder (monta o client-kit) + email-worker (captura license key); o
                      provision roda via control-service
   templates-catalog/ catálogo de starters; v1 = 1 golden (Isaque) + slot documentado
 
 client-kit/      → o que o LEIGO recebe no ambiente n8n provisionado dele
   .mcp.json          MCP n8n-native + n8n-api, zero-secret (envvars)
-  squads/n8n-ops/    agente Nova: gates de aprovação, backup, audit, rollback
-  squads/tech-search/ busca de tecnologia para integração de fluxos
+  .claude/           skills (6 skills n8n + tech-search), settings, commands, hooks
   knowledge/         KB destilada e SANITIZADA (APIs, patterns, platforms, pitfalls)
   rules/             governança de criação de fluxo (n8n-governance)
   memory/            18 regras-ouro empíricas, sanitizadas
@@ -41,6 +40,13 @@ _staging/        → scratch gitignored (não versiona segredo)
 > **0,8% produz 51%. O 0,8% é a cicatriz, não o cano.** — Curadoria > Volume.
 
 ---
+
+## Testes
+
+```bash
+npm install --prefix control-plane/control-service  # obrigatório no clone limpo — instala dependências do control-service
+npm test
+```
 
 ## Para quem forka e opera o próprio provisionador
 

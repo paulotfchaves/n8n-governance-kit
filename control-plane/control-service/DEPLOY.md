@@ -9,9 +9,9 @@ control-service importa `control-plane/provisioner` + `control-plane/onboarding`
 
 | Recurso | ID / valor |
 |---|---|
-| Projeto | `equipe-invisivel` · `<PROJECT-ID>` (workspace do operador) |
-| Postgres | serviço `Postgres` · `<DB-ID>-2397-4f2f-9c9f-ea9193c49427` (schema migrado + validado E2E) |
-| App | serviço `control-service` · `<SERVICE-ID>` · **rodando** |
+| Projeto | `equipe-invisivel` · `<ID-DO-PROJETO>` (workspace do operador) |
+| Postgres | serviço `Postgres` · `<ID-DO-SERVICO-POSTGRES>` (schema migrado + validado E2E) |
+| App | serviço `control-service` · `<ID-DO-SERVICO-APP>` · **rodando** |
 | URL | `https://<seu-servico>.up.railway.app` |
 | Envs setados | `DATABASE_URL` (ref Postgres), `MASTER_SECRET`, `LICENSE_WORKER_URL`, `LICENSE_WORKER_SECRET` |
 
@@ -36,6 +36,7 @@ Redeploy: `railway up --service control-service --detach` (da raiz do repo).
 | `N8N_OWNER_EMAIL_DOMAIN` | domínio do email-worker (ex: `<SEU-DOMINIO>`) — usado no owner-setup do n8n provisionado |
 | `LICENSE_WORKER_URL` / `LICENSE_WORKER_SECRET` | do Cloudflare email-worker (captura da license key) |
 | `SMOKE_TESTED` | **deixe ausente até validar** — o provision real é bloqueado sem smoke test (guard do `railway-provision.mjs`). Defina `1` só depois de um teste real contra uma conta Railway de teste. |
+| `REQUIRE_PURCHASE` | `1` = exige comprador cadastrado na tabela `buyers` (instância paga); ausente ou `0` = modo grátis, qualquer usuário pode provisionar sem gate de compra |
 
 ## 3. Migração do banco
 

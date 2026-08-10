@@ -603,7 +603,7 @@ learnings:
     subcategory: n8n
     severity: high
     status: validated
-    source_codebase: cliente-b
+    source_codebase: repo-privado-de-referencia
     validated_date: 2026-06-15
     description: |
       An executeWorkflow ("Call <sub-workflow>") node whose sub-workflow formats/sends
@@ -630,7 +630,7 @@ learnings:
     subcategory: n8n
     severity: medium
     status: validated
-    source_codebase: cliente-b
+    source_codebase: repo-privado-de-referencia
     validated_date: 2026-06-09
     description: |
       The free "Registered Community" license (unlocks folders, advanced debugging,
@@ -670,7 +670,7 @@ learnings:
     subcategory: n8n
     severity: high
     status: validated
-    source_codebase: cliente-b
+    source_codebase: repo-privado-de-referencia
     validated_date: 2026-06-09
     description: |
       n8n computes the instance base URL ONCE at process boot via getInstanceBaseUrl():
@@ -710,7 +710,7 @@ learnings:
     subcategory: n8n
     severity: high
     status: validated
-    source_codebase: cliente-b
+    source_codebase: repo-privado-de-referencia
     validated_date: 2026-06-09
     description: |
       The free "Registered Community" license (the one you request via
@@ -807,7 +807,7 @@ learnings:
     subcategory: n8n
     severity: high
     status: validated
-    source_codebase: cliente-b
+    source_codebase: repo-privado-de-referencia
     validated_date: 2026-06-12
     description: |
       An IF node (typeVersion 2.x, operator type=boolean/operation=true/singleValue=true) with a
@@ -868,7 +868,7 @@ learnings:
     subcategory: n8n
     severity: high
     status: validated
-    source_codebase: cliente-b
+    source_codebase: repo-privado-de-referencia
     validated_date: 2026-06-16
     description: |
       A langchain AI Agent tool backed by an executeWorkflow sub-workflow (e.g.
@@ -903,7 +903,7 @@ learnings:
     subcategory: n8n
     severity: high
     status: validated
-    source_codebase: cliente-b
+    source_codebase: repo-privado-de-referencia
     validated_date: 2026-06-16
     description: |
       In a langchain AI Agent, each tool (toolWorkflow sub-node) normally exposes its

@@ -31,7 +31,7 @@ function classifyError(raw) {
   return { msg: inner || 'Uma etapa não concluiu. Tente de novo ou fale com o suporte.', detail: inner !== s ? inner : '' };
 }
 const SUPORTE_WHATSAPP = '447729602404';
-const SUPORTE_EMAIL = '<EMAIL-DO-OPERADOR>';
+const SUPORTE_EMAIL = process.env.NEXT_PUBLIC_SUPPORT_EMAIL || '';
 const SUPORTE_HREF = SUPORTE_WHATSAPP
   ? `https://wa.me/${SUPORTE_WHATSAPP}?text=${encodeURIComponent('Oi! Travei pra pegar meu Railway Token na Equipe Invisível.')}`
   : `mailto:${SUPORTE_EMAIL}?subject=${encodeURIComponent('Ajuda — Railway Token')}`;

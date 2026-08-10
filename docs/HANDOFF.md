@@ -20,16 +20,16 @@ Next.js 14 (App Router). Planos 1–4 + Produto 2:
 - `publish-update.mjs` (CLI pra popular `updates_registry`).
 
 ## Deploy — VIVO
-- **Projeto Railway** `equipe-invisivel` (`<PROJECT-ID>`), workspace do operador (`<WORKSPACE-ID>-…`), env production (`<ENV-ID>-…`).
-- **Postgres** (`<DB-ID>-…`): schema migrado + **validado E2E** (todos os testes de integração verdes contra o Postgres real).
-- **App `control-service`** (`<SERVICE-ID>-…`): `https://<seu-servico>.up.railway.app` + custom **`<SEU-DOMINIO>`** (DNS OK).
+- **Projeto Railway** `equipe-invisivel` (`<ID-DO-PROJETO>`), workspace do operador (`<ID-DO-WORKSPACE>`), env production (`<ID-DO-ENV>`).
+- **Postgres** (`<ID-DO-SERVICO-POSTGRES>`): schema migrado + **validado E2E** (todos os testes de integração verdes contra o Postgres real).
+- **App `control-service`** (`<ID-DO-SERVICO-APP>`): `https://<seu-servico>.up.railway.app` + custom **`<SEU-DOMINIO>`** (DNS OK).
 - **Build via Dockerfile na RAIZ** (`/Dockerfile`) — NÃO Nixpacks: o control-service importa `control-plane/provisioner`+`onboarding` (build) e usa `client-kit/` (runtime), então o build context precisa do monorepo. `.railwayignore` sobe só `control-plane/`+`client-kit/`+`Dockerfile`. **Root Directory do serviço = vazio**.
 - **Envs setados:** `DATABASE_URL` (ref Postgres), `MASTER_SECRET` (NÃO mudar — invalida update_tokens), `LICENSE_WORKER_URL/SECRET`, `N8N_OWNER_EMAIL_DOMAIN=<SEU-DOMINIO>`, `SMOKE_TESTED=1`.
 - **Whitelist:** `<EMAIL-DO-OPERADOR>` inserido em `buyers` (status=whitelisted) pra smoke.
-- CLI Railway autenticada como **the operator** (`<EMAIL-DO-OPERADOR>`).
+- CLI Railway autenticada como **<EMAIL-DO-OPERADOR>**.
 
 ## Validação E2E (smoke real PASSOU)
-Provision real (conta cliente B, token de teste) → projeto Railway + n8n queue + domínio + env + owner/api-key/mcp-token + **`license_activated:true`** (email-worker capturou a chave). Projeto de teste já deletado. **2 bugs reais corrigidos:**
+Provision real (conta de teste do operador, token de teste) → projeto Railway + n8n queue + domínio + env + owner/api-key/mcp-token + **`license_activated:true`** (email-worker capturou a chave). Projeto de teste já deletado. **2 bugs reais corrigidos:**
 1. `setN8nEnv`: 10 `variableUpsert` (10 redeploys) → 1 `variableCollectionUpsert` (batch) — era "deployment rate limit exceeded".
 2. `owner-setup` HTTP 404: adicionado `waitForN8n` (poll `/healthz` 200×2) antes do owner-setup — o n8n estava no meio do restart pós env-redeploy.
 

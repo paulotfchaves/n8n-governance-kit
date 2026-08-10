@@ -1,5 +1,5 @@
 // email-worker — captura a license key do n8n por email (Cloudflare Email Routing → este Worker).
-// Reimplementação própria para Equipe Invisível (mecanismo auditado do cliente-b, código novo).
+// Reimplementação própria para Equipe Invisível (mecanismo auditado de repo privado de referência, código novo).
 // Fluxo: n8n manda email com a chave → catch-all do domínio roteia pra cá → extrai + guarda no KV.
 // O provisionador faz poll: GET /key?addr=<email> (header x-api-key).
 

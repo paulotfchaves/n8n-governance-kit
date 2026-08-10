@@ -10,8 +10,9 @@
     { "pattern": "ei-license.<SEU-DOMINIO>", "custom_domain": true }
   ],
   "kv_namespaces": [
-    // namespace dedicado (NÃO o do genio); título: equipe_invisivel_email_keys
-    { "binding": "email_license_keys", "id": "<KV-NAMESPACE-ID>" }
+    // namespace dedicado; título: equipe_invisivel_email_keys
+    // Crie seu KV: wrangler kv namespace create equipe_invisivel_email_keys  (cole o id gerado abaixo)
+    { "binding": "email_license_keys", "id": "<SEU-KV-ID>" }
   ]
   // READ_SECRET: wrangler secret put READ_SECRET   (o mesmo valor vai em LICENSE_WORKER_SECRET do provisionador)
   // Email Routing (dashboard Cloudflare, 1x no domínio de captura):

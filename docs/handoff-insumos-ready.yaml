@@ -56,16 +56,16 @@ handoff:
   build_backlog:
     - id: B1
       task: "Empacotar squad n8n-ops instalável (agente+regras+memory já sanitizados; falta config de instalação + slash registration sem AIOX)"
-      source: "client-kit/squads/n8n-ops/ (pronto) + cliente-b .mcp.json pattern"
+      source: "client-kit/squads/n8n-ops/ (pronto) + repo-privado-ref .mcp.json pattern"
     - id: B2
       task: "Generalizar provisioner: clonar motor genio, CORTAR phase-zapi + Nuvemshop + Fase D; deixar provision <client> --railway-token"
-      source: "cliente-b/plataforma/genio/phase-{infra,env,dns,verify,import}.mjs"
+      source: "repo-privado-ref/plataforma/phase-{infra,env,dns,verify,import}.mjs"
     - id: B3
       task: "Casca de onboarding: formulário web (nome + Railway token) + worker (status=requested → provisioner → poll)"
-      source: "cliente-b/genio/nuvemshop-app/ (só o PADRÃO de contrato, descartar Nuvemshop)"
+      source: "repo-privado-ref/nuvemshop-app/ (só o PADRÃO de contrato, descartar Nuvemshop)"
     - id: B4
       task: "Template golden isaque-v1 via IMPORT-SPEC sanitizado (zero ID hardcoded, ID-remap, smoke E2E real)"
-      source: "cliente-b/plataforma/templates/cliente-b/v1/IMPORT-SPEC.md"
+      source: "repo-privado-ref/templates/v1/IMPORT-SPEC.md"
     - id: B5
       task: "Instalador: worker injeta client-kit (squads + knowledge + .mcp.json com ${N8N_URL}/${N8N_TOKEN}) no fim do provision"
       source: "client-kit/ (pronto)"
