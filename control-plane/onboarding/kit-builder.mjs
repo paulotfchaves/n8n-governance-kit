@@ -1,6 +1,6 @@
 // kit-builder.mjs — monta o client-kit configurado (tokens injetados) e zipa para download.
-// Usado pelo onboarding após o provision. No modelo CF Worker em escala, o zip iria pro KV/R2
-// sob um token de uso único; aqui (servidor Node) fica em disco + Map em memória (ver server.mjs).
+// Usado pelo control-service após o provision (control-plane/control-service/lib/provision-job.mjs).
+// O zip fica em disco até ser servido (registry one-time em control-service/lib/downloads.mjs).
 
 import { cpSync, mkdirSync, rmSync, statSync, existsSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';

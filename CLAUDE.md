@@ -11,7 +11,6 @@ NÃO modificar nenhum deles.**
   - `provisioner/railway-provision.mjs` — create-path Railway + `setupN8nInstance` (owner + API key + MCP token + license community).
   - `provisioner/wire-kit.mjs` — injeta os 3 tokens em `settings.local.json`.
   - `provisioner/import-template.mjs` — cria creds + importa workflows com ID-remap (placeholders `{{CRED:}}`/`{{WF:}}`).
-  - `onboarding/server.mjs` — gate de assinante → provision → `kit-builder` (zip) → download one-time.
   - `onboarding/email-worker/` — Cloudflare Worker que captura a license key do n8n (deploy via wrangler).
   - `templates-catalog/isaque-v1/` — 18 workflows Isaque sanitizados + `manifest.yaml` + `IMPORT-SPEC.md` + `INSTALL.md`.
 - **`client-kit/`** — o que o leigo recebe (zip): `.claude/` (slash `/n8n-ops`, settings, hooks, **skills/**: 6 skills n8n — mcp-tools-expert/workflow-patterns/validation/node-config/code-js/expression — + tech-search), `.mcp.json` (`N8N_TOKEN` + `N8N_MCP_TOKEN`), `knowledge/`, `memory/`, `rules/`. **Zero AIOX no client-kit.** As 6 skills n8n (n8n-mcp, licença permissiva) são bundle-OK — o produto **não vende as skills**, vende a **instalação 1-clique + as memórias/hardening proprietários** sobre n8n-ops (o 0,8%).
@@ -36,8 +35,6 @@ NÃO modificar nenhum deles.**
 ## Testes (rodar antes de commitar)
 
 ```
-node control-plane/onboarding/test-gate.mjs          # gate de assinante (12)
-node control-plane/onboarding/test-server.mjs        # onboarding E2E: gate→provision→kit→zip→download (13)
 node control-plane/provisioner/test-wire.mjs <tmp>   # wire-kit (8)
 node control-plane/templates-catalog/import-template.mjs --self-test   # ID-remap
 node control-plane/onboarding/email-worker/test-extract.mjs            # extração da license key (6)

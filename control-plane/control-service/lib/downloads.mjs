@@ -1,5 +1,5 @@
-// downloads.mjs — registry IN-MEMORY de downloads one-time (token → zip). Mesma filosofia do
-// server.mjs: vive no processo Node de longa duracao (Railway). O zip fica em disco ate ser servido.
+// downloads.mjs — registry IN-MEMORY de downloads one-time (token → zip). Vive no processo Node
+// de longa duracao (Railway). O zip fica em disco ate ser servido.
 import { randomBytes } from 'node:crypto';
 
 const _downloads = new Map(); // token → { zipPath, filename }

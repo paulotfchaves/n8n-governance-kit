@@ -58,7 +58,7 @@ wrangler deploy
    - Crie a regra **catch-all**: `*@<seu-dominio>` → **Send to Worker** → `equipe-invisivel-email-license`.
    - Status deve ficar "enabled".
 
-**5. Conecte ao provisionador** (envs ao rodar `railway-provision.mjs` ou no `server.mjs`)
+**5. Conecte ao provisionador** (envs ao rodar `railway-provision.mjs`)
 ```bash
 export LICENSE_WORKER_URL="https://equipe-invisivel-email-license.<subdominio>.workers.dev"
 export LICENSE_WORKER_SECRET="<o READ_SECRET do passo 2>"

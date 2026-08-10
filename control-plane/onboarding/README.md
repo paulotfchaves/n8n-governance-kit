@@ -1,29 +1,10 @@
-# onboarding — coleta do leigo (index.html + worker)
+# onboarding — kit-builder + email-worker
 
-> Status: **esqueleto**. Decisão do operador: **index.html + worker intermediário** (não browser-direto).
+O gate/servidor de onboarding (implementação legada em Node HTTP puro, com allowlist em arquivo)
+foi removido. O produto é servido hoje por `control-plane/control-service/` (Next.js, gate por
+banco). Esta pasta guarda o que ainda é usado por esse caminho:
 
-## Fluxo
-
-```
-index.html (estático)
-   │  leigo preenche: nome do cliente + Railway access-token
-   ▼
-POST → worker (Cloudflare/edge)        ← token NUNCA vai pro browser-storage
-   │  valida token, marca job "requested"
-   ▼
-dispara provisioner (control-plane)    ← token in-flight, usar e descartar
-   │
-   ▼
-poll de status → UI mostra progresso (infra → dns → import → ready)
-```
-
-## Reaproveitar do cliente-b
-
-- **Padrão** do `nuvemshop-app/` (Cloudflare Worker): contrato `status=requested` → motor → `provision-status` push/poll.
-- **Descartar** a parte Nuvemshop (OAuth, coleta de produtos, Nexo iframe, FAQ). A casca aqui é genérica:
-  só coleta token + nome e mostra progresso.
-
-## Regra de segurança (não-negociável)
-
-Token Railway do cliente: **só in-flight**. Nunca persistir em KV/DB/log. Usar para provisionar, descartar.
-Senão você vira passivo de segurança dos tokens de todos os clientes.
+- **`kit-builder.mjs`** — monta o `client-kit` configurado (tokens injetados) e zipa para download.
+  Importado por `control-plane/control-service/lib/provision-job.mjs`.
+- **`email-worker/`** — Cloudflare Worker que captura a license key do n8n via Email Routing.
+  Deploy via `wrangler` — ver `email-worker/README.md`.
