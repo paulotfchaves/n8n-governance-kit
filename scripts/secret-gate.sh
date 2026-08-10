@@ -31,34 +31,36 @@ echo "   Padrões: sk-*, ghp_*, xoxb-* (real), JWT (eyJ*.*.*),"
 echo "            postgres://user:pass@host, telefone 55XXXXXXXXXX"
 echo ""
 
-# Coleta todos os arquivos rastreados exceto *.env.example
-TRACKED_FILES=$(git ls-files | grep -v '\.env\.example$' | tr '\n' '\0' | xargs -0 -I{} echo {})
+# Coleta arquivos rastreados exceto *.env.example e o próprio script (que contém os padrões literais)
+SCAN_FILES() {
+  git ls-files | grep -v '\.env\.example$' | grep -v 'scripts/secret-gate\.sh$'
+}
 
 # Padrão 1a: sk- com 20+ chars alfanuméricos (real; não placeholder "sk-...")
-HITS_SK=$(git ls-files | grep -v '\.env\.example$' | xargs grep -rnE 'sk-[A-Za-z0-9]{20,}' 2>/dev/null || true)
+HITS_SK=$(SCAN_FILES | xargs grep -rnE 'sk-[A-Za-z0-9]{20,}' 2>/dev/null || true)
 
 # Padrão 1b: GitHub token real (ghp_ + 36 chars)
-HITS_GHP=$(git ls-files | grep -v '\.env\.example$' | xargs grep -rnE 'ghp_[A-Za-z0-9]{36,}' 2>/dev/null || true)
+HITS_GHP=$(SCAN_FILES | xargs grep -rnE 'ghp_[A-Za-z0-9]{36,}' 2>/dev/null || true)
 
 # Padrão 1c: Slack token real (xoxb- + 30+ alfanumérico, não placeholder "xoxb-...", "xoxb-new-...", "xoxb-your-token", "xoxb-new-token")
-HITS_XOXB=$(git ls-files | grep -v '\.env\.example$' | xargs grep -rnE 'xoxb-[A-Za-z0-9]{30,}' 2>/dev/null || true)
+HITS_XOXB=$(SCAN_FILES | xargs grep -rnE 'xoxb-[A-Za-z0-9]{30,}' 2>/dev/null || true)
 
 # Padrão 1d: JWT real (eyJ com dois pontos, mínimo 50 chars totais com os separadores)
 # Excluímos: strings de integridade npm (sha256-/sha512- eyJ), strings truncadas com "..."
-HITS_JWT=$(git ls-files | grep -v '\.env\.example$' | \
+HITS_JWT=$(SCAN_FILES | \
   xargs grep -rnE 'eyJ[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{5,}\.' 2>/dev/null | \
   grep -v 'sha256-\|sha512-\|"integrity"' | \
   grep -v '\.\.\.' || true)
 
 # Padrão 1e: postgres:// com credenciais reais (user:pass@host — não localhost, não user:pass placeholder)
 # Excluímos: localhost, "user:pass", "postgres:test@localhost"
-HITS_PG=$(git ls-files | grep -v '\.env\.example$' | \
+HITS_PG=$(SCAN_FILES | \
   xargs grep -rnE 'postgres://[^:@\s]{2,}:[^@\s]{4,}@[^/\s]+' 2>/dev/null | \
   grep -v 'localhost\|127\.0\.0\.1\|user:pass\|postgres:test' || true)
 
 # Padrão 1f: telefone brasileiro 55 + 11 dígitos com word-boundary
 # Excluímos: números genéricos documentados (5511999999999, 5511955550000) e sanitization-protocol
-HITS_PHONE=$(git ls-files | grep -v '\.env\.example$' | grep -v 'sanitization-protocol' | \
+HITS_PHONE=$(git ls-files | grep -v '\.env\.example$' | grep -v 'scripts/secret-gate\.sh$' | grep -v 'sanitization-protocol' | \
   xargs grep -rnE '\b55[0-9]{11}\b' 2>/dev/null | \
   grep -v '5511999999999\|5511955550000' || true)
 
@@ -83,7 +85,8 @@ echo "            agency, <SEU-DOMINIO-SLUG>, <CONTA-CLOUDFLARE>"
 echo ""
 
 # Case-insensitive; \b em dgk para evitar base64 falso-positivo
-SCAN2_HITS=$(git ls-files | grep -v '\.env\.example$' | \
+# Excluímos o próprio script do gate (contém os padrões literais como strings de busca)
+SCAN2_HITS=$(git ls-files | grep -v '\.env\.example$' | grep -v 'scripts/secret-gate\.sh$' | \
   xargs grep -rniE 'cliente-a|cliente|drag[aã]o|\bdgk\b|cliente-c|the-erp|agency|<SEU-DOMINIO-SLUG>|<CONTA-CLOUDFLARE>' 2>/dev/null | \
   grep -v '^Binary' | sort -u || true)
 
