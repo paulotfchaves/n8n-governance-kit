@@ -219,7 +219,15 @@ export default function Home() {
       if (!g.ok) { setErr('Erro: ' + (gd.error || g.status)); setBusy(false); return; }
       const p = await fetch('/api/provision', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: form.email, name: form.name, railway_token: form.token, workspace_id: form.ws || undefined, owner_password: form.pw }) });
       const pd = await p.json().catch(() => ({}));
-      if (p.status !== 202) { setErr('Erro: ' + (pd.error || p.status)); setBusy(false); return; }
+      // o 400 de senha carrega `regra` explicando o critério; mostrar só o código deixa o usuário sem
+      // saber o que corrigir. O 400 de email ficou mais restrito (alinhado ao validador do n8n), então
+      // também precisa dizer o que é aceito em vez de devolver `email_invalido` cru.
+      if (p.status !== 202) {
+        const msg = pd.error === 'senha_invalida' ? `Senha fora da regra: ${pd.regra || 'de 8 a 64 caracteres, com pelo menos 1 letra maiúscula e 1 número'}.`
+          : pd.error === 'email_invalido' ? 'Esse email não é aceito pelo n8n. Use um endereço sem acentos e sem pontos duplicados — ex: joao.silva@empresa.com.br.'
+            : 'Erro: ' + (pd.error || p.status);
+        setErr(msg); setBusy(false); return;
+      }
       setProvId(pd.provision_id);
       setScreen('progress');
     } catch (e) { setErr('Falha de rede: ' + e.message); setBusy(false); }
@@ -289,7 +297,7 @@ export default function Home() {
               <p className="psub">Quatro campos. O resto a equipe invisível resolve por você.</p>
               <Field label="Nome do projeto" value={form.name} onChange={set('name')} placeholder="ex: Minha Loja" />
               <Field label="Seu email" type="email" value={form.email} onChange={set('email')} placeholder="será o login do seu n8n" />
-              <Field label="Senha do administrador do seu n8n" type="password" value={form.pw} onChange={set('pw')} placeholder="mínimo 8 caracteres, 1 maiúscula e 1 número" hint="Você vai entrar no n8n com este email e esta senha. Guarde: esta instância não envia email de recuperação." />
+              <Field label="Senha do administrador do seu n8n" type="password" value={form.pw} onChange={set('pw')} placeholder="de 8 a 64 caracteres, 1 maiúscula e 1 número" hint="É a senha que pedimos ao n8n na última etapa. Na tela final mostramos qual email e senha valem de verdade — guarde o que aparecer lá, porque esta instância não envia email de recuperação." />
               <Field label="Railway Account Token" type="password" value={form.token} onChange={set('token')} placeholder="cole o Account Token" hint="A gente usa só pra criar seu n8n. Não compartilhe com mais ninguém." />
               <div className="help-row">
                 <button type="button" className="help-btn" onClick={() => setGuide(true)}>

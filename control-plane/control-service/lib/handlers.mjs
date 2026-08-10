@@ -7,11 +7,16 @@ import { verifyUpdateToken, newProvisioningId } from './identity.mjs';
 import { checkProvisionLimit } from './limits.mjs';
 import { isFreeMode } from './free-mode.mjs';
 
-// Exige TLD separado por ponto. O e-mail escolhido no modo grátis vira o login do n8n, e o n8n valida
-// com `z.string().email()` (zod), que rejeita `a@b`, `joao@localhost` e `x@y.`. Sem essa exigência aqui
-// a primeira validação real aconteceria dentro do provisionamento, ~12 minutos depois do submit.
-// Deliberadamente NÃO é um validador RFC 5322 — só fecha a distância para o validador do n8n.
-const isEmail = (s) => typeof s === 'string' && /^[^\s@]+@[^\s@]+\.[A-Za-z]{2,}$/.test(s);
+// O e-mail escolhido no modo grátis vira o login do n8n, e quem valida de verdade é o n8n com
+// `z.string().email()`. Este regex é **o mesmo** do zod 3.25.67 embarcado no n8n 2.33.7 (extraído de
+// `node_modules/zod/dist/esm/v3/types.js`, usado por `UserUpdateRequestDto.email`), para que o portão
+// não seja mais frouxo que o destino. Rejeita, além de `a@b`/`joao@localhost`/`x@y.`: local-part com
+// acento (`joão@empresa.com` — o produto é pt-BR, isso não é caso exótico), ponto inicial (`.joao@`),
+// pontos consecutivos (`joao..silva@`) e rótulo de domínio começando com hífen (`joao@-empresa.com`).
+// Sem isso o endereço passa no formulário, quebra no `PATCH /rest/me` ~12 min depois, e o usuário
+// degrada em silêncio para credencial que ele não escolheu.
+// Deliberadamente NÃO é um validador RFC 5322 — é a regra prática do n8n, nada além dela.
+const isEmail = (s) => typeof s === 'string' && /^(?!\.)(?!.*\.\.)([A-Z0-9_'+\-.]*)[A-Z0-9_+-]@([A-Z0-9][A-Z0-9-]*\.)+[A-Z]{2,}$/i.test(s);
 
 // senha do owner n8n: 8 a 64 caracteres, ao menos 1 maiúscula e 1 dígito. Teto de 64 espelha o
 // MAX_LENGTH do password.schema do n8n (@n8n/api-types) — acima disso o PATCH /me/password é rejeitado.
@@ -63,7 +68,8 @@ export async function handleProvisionStart(pool, input, deps) {
     // dry_run não provisiona nada e nunca chega na troca de identidade — exigir senha ali só quebraria
     // o plano-only sem proteger coisa alguma.
     if (!dry_run && !isValidPassword(owner_password)) {
-      return { status: 400, body: { error: 'senha_invalida', regra: 'de 8 a 64 caracteres, 1 maiuscula e 1 digito' } };
+      // `regra` é exibido literalmente no painel (app/page.js) — é copy de usuário, não código de erro.
+      return { status: 400, body: { error: 'senha_invalida', regra: 'de 8 a 64 caracteres, com pelo menos 1 letra maiúscula e 1 número' } };
     }
   } else {
     buyer = await getBuyer(pool, email);

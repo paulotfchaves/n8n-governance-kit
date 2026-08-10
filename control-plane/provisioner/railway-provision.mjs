@@ -132,19 +132,32 @@ export function licensePhaseStatus(licenseActivated) {
 // community já consumida. Um throw aqui cairia no catch de `provision()`, que deleta o projeto — o
 // usuário perderia tudo por causa do último passo. Devolve qual metade passou para o chamador escolher
 // que credencial entregar. `error` nunca contém a senha.
+// A garantia vale também para falha de REDE: `n8nRest` faz `await fetch(...)` sem guarda, e fetch LANÇA
+// em DNS/ECONNRESET/TLS/timeout de socket. Entre a última chamada bem-sucedida ao n8n e esta troca
+// passam até 150s de poll de licença — janela real para um container reciclado ou uma falha transitória.
+// Por isso o guard fica DENTRO desta função, chamada a chamada (`call`), e não em volta dela: um
+// try/catch no call site reportaria `emailChanged: false` mesmo com o e-mail JÁ trocado, e o chamador
+// entregaria ao usuário a credencial errada.
 async function swapOwnerIdentity(n8nUrl, cookie, { currentPassword, newEmail, newPassword }) {
-  const p = await n8nRest('PATCH', '/me', n8nUrl, { email: newEmail, firstName: 'Admin', lastName: 'Loja', currentPassword }, cookie);
-  if (!p.ok) return { emailChanged: false, passwordChanged: false, error: `PATCH /me falhou: HTTP ${p.status}` };
+  const call = async (method, path, body, ck) => {
+    try { return await n8nRest(method, path, n8nUrl, body, ck); }
+    catch (e) { return { ok: false, status: 0, j: {}, cookie: null, err: e.message }; }
+  };
+  const fail = (r, what) => `${what} falhou: ${r.status ? `HTTP ${r.status}` : `rede (${r.err})`}`;
+  const p = await call('PATCH', '/me', { email: newEmail, firstName: 'Admin', lastName: 'Loja', currentPassword }, cookie);
+  if (!p.ok) return { emailChanged: false, passwordChanged: false, error: fail(p, 'PATCH /me') };
   // 2xx SEM Set-Cookie significa que o n8n parou de rotacionar o cookie a cada mutação em /me — a
   // premissa deste fluxo mudou. Reusar o cookie antigo daria 401 na chamada seguinte e o erro sairia
   // como "troca de senha falhou", escondendo a causa real. Falha aqui, nomeando a causa.
   if (!p.cookie) return { emailChanged: true, passwordChanged: false, error: 'PATCH /me devolveu 2xx sem Set-Cookie: a rotação de cookie do n8n mudou (nenhum cookie válido para PATCH /me/password)' };
-  const s = await n8nRest('PATCH', '/me/password', n8nUrl, { currentPassword, newPassword }, p.cookie);
-  if (!s.ok) return { emailChanged: true, passwordChanged: false, error: `PATCH /me/password falhou: HTTP ${s.status}` };
+  const s = await call('PATCH', '/me/password', { currentPassword, newPassword }, p.cookie);
+  if (!s.ok) return { emailChanged: true, passwordChanged: false, error: fail(s, 'PATCH /me/password') };
   return { emailChanged: true, passwordChanged: true, error: null };
 }
 
-async function setupN8nInstance(n8nUrl, slug = 'loja', opts = {}) {
+// exportada para teste: os três desfechos da troca (e o caminho de throw do fetch) são exercitáveis
+// com `globalThis.fetch` stubado, sem tornar `n8nRest` injetável nem mudar assinatura de produção.
+export async function setupN8nInstance(n8nUrl, slug = 'loja', opts = {}) {
   const pw = 'A9' + randomBytes(12).toString('base64').replace(/[^A-Za-z0-9]/g, '').slice(0, 14) + 'z';
   // email no APEX do domínio (o catch-all do Email Routing pega *@dominio, não *@sub.dominio).
   // sufixo aleatório evita colisão de KV entre clientes de mesmo nome.

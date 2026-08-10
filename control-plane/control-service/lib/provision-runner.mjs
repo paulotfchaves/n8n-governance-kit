@@ -37,7 +37,10 @@ export async function runProvision(args, deps) {
 
   let r;
   try {
-    r = await provision({ token: railwayToken, name: projectName, workspaceId, dryRun, smokeTested, ownerEmail, ownerPassword, onPhase, log: () => {} });
+    // log real (nao no-op): e por aqui que a falha da troca de identidade do owner chega no log da
+    // plataforma. Com `() => {}` a linha so existia rodando o provisionador pela CLI, e em producao
+    // o usuario recebia alias+senha gerada sem explicacao e o operador nunca ficava sabendo.
+    r = await provision({ token: railwayToken, name: projectName, workspaceId, dryRun, smokeTested, ownerEmail, ownerPassword, onPhase, log: (m) => console.log(`[provision ${provisionId}] ${m}`) });
   } catch (err) {
     markPhase(state, state.current_phase || 'infra', 'error', err.message);
     await persist();

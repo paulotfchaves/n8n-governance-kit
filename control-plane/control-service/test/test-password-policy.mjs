@@ -18,10 +18,10 @@ t('inválida: undefined', isValidPassword(undefined) === false);
 // teto de 64 = MAX_LENGTH do password.schema do n8n (@n8n/api-types). Acima disso o próprio n8n
 // rejeitaria o PATCH /me/password lá no minuto ~12 do provisionamento.
 {
-  const limite = 'A1' + 'x'.repeat(62);      // 64 exatos
-  const passando = 'A1' + 'x'.repeat(63);    // 65
-  t('válida: exatamente 64 caracteres', limite.length === 64 && isValidPassword(limite) === true);
-  t('inválida: 65 caracteres estoura o teto do n8n', passando.length === 65 && isValidPassword(passando) === false);
+  const noLimite = 'A1' + 'x'.repeat(62);    // 64 exatos → passa
+  const estourando = 'A1' + 'x'.repeat(63);  // 65 → recusada
+  t('válida: exatamente 64 caracteres', noLimite.length === 64 && isValidPassword(noLimite) === true);
+  t('inválida: 65 caracteres estoura o teto do n8n', estourando.length === 65 && isValidPassword(estourando) === false);
 }
 
 // senha ruim é barrada no handler antes de gastar qualquer recurso (modo grátis, sem gate de comprador)
@@ -60,6 +60,12 @@ t('inválida: undefined', isValidPassword(undefined) === false);
   t('email sem TLD (a@b) é barrado no portão', (await gate('a@b')).status === 400 && (await gate('a@b')).body.error === 'email_invalido');
   t('email com ponto solto (x@y.) é barrado no portão', (await gate('x@y.')).status === 400);
   t('email sem arroba é barrado no portão', (await gate('joao.empresa.com')).status === 400);
+  // casos que o portão antigo (`/^[^\s@]+@[^\s@]+\.[A-Za-z]{2,}$/`) deixava passar e o zod do n8n
+  // rejeita — cada um deles virava degradação silenciosa no minuto ~12.
+  t('email com acento no local-part é barrado no portão', (await gate('joão@empresa.com')).status === 400);
+  t('email com ponto inicial é barrado no portão', (await gate('.joao@empresa.com')).status === 400);
+  t('email com pontos consecutivos é barrado no portão', (await gate('joao..silva@empresa.com')).status === 400);
+  t('email com domínio começando em hífen é barrado no portão', (await gate('joao@-empresa.com')).status === 400);
 }
 
 // dry_run não provisiona nada e nunca chega na troca de identidade — não pode exigir senha.
