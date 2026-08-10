@@ -26,7 +26,7 @@ export function markPhase(state, name, status, error = null) {
   p.status = status;
   const now = new Date().toISOString();
   if (status === 'running') { p.started_at = now; p.error = null; state.current_phase = name; }
-  if (status === 'done' || status === 'error') p.ended_at = now;
+  if (status === 'done' || status === 'error' || status === 'skipped') p.ended_at = now;
   if (status === 'error') p.error = error ? String(error).slice(0, 500) : 'erro';
   state.state = status === 'error' ? `error.${name}` : (STATE_BY_PHASE[name] || state.state);
   return state;

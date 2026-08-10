@@ -24,6 +24,10 @@ const setup = s.phases.find((p) => p.name === 'setup');
 t('setup error guarda mensagem', setup.error === 'owner-setup falhou');
 t('state vira error.setup', s.state === 'error.setup');
 
+markPhase(s, 'licenca', 'skipped');
+const licenca = s.phases.find((p) => p.name === 'licenca');
+t('licenca skipped tem ended_at (terminal, não fica pendurada)', typeof licenca.ended_at === 'string');
+
 let threw = false;
 try { markPhase(s, 'inexistente', 'running'); } catch { threw = true; }
 t('fase desconhecida lanca', threw === true);

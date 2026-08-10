@@ -182,11 +182,12 @@ function Stepper({ phases }) {
     <div className="steps">
       {PHASES.map((name, i) => {
         const st = byName[name] || 'pending';
-        const cls = st === 'done' ? 'done' : st === 'error' ? 'error' : st === 'running' ? 'running' : 'pending';
+        const cls = st === 'done' ? 'done' : st === 'error' ? 'error' : st === 'running' ? 'running' : st === 'skipped' ? 'skipped' : 'pending';
+        const skippedTip = name === 'licenca' ? 'Licença não ativada' : 'Etapa não concluída';
         return (
-          <div key={name} className={`step ${cls}`}>
-            <div className="node">{st === 'done' ? <Check /> : st === 'error' ? '✕' : i + 1}</div>
-            <div className="slabel">{LABELS[name]}</div>
+          <div key={name} className={`step ${cls}`} title={st === 'skipped' ? skippedTip : undefined}>
+            <div className="node">{st === 'done' ? <Check /> : st === 'error' ? '✕' : st === 'skipped' ? '–' : i + 1}</div>
+            <div className="slabel">{LABELS[name]}{st === 'skipped' && <span className="skiptag"> · {skippedTip}</span>}</div>
             {st === 'running' && <div className="spin" />}
           </div>
         );

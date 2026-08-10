@@ -151,6 +151,9 @@ a{ color:inherit; text-decoration:none; }
 .step.running .slabel{ color:#fff; }
 .step.error .node{ border-color:var(--err); color:var(--err); }
 .step.error .slabel{ color:var(--err); }
+.step.skipped .node{ border-style:dashed; border-color:var(--muted); color:var(--muted); }
+.step.skipped .slabel{ color:var(--muted); }
+.step.skipped .skiptag{ color:var(--faint); font-size:12px; }
 .step .spin{ margin-left:auto; width:13px; height:13px; border:1.5px solid var(--line-2); border-top-color:#fff; border-radius:50%; animation:rot .8s linear infinite; }
 
 .note{ color:var(--faint); font-size:12px; line-height:1.5; margin-top:18px; }
