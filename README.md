@@ -91,3 +91,12 @@ Anyone who wants the license under their own address can re-register it through 
 ### What the kit is, and what it is not
 
 The kit is a **starting point**, not a managed dependency. Once provisioned, the instance belongs to the client and they evolve it with Claude Code. There is no automatic update mechanism, and there is no remote service the kit depends on.
+
+## Credits & license
+
+This project — the kit assembly, the governed memories and gates, and the auto-deploy system (freelancer mode, which provisions n8n on the client's own Railway account, and a free 1-click mode for people starting out on a free or ~$5 Railway plan) — is original work by **Paulo Chaves**, released under the **MIT License** (see [`LICENSE`](LICENSE)).
+
+It builds on two third-party works, credited in full in [`NOTICE`](NOTICE):
+
+- **[n8n-skills](https://github.com/czlonkowski/n8n-skills) by Romuald Członkowski** (MIT) — the six bundled `n8n-*` skills, optimized and extended here.
+- **Synkra AIOS / AIOX framework** (BMad Code LLC / SynkraAI Inc., MIT) — used to build and optimize the kit; the squad format under `squads/n8n-ops/` and the `tech-search` skill derive from it. AIOS / AIOX and any "AIOS …" naming belong to Synkra, not to this project.

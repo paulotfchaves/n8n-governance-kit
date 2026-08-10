@@ -6,7 +6,7 @@ name: n8n-ops
 version: "1.0.0"
 description: "The only agent authorized to run, activate, and modify workflows on self-hosted n8n. Maximum governance: approval gates, audit trail, automatic backup/restore."
 entry_agent: n8n-ops
-author: "Paulo Chaves"
+author: "Synkra AIOS"
 created_at: "2026-05-18"
 tested: true
 
@@ -14,7 +14,7 @@ pack:
   name: n8n-ops
   title: "n8n Operations Guardian"
   version: "1.0.0"
-  author: "Paulo Chaves"
+  author: "Synkra AIOS"
   description: "Governance agent for a self-hosted n8n instance. Controls execution, activation, auditing, and rollback with maximum governance."
   icon: "🔒"
   slash_prefix: "n8n-ops"
