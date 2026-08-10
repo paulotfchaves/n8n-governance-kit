@@ -2,6 +2,7 @@
 # secret-gate.sh — gate de segredo para o repo equipe-invisivel
 # Roda no repo inteiro (não por pasta — o gate por-pasta falhou 2x).
 # Três varreduras; exit 0 só com as três vazias.
+# Exit codes: 0 = limpo | 1 = achados | 2 = ERRO DE VARREDURA (gate não olhou)
 # Uso: bash scripts/secret-gate.sh
 
 set -euo pipefail
@@ -25,50 +26,141 @@ echo "║              GATE DE SEGREDO — equipe-invisivel              ║"
 echo "╚══════════════════════════════════════════════════════════════╝"
 echo ""
 
+# ─── Helper: lista de arquivos rastreados (NUL-delimited) ────────────────────
+# Devolve os paths via stdout; falha com exit não-zero se git ls-files falhar.
+TRACKED_FILES_NUL() {
+  git ls-files -z | \
+    grep -z -v '\.env\.example$' | \
+    grep -z -v 'scripts/secret-gate\.sh$'
+}
+
+# ─── Helper: grep seguro sobre arquivos rastreados ───────────────────────────
+# Distingue três desfechos e devolve o resultado via variável de retorno:
+#
+#   GREP_FILES_RESULT=""   → varredura LIMPA (sem matches, sem erro)
+#   GREP_FILES_RESULT="…"  → ACHADOS
+#   GREP_FILES_ERROR="…"   → ERRO DE VARREDURA (nunca reportar como limpo)
+#
+# Uso: GREP_FILES <pipe_extra|NONE> <grep_args...>
+# O primeiro arg é um pipeline shell extra (avaliado via eval), ou "NONE".
+GREP_FILES_RESULT=""
+GREP_FILES_ERROR=""
+
+GREP_FILES() {
+  GREP_FILES_RESULT=""
+  GREP_FILES_ERROR=""
+
+  local extra="$1"; shift
+  local tmpout; tmpout=$(mktemp)
+  local tmperr; tmperr=$(mktemp)
+  local tmpfiles; tmpfiles=$(mktemp)
+
+  # 1. Obter lista de arquivos
+  local files_exit=0
+  TRACKED_FILES_NUL > "$tmpfiles" 2>"$tmperr" || files_exit=$?
+  if [ $files_exit -ne 0 ]; then
+    GREP_FILES_ERROR="git ls-files falhou (exit $files_exit): $(cat "$tmperr")"
+    rm -f "$tmpout" "$tmperr" "$tmpfiles"
+    return 0
+  fi
+
+  # 2. Rodar grep
+  local grep_exit=0
+  if [ "$extra" = "NONE" ]; then
+    xargs -0 -r grep "$@" < "$tmpfiles" > "$tmpout" 2>"$tmperr" || grep_exit=$?
+  else
+    xargs -0 -r grep "$@" < "$tmpfiles" 2>"$tmperr" | eval "$extra" > "$tmpout" || grep_exit=$?
+  fi
+
+  local stderr_content
+  stderr_content=$(cat "$tmperr")
+  rm -f "$tmperr" "$tmpfiles"
+
+  # 3. Classificar resultado
+  # No macOS, "Permission denied" e outros erros de I/O produzem exit=1 (não ≥2).
+  # Portanto precisamos inspecionar stderr além do exit code.
+  if [ -n "$stderr_content" ] && echo "$stderr_content" | grep -qiE 'permission denied|no such file|input/output error|i/o error'; then
+    GREP_FILES_ERROR="erro de I/O durante grep: $stderr_content"
+    rm -f "$tmpout"
+    return 0
+  fi
+
+  if [ $grep_exit -ge 2 ]; then
+    GREP_FILES_ERROR="grep retornou exit $grep_exit: $stderr_content"
+    rm -f "$tmpout"
+    return 0
+  fi
+
+  # exit 0 (matches) ou exit 1 (sem matches, sem erro) — ambos OK
+  GREP_FILES_RESULT=$(cat "$tmpout")
+  rm -f "$tmpout"
+  return 0
+}
+
 # ─── Varredura 1: segredos em arquivos versionados ───────────────────────────
 echo "▶  Varredura 1 — segredos em arquivos rastreados pelo git"
-echo "   Padrões: sk-*, ghp_*, xoxb-* (real), JWT (eyJ*.*.*),"
+echo "   Padrões: sk-*, ghp_*, xoxb-* (real), JWT (eyJ*.*.*),  "
 echo "            postgres://user:pass@host, telefone 55XXXXXXXXXX"
 echo ""
 
-# Coleta arquivos rastreados exceto *.env.example e o próprio script (que contém os padrões literais)
-SCAN_FILES() {
-  git ls-files | grep -v '\.env\.example$' | grep -v 'scripts/secret-gate\.sh$'
-}
+SCAN1_ERRORS=()
 
-# Padrão 1a: sk- com 20+ chars alfanuméricos (real; não placeholder "sk-...")
-HITS_SK=$(SCAN_FILES | xargs grep -rnE 'sk-[A-Za-z0-9]{20,}' 2>/dev/null || true)
+# Padrão 1a: sk- com 20+ chars alfanuméricos
+GREP_FILES NONE -rnE 'sk-[A-Za-z0-9]{20,}'
+HITS_SK="$GREP_FILES_RESULT"
+[ -n "$GREP_FILES_ERROR" ] && SCAN1_ERRORS+=("varredura 1a (sk-): $GREP_FILES_ERROR")
 
 # Padrão 1b: GitHub token real (ghp_ + 36 chars)
-HITS_GHP=$(SCAN_FILES | xargs grep -rnE 'ghp_[A-Za-z0-9]{36,}' 2>/dev/null || true)
+GREP_FILES NONE -rnE 'ghp_[A-Za-z0-9]{36,}'
+HITS_GHP="$GREP_FILES_RESULT"
+[ -n "$GREP_FILES_ERROR" ] && SCAN1_ERRORS+=("varredura 1b (ghp_): $GREP_FILES_ERROR")
 
-# Padrão 1c: Slack token real (xoxb- + 30+ alfanumérico, não placeholder "xoxb-...", "xoxb-new-...", "xoxb-your-token", "xoxb-new-token")
-HITS_XOXB=$(SCAN_FILES | xargs grep -rnE 'xoxb-[A-Za-z0-9]{30,}' 2>/dev/null || true)
+# Padrão 1c: Slack token real (xoxb- + 30+ alfanumérico)
+GREP_FILES NONE -rnE 'xoxb-[A-Za-z0-9]{30,}'
+HITS_XOXB="$GREP_FILES_RESULT"
+[ -n "$GREP_FILES_ERROR" ] && SCAN1_ERRORS+=("varredura 1c (xoxb-): $GREP_FILES_ERROR")
 
-# Padrão 1d: JWT real (eyJ com dois pontos, mínimo 50 chars totais com os separadores)
-# Excluímos: strings de integridade npm (sha256-/sha512- eyJ), strings truncadas com "..."
-HITS_JWT=$(SCAN_FILES | \
-  xargs grep -rnE 'eyJ[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{5,}\.' 2>/dev/null | \
-  grep -v 'sha256-\|sha512-\|"integrity"' | \
-  grep -v '\.\.\.' || true)
+# Padrão 1d: JWT real
+GREP_FILES "grep -v 'sha256-\|sha512-\|\"integrity\"' | grep -v '\.\.\.'" \
+    -rnE 'eyJ[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{5,}\.'
+HITS_JWT="$GREP_FILES_RESULT"
+[ -n "$GREP_FILES_ERROR" ] && SCAN1_ERRORS+=("varredura 1d (JWT): $GREP_FILES_ERROR")
 
-# Padrão 1e: postgres:// com credenciais reais (user:pass@host — não localhost, não user:pass placeholder)
-# Excluímos: localhost, "user:pass", "postgres:test@localhost"
-HITS_PG=$(SCAN_FILES | \
-  xargs grep -rnE 'postgres://[^:@\s]{2,}:[^@\s]{4,}@[^/\s]+' 2>/dev/null | \
-  grep -v 'localhost\|127\.0\.0\.1\|user:pass\|postgres:test' || true)
+# Padrão 1e: postgres:// com credenciais reais
+GREP_FILES "grep -v 'localhost\|127\.0\.0\.1\|user:pass\|postgres:test'" \
+    -rnE 'postgres://[^:@\s]{2,}:[^@\s]{4,}@[^/\s]+'
+HITS_PG="$GREP_FILES_RESULT"
+[ -n "$GREP_FILES_ERROR" ] && SCAN1_ERRORS+=("varredura 1e (postgres://): $GREP_FILES_ERROR")
 
-# Padrão 1f: telefone brasileiro 55 + 11 dígitos com word-boundary
-# Excluímos: números genéricos documentados (5511999999999, 5511955550000) e sanitization-protocol
-HITS_PHONE=$(git ls-files | grep -v '\.env\.example$' | grep -v 'scripts/secret-gate\.sh$' | grep -v 'sanitization-protocol' | \
-  xargs grep -rnE '\b55[0-9]{11}\b' 2>/dev/null | \
-  grep -v '5511999999999\|5511955550000' || true)
+# Padrão 1f: telefone brasileiro — lista separada sem sanitization-protocol
+HITS_PHONE=""
+PHONE_ERR=$(mktemp); PHONE_OUT=$(mktemp); PHONE_EXIT=0
+git ls-files -z | \
+  grep -z -v '\.env\.example$' | \
+  grep -z -v 'scripts/secret-gate\.sh$' | \
+  grep -z -v 'sanitization-protocol' | \
+  xargs -0 -r grep -rnE '\b55[0-9]{11}\b' 2>"$PHONE_ERR" | \
+  grep -v '5511999999999\|5511955550000' > "$PHONE_OUT" || PHONE_EXIT=$?
+
+PHONE_STDERR=$(cat "$PHONE_ERR"); rm -f "$PHONE_ERR"
+if echo "$PHONE_STDERR" | grep -qiE 'permission denied|input/output error|i/o error'; then
+  SCAN1_ERRORS+=("varredura 1f (telefone): erro de I/O: $PHONE_STDERR")
+elif [ $PHONE_EXIT -ge 2 ]; then
+  SCAN1_ERRORS+=("varredura 1f (telefone): grep exit $PHONE_EXIT: $PHONE_STDERR")
+else
+  HITS_PHONE=$(cat "$PHONE_OUT")
+fi
+rm -f "$PHONE_OUT"
 
 SCAN1_HITS=$(printf '%s\n%s\n%s\n%s\n%s\n%s' \
   "$HITS_SK" "$HITS_GHP" "$HITS_XOXB" "$HITS_JWT" "$HITS_PG" "$HITS_PHONE" | \
   grep -v '^$' | sort -u || true)
 
-if [ -z "$SCAN1_HITS" ]; then
+if [ ${#SCAN1_ERRORS[@]} -gt 0 ]; then
+  echo -e "   ${RED}💥 ERRO DE VARREDURA 1 — gate não pode confirmar limpeza:${NC}"
+  for e in "${SCAN1_ERRORS[@]}"; do echo "      $e"; done
+  FAIL=1
+elif [ -z "$SCAN1_HITS" ]; then
   echo -e "   ${GREEN}✅ VAZIA — nenhum segredo encontrado${NC}"
 else
   echo -e "   ${RED}❌ ACHADOS (arquivo:linha):${NC}"
@@ -84,13 +176,28 @@ echo "   Padrões: cliente-a, cliente/cliente, \bdgk\b, cliente-c, the-erp,"
 echo "            agency, <SEU-DOMINIO-SLUG>, <CONTA-CLOUDFLARE>"
 echo ""
 
-# Case-insensitive; \b em dgk para evitar base64 falso-positivo
-# Excluímos o próprio script do gate (contém os padrões literais como strings de busca)
-SCAN2_HITS=$(git ls-files | grep -v '\.env\.example$' | grep -v 'scripts/secret-gate\.sh$' | \
-  xargs grep -rniE 'cliente-a|cliente|drag[aã]o|\bdgk\b|cliente-c|the-erp|agency|<SEU-DOMINIO-SLUG>|<CONTA-CLOUDFLARE>' 2>/dev/null | \
-  grep -v '^Binary' | sort -u || true)
+SCAN2_TMP=$(mktemp); SCAN2_ERR=$(mktemp); SCAN2_EXIT=0
+git ls-files -z | \
+  grep -z -v '\.env\.example$' | \
+  grep -z -v 'scripts/secret-gate\.sh$' | \
+  xargs -0 -r grep -niE \
+    'cliente-a|cliente|drag[aã]o|\bdgk\b|cliente-c|the-erp|agency|<SEU-DOMINIO-SLUG>|<CONTA-CLOUDFLARE>' \
+  2>"$SCAN2_ERR" | \
+  grep -v '^Binary' | sort -u > "$SCAN2_TMP" || SCAN2_EXIT=$?
 
-if [ -z "$SCAN2_HITS" ]; then
+SCAN2_STDERR=$(cat "$SCAN2_ERR"); rm -f "$SCAN2_ERR"
+SCAN2_ERROR=""
+if echo "$SCAN2_STDERR" | grep -qiE 'permission denied|input/output error|i/o error'; then
+  SCAN2_ERROR="erro de I/O: $SCAN2_STDERR"
+elif [ $SCAN2_EXIT -ge 2 ]; then
+  SCAN2_ERROR="grep exit $SCAN2_EXIT: $SCAN2_STDERR"
+fi
+SCAN2_HITS=$(cat "$SCAN2_TMP"); rm -f "$SCAN2_TMP"
+
+if [ -n "$SCAN2_ERROR" ]; then
+  echo -e "   ${RED}💥 ERRO DE VARREDURA 2 — gate não pode confirmar limpeza: ${SCAN2_ERROR}${NC}"
+  FAIL=1
+elif [ -z "$SCAN2_HITS" ]; then
   echo -e "   ${GREEN}✅ VAZIA — nenhuma marca encontrada${NC}"
 else
   echo -e "   ${RED}❌ ACHADOS (arquivo:linha):${NC}"
@@ -107,46 +214,75 @@ echo "   NOTA: num repo-fonte, esta varredura FALHA antes de git filter-repo."
 echo "   O CI do repo público (pós filter-repo) terá as três variedades vazias."
 echo ""
 
-# Segredos no histórico (mesmos padrões da varredura 1)
-SCAN3_SECRETS=$(git log --all -p 2>/dev/null | \
-  grep -E '^[+]' | \
-  grep -v '^+++' | \
-  grep -E 'sk-[A-Za-z0-9]{20,}|ghp_[A-Za-z0-9]{36,}|xoxb-[A-Za-z0-9]{30,}|eyJ[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{5,}\.' | \
-  grep -v 'sha256-\|sha512-\|"integrity"\|\.\.\.' | \
-  head -50 || true)
+SCAN3_ERROR=""
+GITLOG_OUT=$(mktemp); GITLOG_ERR=$(mktemp)
+GITLOG_EXIT=0
+git log --all -p 2>"$GITLOG_ERR" > "$GITLOG_OUT" || GITLOG_EXIT=$?
+GITLOG_STDERR=$(cat "$GITLOG_ERR"); rm -f "$GITLOG_ERR"
 
-# Marcas no histórico (mesmos padrões da varredura 2)
-SCAN3_BRANDS=$(git log --all -p 2>/dev/null | \
-  grep -E '^[+]' | \
-  grep -v '^+++' | \
-  grep -iE 'cliente-a|cliente|drag[aã]o|\bdgk\b|cliente-c|the-erp|agency|<SEU-DOMINIO-SLUG>|<CONTA-CLOUDFLARE>' | \
-  head -50 || true)
+if [ $GITLOG_EXIT -ne 0 ]; then
+  SCAN3_ERROR="git log --all -p falhou (exit $GITLOG_EXIT): $GITLOG_STDERR"
+elif [ ! -s "$GITLOG_OUT" ]; then
+  # Saída vazia em repo-fonte = shallow clone ou erro silencioso
+  SCAN3_ERROR="git log --all -p devolveu saída vazia — possível shallow clone ou erro de I/O"
+fi
 
-SCAN3_HITS=$(printf '%s\n%s' "$SCAN3_SECRETS" "$SCAN3_BRANDS" | grep -v '^$' | head -60 || true)
-
-if [ -z "$SCAN3_HITS" ]; then
-  echo -e "   ${GREEN}✅ VAZIA — nenhum segredo ou marca no histórico${NC}"
-else
-  echo -e "   ${YELLOW}⚠  ACHADOS no histórico (esperado no repo-fonte, pré filter-repo):${NC}"
-  echo "$SCAN3_HITS" | sed 's/^/      /' | head -20
-  SCAN3_COUNT=$(echo "$SCAN3_HITS" | grep -c '.' || echo "0")
-  echo "   (${SCAN3_COUNT} linha(s) — histórico será reescrito com git filter-repo no espelho de publicação)"
+if [ -n "$SCAN3_ERROR" ]; then
+  echo -e "   ${RED}💥 ERRO DE VARREDURA 3 — gate não pode confirmar limpeza: ${SCAN3_ERROR}${NC}"
+  rm -f "$GITLOG_OUT"
   FAIL=1
+else
+  # Segredos no histórico (mesmos padrões da varredura 1)
+  SCAN3_SECRETS=$(grep -E '^[+]' "$GITLOG_OUT" | \
+    grep -v '^+++' | \
+    grep -E 'sk-[A-Za-z0-9]{20,}|ghp_[A-Za-z0-9]{36,}|xoxb-[A-Za-z0-9]{30,}|eyJ[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{5,}\.' | \
+    grep -v 'sha256-\|sha512-\|"integrity"\|\.\.\.' | \
+    head -50 || true)
+
+  # Marcas no histórico (mesmos padrões da varredura 2)
+  SCAN3_BRANDS=$(grep -E '^[+]' "$GITLOG_OUT" | \
+    grep -v '^+++' | \
+    grep -iE 'cliente-a|cliente|drag[aã]o|\bdgk\b|cliente-c|the-erp|agency|<SEU-DOMINIO-SLUG>|<CONTA-CLOUDFLARE>' | \
+    head -50 || true)
+
+  rm -f "$GITLOG_OUT"
+
+  SCAN3_HITS=$(printf '%s\n%s' "$SCAN3_SECRETS" "$SCAN3_BRANDS" | grep -v '^$' | head -60 || true)
+
+  if [ -z "$SCAN3_HITS" ]; then
+    echo -e "   ${GREEN}✅ VAZIA — nenhum segredo ou marca no histórico${NC}"
+  else
+    echo -e "   ${YELLOW}⚠  ACHADOS no histórico (esperado no repo-fonte, pré filter-repo):${NC}"
+    echo "$SCAN3_HITS" | sed 's/^/      /' | head -20
+    SCAN3_COUNT=$(echo "$SCAN3_HITS" | grep -c '.' || echo "0")
+    echo "   (${SCAN3_COUNT} linha(s) — histórico será reescrito com git filter-repo no espelho de publicação)"
+    FAIL=1
+  fi
 fi
 
 echo ""
 echo "────────────────────────────────────────────────────────────────"
 
 # ─── Resultado final ─────────────────────────────────────────────────────────
+SCAN_ERROR_ANY=0
+{ [ ${#SCAN1_ERRORS[@]} -gt 0 ] || [ -n "$SCAN2_ERROR" ] || [ -n "$SCAN3_ERROR" ]; } && SCAN_ERROR_ANY=1
+
 if [ $FAIL -eq 0 ]; then
   echo -e "${GREEN}✅ GATE PASSOU — as três varreduras estão vazias${NC}"
   echo ""
   exit 0
 else
   echo -e "${RED}❌ GATE FALHOU${NC}"
-  [ -n "$SCAN1_HITS" ] && echo -e "   ${RED}→ Varredura 1 (segredos em arquivos) tem achados${NC}"
-  [ -n "$SCAN2_HITS" ] && echo -e "   ${RED}→ Varredura 2 (marcas de cliente) tem achados${NC}"
-  [ -n "$SCAN3_HITS" ] && echo -e "   ${YELLOW}→ Varredura 3 (histórico) tem achados — normal no repo-fonte (pre filter-repo)${NC}"
+  [ ${#SCAN1_ERRORS[@]} -gt 0 ]                            && echo -e "   ${RED}→ Varredura 1 (segredos): ERRO DE VARREDURA${NC}"
+  [ ${#SCAN1_ERRORS[@]} -eq 0 ] && [ -n "$SCAN1_HITS" ]   && echo -e "   ${RED}→ Varredura 1 (segredos em arquivos) tem achados${NC}"
+  [ -n "$SCAN2_ERROR" ]                                    && echo -e "   ${RED}→ Varredura 2 (marcas): ERRO DE VARREDURA${NC}"
+  [ -z "$SCAN2_ERROR" ] && [ -n "$SCAN2_HITS" ]           && echo -e "   ${RED}→ Varredura 2 (marcas de cliente) tem achados${NC}"
+  [ -n "$SCAN3_ERROR" ]                                    && echo -e "   ${RED}→ Varredura 3 (histórico): ERRO DE VARREDURA${NC}"
+  [ -z "$SCAN3_ERROR" ] && [ -n "$SCAN3_HITS" ]           && echo -e "   ${YELLOW}→ Varredura 3 (histórico) tem achados — normal no repo-fonte (pre filter-repo)${NC}"
   echo ""
+  if [ $SCAN_ERROR_ANY -eq 1 ]; then
+    echo -e "   ${RED}exit 2 — ERRO DE VARREDURA: o gate NÃO conseguiu olhar tudo (≠ achado)${NC}"
+    exit 2
+  fi
   exit 1
 fi
