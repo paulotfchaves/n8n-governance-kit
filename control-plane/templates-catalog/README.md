@@ -7,7 +7,7 @@
 
 | Template | Status | Origem |
 |----------|--------|--------|
-| `isaque-v1/` | **golden** (sanitizar via IMPORT-SPEC) | cliente-b templates + workflows do cliente |
+| `isaque-v1/` | **golden** (sanitizar via IMPORT-SPEC) | repos de referência (cliente A / cliente B) |
 | `_slot-vazio` | documentado, não implementado | — |
 
 ## Gate para adicionar template N

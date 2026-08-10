@@ -1,6 +1,6 @@
 # Diagnóstico Pareto ao Cubo — escopo do produto
 
-> Registro da decisão. Origem: análise dos repos `cliente-a` + `cliente-b` (2026-06-16).
+> Registro da decisão. Origem: análise dos repos de referência (cliente A + cliente B) (2026-06-16).
 > Método: Pareto ao Cubo (0,8% genialidade → ~51% do valor; 4% → ~64%; 20% → ~80%; 80% → descarte).
 
 ## Tese central

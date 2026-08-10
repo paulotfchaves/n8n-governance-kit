@@ -2,7 +2,7 @@
 
 Produto que provisiona, para um usuário **leigo**, seu próprio n8n na Railway + entrega um kit pronto
 para Claude Code: um agente `/n8n-ops` governado + conhecimento + tech-search. Extraído de
-`cliente-a` (n8n-ops) + `cliente-b` (provisionamento). **Estes dois repos são SÓ referência —
+repos privados de referência (cliente A — n8n-ops; cliente B — provisionamento). **Estes dois repos são SÓ referência —
 NÃO modificar nenhum deles.**
 
 ## Arquitetura (2 partes)

@@ -1,5 +1,9 @@
 # Equipe Invisível
 
+[![CI](https://github.com/paulotfchaves/n8n-governance-kit/actions/workflows/ci.yml/badge.svg)](https://github.com/paulotfchaves/n8n-governance-kit/actions/workflows/ci.yml)
+
+O CI garante: suíte completa (com banco Postgres real, zero skips tolerados) + gate de segredo varrendo arquivos, marcas de cliente e histórico git em todo push.
+
 > Sistema/comunidade **Equipe Invisível** — um time de agentes que opera teu n8n nos bastidores.
 > Empacota uma forma **governada** de operar n8n via agentes de IA (Claude Code primeiro; Codex
 > depois) e provisiona a infra para um usuário leigo.

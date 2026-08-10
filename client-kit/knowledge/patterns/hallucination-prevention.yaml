@@ -124,7 +124,7 @@ learnings:
     subcategory: hallucination-prevention
     severity: critical
     status: validated
-    source_codebase: automacoes-n8n (SDR Nina, <WORKSPACE>) + {{CLIENT}}
+    source_codebase: automacoes-n8n (projeto interno da agência) + {{CLIENT}}
     validated_date: 2026-06-04
     description: |
       A specific, high-stakes hallucination class: the agent SAYS it performed a

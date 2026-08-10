@@ -20,7 +20,7 @@ Next.js 14 (App Router). Planos 1–4 + Produto 2:
 - `publish-update.mjs` (CLI pra popular `updates_registry`).
 
 ## Deploy — VIVO
-- **Projeto Railway** `equipe-invisivel` (`<PROJECT-ID>`), workspace **<WORKSPACE>** (`<WORKSPACE-ID>-…`), env production (`<ENV-ID>-…`).
+- **Projeto Railway** `equipe-invisivel` (`<PROJECT-ID>`), workspace do operador (`<WORKSPACE-ID>-…`), env production (`<ENV-ID>-…`).
 - **Postgres** (`<DB-ID>-…`): schema migrado + **validado E2E** (todos os testes de integração verdes contra o Postgres real).
 - **App `control-service`** (`<SERVICE-ID>-…`): `https://<seu-servico>.up.railway.app` + custom **`<SEU-DOMINIO>`** (DNS OK).
 - **Build via Dockerfile na RAIZ** (`/Dockerfile`) — NÃO Nixpacks: o control-service importa `control-plane/provisioner`+`onboarding` (build) e usa `client-kit/` (runtime), então o build context precisa do monorepo. `.railwayignore` sobe só `control-plane/`+`client-kit/`+`Dockerfile`. **Root Directory do serviço = vazio**.

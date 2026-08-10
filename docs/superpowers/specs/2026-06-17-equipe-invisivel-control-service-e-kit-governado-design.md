@@ -102,7 +102,7 @@ Cada fase é entregável e testável; a Fase 0 destrava as demais.
 
 ## 5. Princípios não-negociáveis herdados
 
-Destilados de `cliente-a` + `automacoes-n8n` (referência; NÃO modificar) e já parcialmente presentes no kit:
+Destilados de repos privados de referência (cliente A / cliente B) (referência; NÃO modificar) e já parcialmente presentes no kit:
 
 1. **Operador único `/n8n-ops` (Nova)** com classificação de risco: 🟢 auto (list/get/search/health) · 🟡 log (create inativo, test credential) · 🔴 aprovação (execute/activate/deactivate) · ⛔ deny (delete).
 2. **Gates reais** em `.claude/settings.json` (`ask` p/ mutação, `deny` p/ delete) + hooks `audit-n8n-mutation.sh` (pre+post) e `n8n-check.sh` (valida instância+token).
@@ -276,7 +276,7 @@ Espelha o precedente dos repos (`.txt` com marcadores + "como obter"). Fluxo qua
 
 - **`/integrar-api <serviço>`**: `tech-search` da doc → mapeia as rotas usadas na operação → cria **1 workflow de teste por rota** (`[Teste] <serviço> <rota>`) → **pinned data** → pede cred via `/credenciais` → **valida E2E real** → backup → relatório. **Nada toca produção.**
 - **`/promover`** (o **fluxo isolado/completo**, oferecido em **cada** mudança): **Duplicar** (cópia do workflow de prod) → **Isolar** (tag `status:test`, roteia por identificador de teste, prod intacto) → **Testar até 100%** (pinned + execução real até verde) → **Backup** (snapshot do prod atual) → **Promover** (aplica no prod, tag `status:prod`, garante `errorWorkflow`) → audit log. A Nova sempre pergunta: **isolado** (testa cópia, promove só com 100%) ou **completo** (aplica direto, só p/ trivial).
-- **Portar** `/n8n-backup`, `/n8n-health`, `/n8n-failures` (curl+jq read-only, já existem em `cliente-a`/`automacoes-n8n`) para o kit.
+- **Portar** `/n8n-backup`, `/n8n-health`, `/n8n-failures` (curl+jq read-only, já existem nos repos de referência do cliente) para o kit.
 - **Embarcar** o `new-workflow-checklist` (de `automacoes-n8n/infra/templates`) como gate de ativação.
 
 ### 6.7 Client-kit — `/atualizar-equipe` + distribuição mensal

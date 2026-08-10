@@ -72,8 +72,13 @@ function countAssertions(output) {
 
 // ─── main ────────────────────────────────────────────────────────────────────
 
+const FORBID_DB_SKIPS = process.env.FORBID_DB_SKIPS === '1';
+
 const files = discoverTests();
 console.log(`\n⚙️  Equipe Invisível — suíte de testes`);
+if (FORBID_DB_SKIPS) {
+  console.log(`   ⚠️  FORBID_DB_SKIPS=1 — skips por falta de banco viram falha`);
+}
 console.log(`   ${files.length} arquivo(s) encontrado(s) via git ls-files\n`);
 console.log('─'.repeat(72));
 
@@ -96,6 +101,16 @@ for (const file of files) {
   const isSkippedEntirely =
     status === 0 && passed === 0 && failed === 0 && skipLines.length > 0;
 
+  // Detecta se o skip é por falta de banco (TEST_DATABASE_URL ausente).
+  const isDbSkip =
+    isSkippedEntirely &&
+    skipLines.some((l) => /TEST_DATABASE_URL|banco|database/i.test(l));
+
+  // Detecta skip parcial por banco (arquivo rodou mas alguns casos foram pulados por banco).
+  const hasPartialDbSkip =
+    !isSkippedEntirely &&
+    skipLines.some((l) => /TEST_DATABASE_URL|banco|database/i.test(l));
+
   // Saída vazia (0 asserções executadas) é FAIL, não PASS.
   const zeroAssertions = passed === 0 && failed === 0 && skipLines.length === 0;
 
@@ -108,6 +123,10 @@ for (const file of files) {
   } else if (zeroAssertions) {
     statusLabel = '❌ FAIL';
     failReason = 'zero-assertions';
+    anyFailure = true;
+  } else if (FORBID_DB_SKIPS && (isDbSkip || hasPartialDbSkip)) {
+    statusLabel = '❌ FAIL';
+    failReason = 'db-skip-forbidden';
     anyFailure = true;
   } else if (failed > 0 || (status !== 0 && !isSkippedEntirely)) {
     statusLabel = '❌ FAIL';
@@ -122,7 +141,9 @@ for (const file of files) {
   totalFailed += failed;
 
   let countStr = '';
-  if (isSkippedEntirely) {
+  if (failReason === 'db-skip-forbidden') {
+    countStr = ' (FORBID_DB_SKIPS=1 — skip por falta de banco é falha obrigatória)';
+  } else if (isSkippedEntirely) {
     countStr = '';
   } else if (zeroAssertions) {
     countStr = ' (0 asserções executadas — teste não imprimiu nada)';
@@ -141,7 +162,7 @@ for (const file of files) {
   }
 
   // Em falha: mostra a saída completa para diagnóstico.
-  if (failed > 0 || (status !== 0 && !isSkippedEntirely) || timedOut || zeroAssertions) {
+  if (failed > 0 || (status !== 0 && !isSkippedEntirely) || timedOut || zeroAssertions || failReason === 'db-skip-forbidden') {
     const indent = output.split('\n').map((l) => '    ' + l).join('\n');
     console.log(indent);
   }
@@ -159,15 +180,21 @@ console.log('\n' + '─'.repeat(72));
 console.log(`\n📋 RESUMO — ${files.length} arquivo(s)\n`);
 
 for (const r of results) {
-  const countStr = r.isSkippedEntirely ? '' : ` — ${r.passed}/${r.passed + r.failed} asserções`;
+  const countStr = r.isSkippedEntirely && r.failReason !== 'db-skip-forbidden'
+    ? ''
+    : ` — ${r.passed}/${r.passed + r.failed} asserções`;
   console.log(`  ${r.statusLabel}  ${r.file}${countStr}`);
   if (r.skipLines.length > 0) {
     for (const sl of r.skipLines) console.log(`           ${sl}`);
   }
+  if (r.failReason === 'db-skip-forbidden') {
+    console.log(`           ❌ FORBID_DB_SKIPS=1 — skip por banco proibido no CI`);
+  }
 }
 
-const skippedCount = results.filter((r) => r.isSkippedEntirely).length;
-const partialSkips = results.filter((r) => !r.isSkippedEntirely && r.skipLines.length > 0);
+const skippedCount = results.filter((r) => r.isSkippedEntirely && r.failReason !== 'db-skip-forbidden').length;
+const partialSkips = results.filter((r) => !r.isSkippedEntirely && r.skipLines.length > 0 && r.failReason !== 'db-skip-forbidden');
+const dbSkipFails = results.filter((r) => r.failReason === 'db-skip-forbidden');
 
 console.log(`\n  Asserções executadas : ${totalPassed + totalFailed}`);
 console.log(`  Passaram             : ${totalPassed}`);
@@ -177,6 +204,13 @@ if (skippedCount > 0) {
 }
 if (partialSkips.length > 0) {
   console.log(`  Skips parciais       : ${partialSkips.length} arquivo(s) com casos pulados`);
+}
+if (dbSkipFails.length > 0) {
+  console.log(`  Falhas por skip-banco : ${dbSkipFails.length} arquivo(s) (FORBID_DB_SKIPS=1)`);
+  for (const r of dbSkipFails) {
+    console.log(`    ❌ ${r.file}`);
+    for (const sl of r.skipLines) console.log(`       ${sl}`);
+  }
 }
 
 if (anyFailure) {

@@ -9,7 +9,7 @@ control-service importa `control-plane/provisioner` + `control-plane/onboarding`
 
 | Recurso | ID / valor |
 |---|---|
-| Projeto | `equipe-invisivel` · `<PROJECT-ID>` (workspace <WORKSPACE>) |
+| Projeto | `equipe-invisivel` · `<PROJECT-ID>` (workspace do operador) |
 | Postgres | serviço `Postgres` · `<DB-ID>-2397-4f2f-9c9f-ea9193c49427` (schema migrado + validado E2E) |
 | App | serviço `control-service` · `<SERVICE-ID>` · **rodando** |
 | URL | `https://<seu-servico>.up.railway.app` |

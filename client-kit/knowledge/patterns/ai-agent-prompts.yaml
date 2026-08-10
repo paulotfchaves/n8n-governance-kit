@@ -206,7 +206,7 @@ learnings:
     subcategory: prompt-engineering
     severity: high
     status: validated
-    source_codebase: automacoes-n8n (SDR Nina, <WORKSPACE>) + {{CLIENT}}
+    source_codebase: automacoes-n8n (projeto interno da agência) + {{CLIENT}}
     validated_date: 2026-06-04
     description: |
       A qualification/outbound agent will keep pushing its script onto a lead
@@ -240,7 +240,7 @@ learnings:
     subcategory: prompt-engineering
     severity: medium
     status: validated
-    source_codebase: automacoes-n8n (SDR Nina, <WORKSPACE>) + {{CLIENT}}
+    source_codebase: automacoes-n8n (projeto interno da agência) + {{CLIENT}}
     validated_date: 2026-06-04
     description: |
       Telling an agent "varie, não comece sempre com ack" philosophically is
@@ -272,7 +272,7 @@ learnings:
     subcategory: prompt-engineering
     severity: medium
     status: validated
-    source_codebase: automacoes-n8n (SDR Nina, <WORKSPACE>) + {{CLIENT}}
+    source_codebase: automacoes-n8n (projeto interno da agência) + {{CLIENT}}
     validated_date: 2026-06-04
     description: |
       A node that concatenates CRM/CDP notes or prior research without
