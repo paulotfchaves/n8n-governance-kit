@@ -117,6 +117,11 @@ async function pollLicenseKey(workerUrl, secret, addr, { tries = 10, waitMs = 15
   }
   return null;
 }
+// status da fase licenca: nunca reportar 'done' sem ativação confirmada.
+export function licensePhaseStatus(licenseActivated) {
+  return licenseActivated ? 'done' : 'skipped';
+}
+
 async function setupN8nInstance(n8nUrl, slug = 'loja', opts = {}) {
   const pw = 'A9' + randomBytes(12).toString('base64').replace(/[^A-Za-z0-9]/g, '').slice(0, 14) + 'z';
   // email no APEX do domínio (o catch-all do Email Routing pega *@dominio, não *@sub.dominio).
@@ -235,13 +240,14 @@ export async function provision({ token, name, workspaceId, dryRun = false, smok
       ownerDomain: process.env.N8N_OWNER_EMAIL_DOMAIN, // ex: <SEU-DOMINIO> (mesmo domínio do email-worker)
     });
     log(`  ✓ n8n pronto: api-key + mcp-token${n8n.licenseActivated ? ' + license' : ''} (owner: ${n8n.ownerEmail})`);
-    onPhase('setup', 'done'); onPhase('licenca', 'running'); onPhase('licenca', 'done');
+    onPhase('setup', 'done');
+    onPhase('licenca', 'running');
+    onPhase('licenca', licensePhaseStatus(n8n.licenseActivated));
     return {
       slug, projectId, environmentId, services,
       n8n_url: `https://${host}`,
       n8n_token: n8n.apiKey,            // → N8N_TOKEN (n8n-api, REST público) via wire-kit
       n8n_mcp_token: n8n.mcpToken,      // → N8N_MCP_TOKEN (n8n-native, /mcp-server/http)
-      license_activated: n8n.licenseActivated,
       n8n_owner: { email: n8n.ownerEmail, password: n8n.ownerPassword }, // leigo acessa a UI
     };
   } catch (err) {
