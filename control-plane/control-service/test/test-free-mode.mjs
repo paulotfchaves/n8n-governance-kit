@@ -1,6 +1,7 @@
-// test-free-mode.mjs — modo grátis dispensa comprador e limita por IP.
+// test-free-mode.mjs — modo grátis dispensa comprador e não tem limite algum (infra fica na conta
+// Railway do próprio usuário).
 // Roda: node control-plane/control-service/test/test-free-mode.mjs
-import { isFreeMode, checkIpLimit, FREE_MONTHLY_LIMIT_PER_IP } from '../lib/free-mode.mjs';
+import { isFreeMode } from '../lib/free-mode.mjs';
 import { handleProvisionStart, handleSolicitar } from '../lib/handlers.mjs';
 import { makeRunner } from './harness.mjs';
 
@@ -13,39 +14,30 @@ process.env.REQUIRE_PURCHASE = '1';
 t('REQUIRE_PURCHASE=1 desliga o modo grátis', isFreeMode() === false);
 delete process.env.REQUIRE_PURCHASE;
 
-// 2. limite por IP
-const poolWith = (n) => ({ query: async () => ({ rows: [{ n }] }) });
-t('abaixo do limite permite', (await checkIpLimit(poolWith(FREE_MONTHLY_LIMIT_PER_IP - 1), '1.2.3.4')).allowed === true);
-t('no limite bloqueia', (await checkIpLimit(poolWith(FREE_MONTHLY_LIMIT_PER_IP), '1.2.3.4')).allowed === false);
-t('sem IP bloqueia', (await checkIpLimit(poolWith(0), null)).allowed === false);
-
-// 3. provisionamento sem comprador funciona no modo grátis
+// 2. provisionamento sem comprador funciona no modo grátis, sem gate de nenhum tipo
 {
   let started = null;
   const res = await handleProvisionStart(
     {},
-    { email: 'qualquer@pessoa.com', name: 'Loja Teste', railway_token: 'tok', request_ip: '9.9.9.9' },
-    {
-      startBackground: (a) => { started = a; return 'prov-1'; },
-      checkIpLimit: async () => ({ allowed: true, count: 0, limit: FREE_MONTHLY_LIMIT_PER_IP }),
-    },
+    { email: 'qualquer@pessoa.com', name: 'Loja Teste', railway_token: 'tok' },
+    { startBackground: (a) => { started = a; return 'prov-1'; } },
   );
   t('modo grátis aceita sem comprador', res.status === 202);
   t('buyer vai null pro job', started.buyer === null);
-  t('IP é repassado ao job', started.requestIp === '9.9.9.9');
 }
 
-// 4. limite estourado devolve 429
+// 2b. sem IP algum reconhecível (ex.: request sem x-forwarded-for) — não há mais gate de IP,
+// então o provisionamento segue normalmente.
 {
   const res = await handleProvisionStart(
     {},
-    { email: 'a@b.com', name: 'X', railway_token: 'tok', request_ip: '9.9.9.9' },
-    { startBackground: () => 'x', checkIpLimit: async () => ({ allowed: false, count: 2, limit: 2 }) },
+    { email: 'sem-ip@pessoa.com', name: 'Loja Sem IP', railway_token: 'tok' },
+    { startBackground: () => 'prov-2' },
   );
-  t('limite por IP devolve 429', res.status === 429);
+  t('modo grátis funciona mesmo sem IP reconhecível', res.status === 202);
 }
 
-// 5. o pré-check do painel não pode barrar no modo grátis
+// 3. o pré-check do painel não pode barrar no modo grátis
 // (app/page.js:214 chama /api/solicitar ANTES de /api/provision; se ele der 403 o formulário morre)
 {
   const recorded = [];

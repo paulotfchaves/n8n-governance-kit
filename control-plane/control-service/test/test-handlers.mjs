@@ -9,6 +9,9 @@ const SECRET = 'master-secret-de-teste-32-bytes-aqui-ok';
 
 // Este arquivo valida o gate PAGO (comprador em `buyers`). O modo grátis (default) tem suite
 // própria em test-free-mode.mjs; aqui forçamos REQUIRE_PURCHASE=1 para exercitar o gate de sempre.
+// Escopado ao arquivo: guardamos o valor original e restauramos no fim (ver antes do `done()`),
+// pra um futuro assert de modo grátis adicionado neste arquivo não herdar modo pago em silêncio.
+const ORIGINAL_REQUIRE_PURCHASE = process.env.REQUIRE_PURCHASE;
 process.env.REQUIRE_PURCHASE = '1';
 
 // --- PURO (sem banco): branches de auth/validacao, os criticos de seguranca ---
@@ -133,4 +136,10 @@ if (url) {
 } else {
   console.log('⏭️  (handlers) testes de integracao com banco: SKIP (defina TEST_DATABASE_URL)');
 }
+
+// Restaura o valor original — sem isto, qualquer assert de modo grátis adicionado depois deste
+// ponto (neste arquivo ou em outro executado no mesmo processo) rodaria em modo pago por engano.
+if (ORIGINAL_REQUIRE_PURCHASE === undefined) delete process.env.REQUIRE_PURCHASE;
+else process.env.REQUIRE_PURCHASE = ORIGINAL_REQUIRE_PURCHASE;
+
 done();

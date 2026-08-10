@@ -17,16 +17,16 @@ const slugify = (s) => String(s || 'cliente').toLowerCase().normalize('NFD')
   .replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '').slice(0, 40) || 'cliente';
 
 // Dispara o job, retorna o provisionId imediatamente. O trabalho continua async (Railway = processo vivo).
-export function startProvisionJob(pool, { buyer, projectName, railwayToken, workspaceId, dryRun = false, smokeTested = false, requestIp = null }) {
+export function startProvisionJob(pool, { buyer, projectName, railwayToken, workspaceId, dryRun = false, smokeTested = false }) {
   const provisionId = newProvisioningId();
   const slug = slugify(projectName);
 
   const persistProvision = async (id, row) => {
     await pool.query(
-      `INSERT INTO provisions (id, buyer_id, project_name, slug, phases, state, request_ip)
-       VALUES ($1,$2,$3,$4,$5::jsonb,$6,$7)
+      `INSERT INTO provisions (id, buyer_id, project_name, slug, phases, state)
+       VALUES ($1,$2,$3,$4,$5::jsonb,$6)
        ON CONFLICT (id) DO UPDATE SET phases=$5::jsonb, state=$6, updated_at=now()`,
-      [id, row.buyer_id, row.project_name, slug, JSON.stringify(row.phases), row.state, requestIp],
+      [id, row.buyer_id, row.project_name, slug, JSON.stringify(row.phases), row.state],
     );
   };
 
