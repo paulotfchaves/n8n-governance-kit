@@ -1,32 +1,32 @@
 ---
-description: Configura como a Nova fala com você (nível de linguagem + autonomia). Roda 1 vez, antes de operar o n8n.
+description: Configures how Nova communicates with you (language level + autonomy). Run once, before operating n8n.
 ---
 
-# ⚙️ /configurar — ajuste a Nova ao seu jeito
+# ⚙️ /configurar — tune Nova to your style
 
-Você vai preencher o `preferencias.json` (Claude **e** Codex leem ele antes de agir). Leva 30 segundos.
+You will fill in `preferencias.json` (both Claude **and** Codex read it before acting). Takes 30 seconds.
 
-## Passos
+## Steps
 
-1. Leia `preferencias.json`. Se `preenchido` já for `true`, diga o que está configurado e pergunte se a pessoa quer **reconfigurar** ou **manter**. Se quiser manter, encerre.
+1. Read `preferencias.json`. If `preenchido` is already `true`, report what is configured and ask whether the user wants to **reconfigure** or **keep**. If they want to keep it, stop.
 
-2. Faça as 3 perguntas abaixo numa única mensagem (use o tool **AskUserQuestion** se estiver disponível; senão, pergunte em texto e aceite a resposta livre):
+2. Ask the 3 questions below in a single message (use the **AskUserQuestion** tool if available; otherwise ask in plain text and accept a free-form answer):
 
-   **a) Nível de linguagem** (`nivel_linguagem`):
-   - `extremo` — "Leigo total: explique tudo por analogia, nunca mostre ID/expressão/código cru sem traduzir."
-   - `nocao` — "Tenho alguma noção: pode usar termos como 'workflow', 'webhook', mas explique o resto."
-   - `tecnico` — "Entendo API/token/JSON: pode ser direto, mostrar IDs e expressões."
+   **a) Language level** (`nivel_linguagem`):
+   - `extremo` — "Complete beginner: explain everything by analogy, never show raw IDs/expressions/code without translating."
+   - `nocao` — "Some background: can use terms like 'workflow', 'webhook', but explain the rest."
+   - `tecnico` — "Understands API/token/JSON: be direct, show IDs and expressions."
 
-   **b) Autonomia** (`autonomia`):
-   - `pergunta_sempre` — "Me pergunte a cada passo antes de agir."
-   - `equilibrado` — "Aja no que é seguro/reversível, confirme o que muda produção."
-   - `age_sozinha` — "Seja proativa; só pare no que o harness exigir (mutação/delete)."
+   **b) Autonomy** (`autonomia`):
+   - `pergunta_sempre` — "Ask me at each step before acting."
+   - `equilibrado` — "Act on what is safe/reversible, confirm what changes production."
+   - `age_sozinha` — "Be proactive; only stop when the harness requires it (mutation/delete)."
 
-   **c) Nome do negócio** (`nome_negocio`): texto livre (ex: "Loja da Ana").
+   **c) Business name** (`nome_negocio`): free text (e.g. "Ana's Shop").
 
-3. Grave o `preferencias.json` com as respostas e **`"preenchido": true`** (mantenha `idioma: "pt-BR"`). Confirme: "Pronto — agora falo no nível **{nivel}** e ajo de forma **{autonomia}**."
+3. Write `preferencias.json` with the answers and **`"preenchido": true`** (keep `idioma: "pt-BR"`). Confirm: "Done — I will now speak at **{level}** level and act in **{autonomy}** mode."
 
-## Importante
+## Important
 
-- `autonomia` muda só **quanto a Nova fala/age sozinha** — **nunca** burla os gates de segurança do harness (`ask` em mutação, `deny` em delete). Segurança é física, não preferência.
-- Enquanto `preenchido` for `false`, o hook `preferencias-gate.sh` **bloqueia mutações** no n8n (leitura continua liberada). Por isso `/configurar` vem primeiro.
+- `autonomia` only changes **how much Nova speaks/acts on its own** — it **never** bypasses the harness security gates (`ask` on mutation, `deny` on delete). Security is physical, not a preference.
+- While `preenchido` is `false`, the `preferencias-gate.sh` hook **blocks n8n mutations** (read-only access remains open). That is why `/configurar` comes first.

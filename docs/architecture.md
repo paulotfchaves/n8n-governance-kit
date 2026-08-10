@@ -1,47 +1,47 @@
-# Arquitetura
+# Architecture
 
-## Visão de duas partes
+## Two-part overview
 
 ```
-                        ┌─────────────────────────── VOCÊ (operador) ──────────────────────────┐
-  Leigo abre            │                                                                       │
-  o painel    ──token──▶│  onboarding/worker  ──▶  provisioner (motor Railway)                  │
-  + nome cliente        │      (token in-flight,        │  fase infra:  n8n + postgres + redis  │
-                        │       nunca persistido)       │  fase env:    N8N_URL, WEBHOOK_URL    │
-                        │                               │  fase dns:    CNAME + propagação      │
-                        │                               │  fase verify: n8n no ar?              │
-                        │                               │  fase import: planta template golden  │
+                        ┌─────────────────────────── YOU (operator) ───────────────────────────┐
+  End user opens        │                                                                       │
+  the panel   ──token──▶│  onboarding/worker  ──▶  provisioner (Railway engine)                 │
+  + client name         │      (token in-flight,        │  infra phase:  n8n + postgres + redis │
+                        │       never persisted)        │  env phase:    N8N_URL, WEBHOOK_URL   │
+                        │                               │  dns phase:    CNAME + propagation    │
+                        │                               │  verify phase: n8n up?                │
+                        │                               │  import phase: plants golden template │
                         │                               ▼                                        │
                         │                       templates-catalog/isaque-v1 (IMPORT-SPEC)        │
                         └───────────────────────────────┬───────────────────────────────────────┘
-                                                         │ provisiona
+                                                         │ provisions
                                                          ▼
-                        ┌──────────────── AMBIENTE DO LEIGO (n8n próprio) ─────────────────┐
-                        │  client-kit/  instalado:                                          │
-                        │   .mcp.json  →  Claude Code/Codex fala com o n8n DELE             │
-                        │   squads/n8n-ops (Nova)  +  squads/tech-search                    │
-                        │   knowledge/ + rules/ + memory/  (guard-rails sanitizados)        │
-                        └───────────────────────────────────────────────────────────────────┘
+                        ┌──────────────── END USER ENVIRONMENT (own n8n) ─────────────────────┐
+                        │  client-kit/  installed:                                              │
+                        │   .mcp.json  →  Claude Code/Codex talks to their n8n                 │
+                        │   squads/n8n-ops (Nova)  +  squads/tech-search                       │
+                        │   knowledge/ + rules/ + memory/  (sanitized guard-rails)             │
+                        └───────────────────────────────────────────────────────────────────────┘
 ```
 
-## Por que duas partes separadas
+## Why two separate parts
 
-- **control-plane** roda na sua máquina/infra. Toca tokens de cliente → fica fora do que se distribui.
-- **client-kit** é a pasta que o cliente recebe. Zero segredo (envvars). É distribuível e auditável.
+- **control-plane** runs on your machine/infrastructure. It handles client tokens → kept out of what gets distributed.
+- **client-kit** is the folder the client receives. Zero secrets (env vars). Distributable and auditable.
 
-## Fronteira de segurança
+## Security boundary
 
-| Item | Onde vive | Regra |
-|------|-----------|-------|
-| Token Railway do cliente | control-plane, in-flight | usar e descartar; nunca KV/DB |
-| Token n8n do cliente | env do ambiente dele | injetado no `.mcp.json` via `${N8N_TOKEN}` |
-| Conhecimento (memory/KB) | client-kit, versionado | **sanitizado** antes de entrar (ver protocolo) |
-| Acervo bruto original | `_staging/` | gitignored, nunca versionado |
+| Item | Where it lives | Rule |
+|------|----------------|------|
+| Client Railway token | control-plane, in-flight | use and discard; never KV/DB |
+| Client n8n token | their environment's env | injected into `.mcp.json` via `${N8N_TOKEN}` |
+| Knowledge (memory/KB) | client-kit, versioned | **sanitized** before inclusion (see protocol) |
+| Raw original content | `_staging/` | gitignored, never versioned |
 
-## Sequência de construção (caminho crítico)
+## Build sequence (critical path)
 
-1. Sanitizar o 0,8% (memory + KB + rules) → `client-kit/` ← **passo atual (workflow)**
-2. Generalizar o motor (cortar Z-API/Nuvemshop) → `control-plane/provisioner/`
-3. Casca de onboarding (HTML + worker) → `control-plane/onboarding/`
-4. Empacotar template golden Isaque (IMPORT-SPEC) → `control-plane/templates-catalog/isaque-v1/`
-5. Bundle Claude-first: `.mcp.json` + squads instalados pelo worker no fim do provision
+1. Sanitize the 0.8% (memory + KB + rules) → `client-kit/` ← **current step (workflow)**
+2. Generalize the engine (cut Z-API/Nuvemshop) → `control-plane/provisioner/`
+3. Onboarding shell (HTML + worker) → `control-plane/onboarding/`
+4. Package golden Isaque template (IMPORT-SPEC) → `control-plane/templates-catalog/isaque-v1/`
+5. Claude-first bundle: `.mcp.json` + squads installed by the worker at the end of provisioning

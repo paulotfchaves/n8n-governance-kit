@@ -1,37 +1,37 @@
 ---
-description: Busca e aplica as atualizações mensais de workflows/integrações (Produto 2), pelo fluxo isolado.
+description: Fetches and applies monthly workflow/integration updates (Product 2) through the isolated flow.
 ---
 
-# 🔄 /atualizar-equipe — atualização mensal governada
+# 🔄 /atualizar-equipe — governed monthly update
 
-Puxa do servidor da Equipe Invisível as novidades do mês e aplica no SEU n8n com segurança (fluxo isolado), sem você abrir o n8n. **Seu token Railway nunca sai da sua máquina** — só workflows/conhecimento vêm do servidor.
+Pulls the month's changes from the n8n-governance-kit server and applies them to YOUR n8n safely (isolated flow), without you opening n8n. **Your Railway token never leaves your machine** — only workflows/knowledge come from the server.
 
-## Passos (a Nova segue isto)
+## Steps (Nova follows this)
 
-1. **Identidade.** Leia `.equipe/identity.json` (`provisioning_id`, `control_url`, `update_token`) e `.equipe/version.json` (`applied_updates`). Se faltar `.equipe/`, avise que o kit não tem identidade (instalado fora do provisionamento) e pare.
+1. **Identity.** Read `.equipe/identity.json` (`provisioning_id`, `control_url`, `update_token`) and `.equipe/version.json` (`applied_updates`). If `.equipe/` is missing, warn that the kit has no identity (installed outside of provisioning) and stop.
 
-2. **Versão atual.** `current_version` = última entrada de `applied_updates`. Se `applied_updates` estiver vazio (primeira atualização), envie `null`.
+2. **Current version.** `current_version` = last entry in `applied_updates`. If `applied_updates` is empty (first update), send `null`.
 
-3. **Consultar o servidor** (o `update_token` é seu — nunca o exponha no chat):
+3. **Query the server** (`update_token` is yours — never expose it in the chat):
    ```bash
    ID="$(grep -o '"provisioning_id"[^,]*' .equipe/identity.json | sed -E 's/.*"([^"]*)"$/\1/')"
    TOKEN="$(grep -o '"update_token"[^,]*' .equipe/identity.json | sed -E 's/.*"([^"]*)"$/\1/')"
    URL="$(grep -o '"control_url"[^,]*' .equipe/identity.json | sed -E 's/.*"([^"]*)"$/\1/')"
    curl -s -X POST "$URL/api/atualizar" -H "authorization: Bearer $TOKEN" \
      -H 'content-type: application/json' \
-     -d "{\"provisioning_id\":\"$ID\",\"current_version\":$CURRENT}"   # $CURRENT = "2026-06" ou null
+     -d "{\"provisioning_id\":\"$ID\",\"current_version\":$CURRENT}"   # $CURRENT = "2026-06" or null
    ```
-   - `401` → token inválido (identidade corrompida). `403` → assinatura inativa (renove na hub.la).
-   - `{ "atualizado": true }` → **já está atualizado**. Encerre.
-   - `{ "version": "2026-07", "artifacts": {...}, "changelog": "..." }` → há update.
+   - `401` → invalid token (corrupted identity). `403` → inactive subscription (renew at hub.la).
+   - `{ "atualizado": true }` → **already up to date**. Stop.
+   - `{ "version": "2026-07", "artifacts": {...}, "changelog": "..." }` → update available.
 
-4. **Mostrar o changelog** no nível de linguagem do `preferencias.json` e perguntar se quer aplicar agora.
+4. **Show the changelog** at the language level from `preferencias.json` and ask whether to apply now.
 
-5. **Aplicar pelo fluxo isolado.** Para cada workflow novo/alterado em `artifacts.workflows`, rode o **`/promover`** (duplicar → testar → backup → promover) — nunca aplique direto. Atualize `knowledge/` e `skills/` locais com `artifacts.knowledge`/`artifacts.skills`.
+5. **Apply via the isolated flow.** For each new/changed workflow in `artifacts.workflows`, run **`/promover`** (duplicate → test → backup → promote) — never apply directly. Update local `knowledge/` and `skills/` with `artifacts.knowledge`/`artifacts.skills`.
 
-6. **Registrar.** Adicione a `version` em `.equipe/version.json` → `applied_updates`. Confirme: *"Atualizado para {version}. Apliquei N workflow(s) pelo fluxo isolado."*
+6. **Record.** Add the `version` to `.equipe/version.json` → `applied_updates`. Confirm: *"Updated to {version}. Applied N workflow(s) via the isolated flow."*
 
-## Regras
-- **Nada toca produção sem o fluxo isolado** (`/promover`). Validação só conta E2E real.
-- Se um workflow falhar no teste, **não promova** esse; registre o aprendizado (`/aprender`) e siga com os que passaram.
-- `update_token` nunca vai pro chat nem é commitado (vive em `.equipe/`, gitignored).
+## Rules
+- **Nothing touches production without the isolated flow** (`/promover`). Validation only counts as real E2E.
+- If a workflow fails the test, **do not promote** it; record the learning (`/aprender`) and continue with the ones that passed.
+- `update_token` never goes into the chat or gets committed (lives in `.equipe/`, gitignored).

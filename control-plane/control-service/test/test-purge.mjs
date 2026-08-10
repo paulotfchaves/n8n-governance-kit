@@ -1,9 +1,10 @@
-// test-purge.mjs — retenção declarada de PII: purga condicional da credencial do owner, retenção por
-// idade de requests/credenciais, IP fora da coleta, e e-mail/name cru fora dos logs do provision.
-// Casos 1-5 batem no Postgres real (SQL puro; só testa de verdade contra o banco). Sem
-// TEST_DATABASE_URL eles fazem SKIP, como os demais testes de integração do serviço.
-// Caso 6 stuba `globalThis.fetch` (mesmo padrão de test-license-phase) e não precisa de banco.
-// Roda: node control-plane/control-service/test/test-purge.mjs
+// test-purge.mjs — declared PII retention: conditional purge of the owner credential, age-based
+// retention of requests/credentials, IP excluded from collection, and raw email/name kept out of
+// provision logs.
+// Cases 1-5 hit real Postgres (pure SQL; only truly tested against the database). Without
+// TEST_DATABASE_URL they SKIP, like the other integration tests in this service.
+// Case 6 stubs `globalThis.fetch` (same pattern as test-license-phase) and needs no database.
+// Run: node control-plane/control-service/test/test-purge.mjs
 import pg from 'pg';
 import { runMigrations } from '../lib/db.mjs';
 import { purgeProvisionPii, purgeOldRequests, purgeStaleCredentials } from '../lib/purge.mjs';
@@ -14,7 +15,7 @@ import { makeRunner } from './harness.mjs';
 const { t, done } = makeRunner('purge');
 
 // ---------------------------------------------------------------------------
-// Casos 1-5: banco real (SQL). Sem TEST_DATABASE_URL → SKIP dos casos de banco.
+// Cases 1-5: real database (SQL). Without TEST_DATABASE_URL → SKIP these cases.
 // ---------------------------------------------------------------------------
 const url = process.env.TEST_DATABASE_URL;
 if (url) {
@@ -23,8 +24,8 @@ if (url) {
     await runMigrations(pool);
     await pool.query('TRUNCATE provisions, provision_requests CASCADE');
 
-    // Caso 1: password NULL (swap completo) → limpa email + request_ip legado, escopado ao id, sem
-    // tocar download_token.
+    // Case 1: password NULL (full swap) → clears email + legacy request_ip, scoped to the id,
+    // without touching download_token.
     await pool.query(
       `INSERT INTO provisions (id, request_ip, n8n_owner_email, n8n_owner_password, download_token)
        VALUES ('purge-me', '9.9.9.9', 'real@user.com', NULL, 'tok-keep')`,
@@ -34,27 +35,27 @@ if (url) {
        VALUES ('outra', '1.1.1.1', 'outro@user.com', NULL, 'tok-outra')`,
     );
     const p1 = await purgeProvisionPii(pool, 'purge-me');
-    t('caso1: purgeProvisionPii devolve purged:true quando password é NULL', p1.purged === true);
+    t('case1: purgeProvisionPii returns purged:true when password is NULL', p1.purged === true);
     const row1 = (await pool.query('SELECT n8n_owner_email, request_ip, download_token FROM provisions WHERE id=$1', ['purge-me'])).rows[0];
-    t('caso1: n8n_owner_email zerado', row1.n8n_owner_email === null);
-    t('caso1: request_ip legado zerado', row1.request_ip === null);
-    t('caso1: download_token intacto', row1.download_token === 'tok-keep');
+    t('case1: n8n_owner_email cleared', row1.n8n_owner_email === null);
+    t('case1: legacy request_ip cleared', row1.request_ip === null);
+    t('case1: download_token intact', row1.download_token === 'tok-keep');
     const outra = (await pool.query('SELECT n8n_owner_email FROM provisions WHERE id=$1', ['outra'])).rows[0];
-    t('caso1: escopado ao provisionId (outra linha intacta)', outra.n8n_owner_email === 'outro@user.com');
+    t('case1: scoped to provisionId (other row untouched)', outra.n8n_owner_email === 'outro@user.com');
 
-    // Caso 2: password NÃO-nula (senha show-once) → não limpa nada, purged:false.
+    // Case 2: password NOT null (show-once password) → clears nothing, purged:false.
     await pool.query(
       `INSERT INTO provisions (id, request_ip, n8n_owner_email, n8n_owner_password, download_token)
        VALUES ('keep-cred', '2.2.2.2', 'show@once.com', 'A9senhaGerada1z', 'tok2')`,
     );
     const p2 = await purgeProvisionPii(pool, 'keep-cred');
-    t('caso2: purgeProvisionPii devolve purged:false quando password NÃO é NULL', p2.purged === false);
+    t('case2: purgeProvisionPii returns purged:false when password is NOT NULL', p2.purged === false);
     const row2 = (await pool.query('SELECT n8n_owner_email, n8n_owner_password, request_ip FROM provisions WHERE id=$1', ['keep-cred'])).rows[0];
-    t('caso2: credencial show-once sobrevive (email)', row2.n8n_owner_email === 'show@once.com');
-    t('caso2: credencial show-once sobrevive (password)', row2.n8n_owner_password === 'A9senhaGerada1z');
-    t('caso2: request_ip preservado enquanto a credencial vive', row2.request_ip === '2.2.2.2');
+    t('case2: show-once credential survives (email)', row2.n8n_owner_email === 'show@once.com');
+    t('case2: show-once credential survives (password)', row2.n8n_owner_password === 'A9senhaGerada1z');
+    t('case2: request_ip preserved while credential is alive', row2.request_ip === '2.2.2.2');
 
-    // Caso 3: purgeOldRequests deleta por created_at e devolve contagem.
+    // Case 3: purgeOldRequests deletes by created_at and returns a count.
     await pool.query('TRUNCATE provision_requests');
     await pool.query(
       `INSERT INTO provision_requests (email, created_at) VALUES
@@ -63,11 +64,11 @@ if (url) {
         ('novo@x.com',   now() - interval '5 days')`,
     );
     const p3 = await purgeOldRequests(pool, 30);
-    t('caso3: purgeOldRequests devolve contagem de deletados', p3.deleted === 2);
+    t('case3: purgeOldRequests returns count of deleted rows', p3.deleted === 2);
     const remaining = (await pool.query('SELECT count(*)::int n FROM provision_requests')).rows[0].n;
-    t('caso3: só a request recente sobra', remaining === 1);
+    t('case3: only the recent request remains', remaining === 1);
 
-    // Caso 4: purgeStaleCredentials zera credencial por idade de updated_at e devolve contagem.
+    // Case 4: purgeStaleCredentials nulls credential by updated_at age and returns a count.
     await pool.query('TRUNCATE provisions CASCADE');
     await pool.query(
       `INSERT INTO provisions (id, n8n_owner_email, n8n_owner_password, download_token, n8n_url, updated_at) VALUES
@@ -75,33 +76,33 @@ if (url) {
         ('fresca', 'fresca@x.com', 'A9nova1z', 'dtok2', 'https://b.up.railway.app', now() - interval '1 hour')`,
     );
     const p4 = await purgeStaleCredentials(pool, 72);
-    t('caso4: purgeStaleCredentials devolve contagem', p4.purged === 1);
+    t('case4: purgeStaleCredentials returns count', p4.purged === 1);
     const stale = (await pool.query('SELECT n8n_owner_email, n8n_owner_password, download_token, n8n_url FROM provisions WHERE id=$1', ['stale'])).rows[0];
-    t('caso4: credencial velha zerada (email)', stale.n8n_owner_email === null);
-    t('caso4: credencial velha zerada (password)', stale.n8n_owner_password === null);
-    t('caso4: download_token NUNCA purgado', stale.download_token === 'dtok');
-    t('caso4: n8n_url NUNCA purgado', stale.n8n_url === 'https://a.up.railway.app');
+    t('case4: stale credential cleared (email)', stale.n8n_owner_email === null);
+    t('case4: stale credential cleared (password)', stale.n8n_owner_password === null);
+    t('case4: download_token NEVER purged', stale.download_token === 'dtok');
+    t('case4: n8n_url NEVER purged', stale.n8n_url === 'https://a.up.railway.app');
     const fresca = (await pool.query('SELECT n8n_owner_email FROM provisions WHERE id=$1', ['fresca'])).rows[0];
-    t('caso4: credencial recente intacta', fresca.n8n_owner_email === 'fresca@x.com');
+    t('case4: recent credential intact', fresca.n8n_owner_email === 'fresca@x.com');
 
-    // Caso 5: recordRequest grava NULL em request_ip mesmo recebendo IP.
+    // Case 5: recordRequest stores NULL in request_ip even when an IP is provided.
     await pool.query('TRUNCATE provision_requests');
     const id5 = await recordRequest(pool, { request_ip: '8.8.8.8', email: 'a@b.com', project_name: 'X', user_agent: 'ua', gate_result: 'free_mode' });
     const rec = (await pool.query('SELECT request_ip, email FROM provision_requests WHERE id=$1', [id5])).rows[0];
-    t('caso5: recordRequest grava NULL em request_ip mesmo recebendo IP', rec.request_ip === null);
-    t('caso5: recordRequest ainda grava o resto (email)', rec.email === 'a@b.com');
+    t('case5: recordRequest stores NULL in request_ip even when an IP is provided', rec.request_ip === null);
+    t('case5: recordRequest still stores the rest (email)', rec.email === 'a@b.com');
   } finally {
     await pool.end();
   }
 } else {
-  console.log('⏭️  (purge) casos 1-5 de banco: SKIP (defina TEST_DATABASE_URL)');
+  console.log('⏭️  (purge) cases 1-5 database: SKIP (set TEST_DATABASE_URL)');
 }
 
 // ---------------------------------------------------------------------------
-// Caso 6: logs. Com fetch stubado (padrão de test-license-phase), a saída de log() do provision não
-// contém o e-mail do owner nem o `name` cru — só o slug. Sem banco.
-// O `name` carrega maiúsculas/espaços/acento pra que "só o slug" seja verificável: se o log tivesse
-// o name cru, apareceria "Minha Loja Legal Ção"; o slug é "minha-loja-legal-cao".
+// Case 6: logs. With fetch stubbed (same pattern as test-license-phase), the log() output from
+// provision does not contain the owner email or the raw `name` — only the slug. No database needed.
+// `name` includes uppercase/spaces/accents so "only the slug" is verifiable: if the log had the
+// raw name, it would show "Minha Loja Legal Ção"; the slug is "minha-loja-legal-cao".
 // ---------------------------------------------------------------------------
 {
   const NAME = 'Minha Loja Legal Ção';
@@ -110,18 +111,18 @@ if (url) {
   const OWNER_PW = 'Escolhida99';
   const HOST = 'minha-loja-production.up.railway.app';
 
-  // Zera os sleeps do provision (poll de deploy, waitForN8n) — o teste não deve esperar em relógio real.
+  // Zero out the sleeps in provision (deploy poll, waitForN8n) — the test must not wait on real time.
   const realSetTimeout = globalThis.setTimeout;
   globalThis.setTimeout = (fn) => realSetTimeout(fn, 0);
 
-  // Stub do fetch: cobre Railway GraphQL + healthz + n8n REST. Devolve 2xx em tudo, com o mínimo de
-  // shape que cada passo do provision lê. O swap de identidade responde 2xx nas duas metades → o
-  // caminho que chega em `(owner: ...)` na linha do log final.
+  // Fetch stub: covers Railway GraphQL + healthz + n8n REST. Returns 2xx for everything, with the
+  // minimum shape each provision step reads. The identity swap responds 2xx on both halves →
+  // the path that reaches `(owner: ...)` in the final log line.
   const realFetch = globalThis.fetch;
   const jsonReply = (body) => ({ ok: true, status: 200, headers: { get: () => 'n8n-auth=T1' }, json: async () => body, text: async () => '' });
   globalThis.fetch = async (target, init = {}) => {
     const u = String(target);
-    // Railway GraphQL (backboard) — discrimina pela query no body.
+    // Railway GraphQL (backboard) — discriminated by query in the body.
     if (u.includes('backboard.railway.com')) {
       const q = init.body ? String(init.body) : '';
       if (q.includes('me{workspaces')) return jsonReply({ data: { me: { workspaces: [{ id: 'ws1', name: 'W' }] } } });
@@ -156,11 +157,11 @@ if (url) {
   }
 
   const blob = logs.join('\n');
-  t('caso6: o slug aparece no log (diagnóstico legítimo)', blob.includes(SLUG));
-  t('caso6: o e-mail do owner NUNCA aparece no log', !blob.includes(OWNER_EMAIL));
-  t('caso6: o `name` cru NUNCA aparece no log', !blob.includes(NAME));
-  // sanidade: o provision realmente chegou ao fim (sem erro), senão o teste seria vácuo.
-  t('caso6: provision rodou até o fim (sem erro de stub)', !blob.includes('__ERRO__'));
+  t('case6: slug appears in the log (legitimate diagnostic)', blob.includes(SLUG));
+  t('case6: owner email NEVER appears in the log', !blob.includes(OWNER_EMAIL));
+  t('case6: raw `name` NEVER appears in the log', !blob.includes(NAME));
+  // sanity: provision actually ran to completion (no error), otherwise the test would be vacuous.
+  t('case6: provision ran to completion (no stub error)', !blob.includes('__ERRO__'));
 }
 
 done();

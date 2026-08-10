@@ -147,46 +147,46 @@ When designing tool sub-workflows that LOG every call to `isaque_tool_calls`, en
 
 Always: `Shape Output (OK or Not Found)` → `Build Log SQL` → `Log Tool Call`.
 
-## 21. Handoff humano: tag obrigatória no Z-API WhatsApp Business
+## 21. Human handoff: mandatory tag in Z-API WhatsApp Business
 
-Quando handoff_human é acionado, NÃO BASTA registrar `isaque_handoffs` + enviar mensagem de confirmação ao cliente. O atendente humano só sabe que precisa responder se a conversa estiver TAGGED no WhatsApp Business. V1 fazia isso via Z-API:
+When handoff_human is triggered, it is NOT ENOUGH to write to `isaque_handoffs` + send a confirmation message to the customer. The human agent only knows they need to respond if the conversation is TAGGED in WhatsApp Business. V1 did this via Z-API:
 
 ```
 PUT https://api.z-api.io/instances/{instance}/token/{token}/chats/{phone}/tags/{tag_id}/add
 Header: Client-Token: {client_token}
 ```
 
-Tags da {{CLIENT}} (extraídas do V1 SDR Roteador `credentials-whats`):
-- `21` = suporte (handoff humano)
-- `22` = em atendimento (bot atendendo)
-- `23` = aguardando (esperando cliente)
+{{CLIENT}} tags (extracted from V1 SDR Router `credentials-whats`):
+- `21` = support (human handoff)
+- `22` = in service (bot attending)
+- `23` = waiting (waiting for customer)
 
-Sem essa chamada, a fila de "precisa atender" no WhatsApp Business UI fica vazia, mesmo com handoffs registrados no DB. Atendentes não veem.
+Without this call, the "needs attention" queue in the WhatsApp Business UI stays empty, even with handoffs registered in the DB. Human agents do not see them.
 
-Implementação V2 (FIX32a, 2026-05-24): adicionar HTTP Request node no `[Isaque] V2 Handoff` workflow após `Send Customer Confirmation`, em paralelo com `Build Outbound Log SQL`. Marcar `onError: continueRegularOutput` para que falha na tag não bloqueie o handoff (graceful degradation).
+V2 implementation (FIX32a, 2026-05-24): add HTTP Request node in `[Isaque] V2 Handoff` workflow after `Send Customer Confirmation`, in parallel with `Build Outbound Log SQL`. Set `onError: continueRegularOutput` so a tag failure does not block the handoff (graceful degradation).
 
-## 22. Formatação de output estruturado (status de pedido): lista > prosa com ponto-e-vírgula
+## 22. Structured output formatting (order status): list > prose with semicolons
 
-gpt-5 tem tendência natural a inline-encadear campos com `;` quando recebe um objeto JSON estruturado da tool: "Status: X; Pagamento: Y; Entrega: Z; ...". Isso é INILEGÍVEL no WhatsApp em produção (1 parede de texto sem respiro).
+gpt-5 has a natural tendency to inline-chain fields with `;` when it receives a structured JSON object from a tool: "Status: X; Pagamento: Y; Entrega: Z; ...". This is UNREADABLE on WhatsApp in production (one wall of text with no breathing room).
 
-Fix no prompt: dar regra POSITIVA (exemplo bom) E NEGATIVA (exemplo ruim) lado-a-lado, focando em campos comuns de pedido (Pagamento, Pedido, Envio, Item, Total, Entrega). Usar formato `• campo: valor` (ou `- campo: valor`; o Formatter converte hífens em `•` via regex `^\s*[-*+]\s+`).
+Prompt fix: provide a POSITIVE rule (good example) AND NEGATIVE (bad example) side-by-side, focusing on common order fields (Pagamento, Pedido, Envio, Item, Total, Entrega). Use format `• field: value` (or `- field: value`; the Formatter converts hyphens to `•` via regex `^\s*[-*+]\s+`).
 
-Validado 2026-05-24 em #378 (voided com 6 campos) e #370 (shipped com 2 campos): agent agora produz lista limpa com pergunta-CTA em chunk separado por `\n\n`.
+Validated 2026-05-24 on #378 (voided with 6 fields) and #370 (shipped with 2 fields): agent now produces a clean list with a CTA question in a separate `\n\n` chunk.
 
-## 23. Order lookup com email como fallback: cliente não-técnico raramente tem o número à mão
+## 23. Order lookup with email as fallback: non-technical customers rarely have the order number handy
 
-Padrão UX validado 2026-05-24: customer support tool tem que aceitar AMBOS número de pedido E email do cliente como input, com o sub-workflow detectando o tipo. Cliente típico WhatsApp:
-- Email é fácil de copiar/falar (10/10 sabem)
-- Número do pedido é difícil de achar no email/UI (3/10 sabem)
+UX pattern validated 2026-05-24: the customer support tool must accept BOTH order number AND customer email as input, with the sub-workflow detecting the type. Typical WhatsApp customer:
+- Email is easy to copy/say (10/10 know it)
+- Order number is hard to find in email/UI (3/10 know it)
 
-Pattern de implementação:
-1. Tool aceita 1 input string genérica
+Implementation pattern:
+1. Tool accepts 1 generic string input
 2. Sub-workflow regex `^[^\s@]+@[^\s@]+\.[^\s@]+$` → email path
-3. Email path: fetch /orders?q=email (Nuvemshop API), client-side filter por `customer.email`, sort desc por `created_at`, slice(0,3)
-4. Retorno tem `match_type: "number" | "email" | "none"` para o prompt do agent saber como humanizar
-5. Agent mostra lista numerada, cliente seleciona, agent chama tool DE NOVO com número específico
+3. Email path: fetch /orders?q=email (Nuvemshop API), client-side filter by `customer.email`, sort desc by `created_at`, slice(0,3)
+4. Return has `match_type: "number" | "email" | "none"` so the agent's prompt knows how to humanize the response
+5. Agent shows a numbered list, customer selects, agent calls the tool AGAIN with the specific number
 
-Sem isso, o agent acaba pedindo ao cliente algo que ele NÃO TEM (o número), gerando atrito. Com isso, cliente consegue se desbloquear sozinho com o email da compra.
+Without this, the agent ends up asking the customer for something they DON'T HAVE (the order number), generating friction. With it, the customer can unblock themselves using the purchase email.
 
 ## Bonus: how to run a real n8n migration when migrations went to wrong DB
 

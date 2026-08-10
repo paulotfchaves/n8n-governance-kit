@@ -1,4 +1,4 @@
-# SANITIZED 2026-06-16: tenant data -> placeholders; contexto tecnico preservado
+# SANITIZED 2026-06-16: tenant data -> placeholders; technical context preserved verbatim
 # Z-API (WhatsApp BR provider) — learnings
 # Validated against instance {{CREDENTIAL_ID}} ({{CLIENT}})
 
@@ -78,14 +78,14 @@ learnings:
     source_codebase: {{CLIENT}}
     validated_date: 2026-06-10
     description: |
-      Z-API exposes WhatsApp Business chat tags (etiquetas) for routing/triage, assigned
+      Z-API exposes WhatsApp Business chat tags (labels/tags) for routing/triage, assigned
       numeric IDs. Tags CAN be created via API (no need to pre-create in the UI), but the
       create endpoint lives under /business/, NOT /tags. PUT /add adds a tag to a chat;
       PUT /remove removes. Without tagging, human agents have no signal a handoff arrived.
       Requires a CONNECTED account (GET/POST against tags on a disconnected instance →
       "You need to be connected with whatsapp"). WhatsApp Business account required
       (isBusiness:true via GET /device); a fresh account only has the default filters
-      (Não lidas / Favoritos / Grupos) until custom labels are created.
+      (Unread / Favorites / Groups) until custom labels are created.
     example_good: |
       # CREATE a tag (TRAP: POST /tags → 405; correct path is /business/create-tag):
       POST  /instances/{inst}/token/{token}/business/create-tag   body {name, color}  → {id: "4"}
@@ -168,7 +168,7 @@ learnings:
     description: |
       Z-API webhook config has separate URLs per event: "Ao receber" (received),
       "Ao enviar" (sent), message status, delivery, presence, connect/disconnect,
-      plus a "Notificar as enviadas por mim também" toggle. If you point them all to
+      plus a "Notificar as enviadas por mim também" (also notify me about my own sent messages) toggle. If you point them all to
       the SAME inbound webhook and enable notify-sent-by-me, the inbound starts
       receiving:
         - MessageStatusCallback / DeliveryCallback / PresenceChatCallback / Connected

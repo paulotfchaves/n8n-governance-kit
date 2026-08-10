@@ -1,6 +1,6 @@
 ---
 name: always-handoff-to-devops-for-push
-description: "NUNCA executar `git push` / `gh pr create` / `gh pr merge` diretamente — mesmo se o usuário pedir explicitamente, fazer handoff formal para @devops. Regra estabelecida em 2026-05-25 após push direto."
+description: "NEVER run `git push` / `gh pr create` / `gh pr merge` directly — even if the user asks explicitly, do a formal handoff to @devops. Rule established on 2026-05-25 after a direct push."
 metadata: 
   node_type: memory
   type: feedback
@@ -10,21 +10,21 @@ sanitized_at: "2026-06-16"
 sanitized_note: "tenant data (phones, resource IDs, instance URL, client name) -> placeholders; contexto tecnico preservado verbatim"
 ---
 
-Quando o usuário pedir `git push`, `commit push`, `gh pr create`, `gh pr merge`, force-push ou qualquer operação que escreva no remoto / CI / shared state:
+When the user asks for `git push`, `commit push`, `gh pr create`, `gh pr merge`, force-push, or any operation that writes to remote / CI / shared state:
 
-**NÃO execute diretamente.** Mesmo que o usuário tenha pedido em linguagem direta ("commit push", "faz o push", "manda pro main").
+**DO NOT execute directly.** Even if the user asked in plain language ("commit push", "push it", "send to main").
 
-Em vez disso:
-1. Faça commit local normalmente (isso continua permitido).
-2. Pare antes do push.
-3. **Peça confirmação explícita ao usuário** — push/PR é operação sensível. Mostre branch, commit SHA e arquivos, e só prossiga com o "sim". (No kit não há `@devops`; "handoff para @devops" = parar e confirmar — ver `CLAUDE.md` → Tradução de vocabulário.)
-4. Avise o usuário o que foi/será enviado.
+Instead:
+1. Do the local commit normally (this is still allowed).
+2. Stop before the push.
+3. **Ask for explicit user confirmation** — push/PR is a sensitive operation. Show the branch, commit SHA and files, and proceed only with a "yes". (The kit has no `@devops`; "handoff to @devops" = stop and confirm — see `CLAUDE.md` → Vocabulary translation.)
+4. Inform the user what was/will be sent.
 
-**Why:** A `agent-authority.md` define `git push`, `gh pr create/merge`, MCP add/remove e CI/CD como EXCLUSIVOS do @devops. O usuário pediu para reforçar essa regra em 2026-05-25 após eu executar um `git push` direto a pedido dele ("commit push") — a permissão do usuário NÃO bypassa a regra de delegação. Autorização ad-hoc não substitui handoff formal — o @devops existe para garantir review do que vai pro remoto (verificar branch correto, segredos vazados, secrets em diff, hooks, etc.).
+**Why:** `agent-authority.md` defines `git push`, `gh pr create/merge`, MCP add/remove, and CI/CD as EXCLUSIVE to @devops. The user asked to reinforce this rule on 2026-05-25 after I ran a direct `git push` at their request ("commit push") — user permission does NOT bypass the delegation rule. Ad-hoc authorization is not a substitute for a formal handoff — @devops exists to ensure review of what goes to remote (checking the correct branch, leaked secrets, secrets in diff, hooks, etc.).
 
 **How to apply:**
-- Operações **PERMITIDAS sem handoff**: `git add`, `git commit`, `git status`, `git diff`, `git log`, `git branch`, `git checkout`, `git merge` (local), `git stash`.
-- Operações **REQUEREM handoff @devops**: `git push`, `git push --force`, `gh pr create`, `gh pr merge`, `gh pr close`, `gh release`, qualquer `--force` em remoto, MCP add/remove/configure, CI/CD pipeline edits.
-- Se o usuário insistir ("just push"), repita o handoff — não execute. O handoff é overhead mínimo (1 invocação de skill).
+- Operations **ALLOWED without handoff**: `git add`, `git commit`, `git status`, `git diff`, `git log`, `git branch`, `git checkout`, `git merge` (local), `git stash`.
+- Operations **REQUIRING @devops handoff**: `git push`, `git push --force`, `gh pr create`, `gh pr merge`, `gh pr close`, `gh release`, any `--force` to remote, MCP add/remove/configure, CI/CD pipeline edits.
+- If the user insists ("just push"), repeat the handoff — do not execute. The handoff is minimal overhead (1 skill invocation).
 
-No kit, o gate de push/PR também é físico: `git push` / `gh pr create` / `gh pr merge` estão em `ask` no `.claude/settings.json` (o harness pede confirmação). Não há `agent-authority.md`/`agent-handoff.md` aqui — a regra vale como "pare e confirme".
+In the kit, the push/PR gate is also physical: `git push` / `gh pr create` / `gh pr merge` are set to `ask` in `.claude/settings.json` (the harness prompts for confirmation). There is no `agent-authority.md`/`agent-handoff.md` here — the rule applies as "stop and confirm".

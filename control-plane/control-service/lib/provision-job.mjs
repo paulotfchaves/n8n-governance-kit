@@ -1,6 +1,7 @@
-// provision-job.mjs — wiring REAL do provisionamento em background: cria/atualiza a row em
-// `provisions`, roda o engine (provision-runner) com o provisioner+kit-builder reais, e registra
-// o download one-time ao concluir. O token Railway vive SO nesta closure — nunca persistido.
+// provision-job.mjs — real wiring for background provisioning: creates/updates the row in
+// `provisions`, runs the engine (provision-runner) with the real provisioner+kit-builder, and
+// registers the one-time download token on completion. The Railway token lives ONLY in this
+// closure — never persisted.
 import { newProvisioningId } from './identity.mjs';
 import { runProvision } from './provision-runner.mjs';
 import { provision as realProvision } from '../../provisioner/railway-provision.mjs';
@@ -18,7 +19,7 @@ const BUILD_ROOT = join(HERE, '..', '..', '..', '_staging', 'kits'); // gitignor
 const slugify = (s) => String(s || 'cliente').toLowerCase().normalize('NFD')
   .replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '').slice(0, 40) || 'cliente';
 
-// Dispara o job, retorna o provisionId imediatamente. O trabalho continua async (Railway = processo vivo).
+// Fires the job and returns the provisionId immediately. Work continues async (Railway = live process).
 export function startProvisionJob(pool, { buyer, projectName, railwayToken, workspaceId, dryRun = false, smokeTested = false, ownerEmail = null, ownerPassword = null }) {
   const provisionId = newProvisioningId();
   const slug = slugify(projectName);
@@ -44,11 +45,11 @@ export function startProvisionJob(pool, { buyer, projectName, railwayToken, work
       [provisionId, result.n8n_url ?? null, result.identity?.kit_version ?? null, token,
         result.n8n_owner?.email ?? null, result.n8n_owner?.password ?? null],
     );
-    // Swap completo (password NULL): o e-mail escolhido virou o login do n8n e não tem mais função —
-    // purga imediata no modo grátis. purgeProvisionPii só limpa quando a senha é NULL (a show-once
-    // sobrevive até a retenção por idade).
+    // Full swap (password NULL): the chosen email has become the n8n login and no longer serves a
+    // purpose — immediate purge in free mode. purgeProvisionPii only clears when password is NULL
+    // (show-once credentials survive until age-based retention).
     if (isFreeMode()) await purgeProvisionPii(pool, provisionId);
-  }).catch(() => { /* erro de fase ja foi marcado pelo runProvision via persistProvision */ });
+  }).catch(() => { /* phase error was already recorded by runProvision via persistProvision */ });
 
   return provisionId;
 }

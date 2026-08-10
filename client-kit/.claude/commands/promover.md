@@ -1,27 +1,27 @@
 ---
-description: Aplica uma mudança com segurança — fluxo isolado (duplicar→testar→backup→promover) ou completo (direto, só p/ trivial).
-argument-hint: "[workflow id ou nome] [o que mudar]"
+description: Applies a change safely — isolated flow (duplicate→test→backup→promote) or direct (only for trivial changes).
+argument-hint: "[workflow id or name] [what to change]"
 ---
 
-# 🚦 /promover — mudar produção sem quebrar
+# 🚦 /promover — change production without breaking it
 
-Toda mudança em workflow ativo passa por aqui. A Nova **sempre pergunta** qual fluxo usar:
+Every change to an active workflow goes through here. Nova **always asks** which flow to use:
 
-- **Isolado** (padrão, recomendado): testa numa cópia, só promove com 100% de aprovação. Produção fica intacta até o fim.
-- **Completo**: aplica direto em produção. Só para mudança trivial e reversível (ex: ajustar um texto), com confirmação.
+- **Isolated** (default, recommended): tests on a copy, only promotes with 100% pass. Production stays intact until the end.
+- **Direct**: applies straight to production. Only for trivial and reversible changes (e.g. adjusting a text), with confirmation.
 
-## Fluxo isolado (a Nova segue isto)
+## Isolated flow (Nova follows this)
 
-1. **Backup** do workflow de produção atual → `workflows/backups/<id>__pre-promocao__<UTC>.json` (o hook `auto-backup.sh` já faz no update; faça explícito aqui também).
-2. **Duplicar**: crie uma cópia do workflow (`[Teste] <nome>`), **inativa**, tag `status:test`.
-3. **Isolar**: roteie a cópia por um identificador de teste (número/rota de teste) — produção **não** recebe nada da cópia.
-4. **Testar até 100%**: aplique a mudança na cópia; valide com **pinned data** (`prepare_test_pin_data` + `test_workflow`) e depois com **payload real** (validação só conta E2E real). Itere até verde.
-5. **Promover**: só com 100% → aplique a mudança no workflow de produção (`mcp__n8n-native__update_workflow`, gate `ask`), garanta `settings.errorWorkflow` anexado, tag `status:prod`.
-6. **Limpar + logar**: arquive/remova a cópia de teste; registre no audit log o que mudou e o caminho do backup.
+1. **Backup** the current production workflow → `workflows/backups/<id>__pre-promotion__<UTC>.json` (the `auto-backup.sh` hook already does this on update; do it explicitly here too).
+2. **Duplicate**: create a copy of the workflow (`[Test] <name>`), **inactive**, tag `status:test`.
+3. **Isolate**: route the copy through a test identifier (test number/route) — production **receives nothing** from the copy.
+4. **Test until 100%**: apply the change to the copy; validate with **pinned data** (`prepare_test_pin_data` + `test_workflow`) and then with a **real payload** (validation only counts as real E2E). Iterate until green.
+5. **Promote**: only at 100% → apply the change to the production workflow (`mcp__n8n-native__update_workflow`, gate `ask`), ensure `settings.errorWorkflow` is attached, tag `status:prod`.
+6. **Clean up + log**: archive/remove the test copy; record in the audit log what changed and the backup path.
 
-## Fluxo completo (só trivial)
-- Backup → mudança direta em produção (gate `ask`) → confirme o efeito. Sem etapa de cópia.
+## Direct flow (trivial only)
+- Backup → direct change in production (gate `ask`) → confirm the effect. No copy step.
 
-## Regras
-- Pergunte **isolado ou completo** antes de tocar produção. Default = isolado.
-- Nunca teste cego no caminho vivo. `delete` não acontece aqui (o harness bloqueia — só pela UI do n8n).
+## Rules
+- Ask **isolated or direct** before touching production. Default = isolated.
+- Never test blindly on the live path. `delete` does not happen here (the harness blocks it — only through the n8n UI).

@@ -1,5 +1,5 @@
-// spike-owner-swap.mjs — descobre se dá para trocar email+senha do owner via API interna do n8n.
-// Roda contra n8n local: node spike-owner-swap.mjs http://localhost:5678
+// spike-owner-swap.mjs — discovers whether owner email+password can be swapped via n8n's internal API.
+// Run against a local n8n: node spike-owner-swap.mjs http://localhost:5678
 const url = (process.argv[2] || 'http://localhost:5678').replace(/\/$/, '');
 
 async function rest(method, path, body, cookie) {
@@ -21,13 +21,13 @@ const NEW_PW = 'Escolhida99';
 const out = [];
 const rec = (name, r) => { out.push({ name, status: r.status, ok: r.ok, body: r.j }); console.log(`${r.ok ? 'OK ' : 'FAIL'} ${name} → HTTP ${r.status}`, JSON.stringify(r.j).slice(0, 300)); };
 
-// 1. owner-setup igual ao provisionador faz hoje
+// 1. owner-setup identical to what the provisioner does today
 const su = await rest('POST', '/owner/setup', { email: OLD_EMAIL, firstName: 'Admin', lastName: 'Loja', password: OLD_PW });
 rec('owner/setup', su);
-if (!su.ok) { console.error('owner-setup falhou — spike inconclusivo'); process.exit(2); }
+if (!su.ok) { console.error('owner-setup failed — spike inconclusive'); process.exit(2); }
 let cookie = su.cookie;
 
-// 2. mintar API key ANTES da troca, para checar depois se sobrevive
+// 2. mint API key BEFORE the swap, to check afterwards whether it survives
 const sc = await rest('GET', '/api-keys/scopes', null, cookie);
 if (sc.cookie) cookie = sc.cookie;
 const ak = await rest('POST', '/api-keys', { label: 'spike', expiresAt: null, scopes: sc.j.data || sc.j }, cookie);
@@ -35,9 +35,9 @@ rec('api-keys (antes da troca)', ak);
 if (ak.cookie) cookie = ak.cookie;
 const apiKey = ak.j?.data?.rawApiKey || ak.j?.data?.apiKey;
 
-// 3. tentar trocar o e-mail — variantes de payload, porque a forma exata é o que queremos descobrir.
-// n8n rotaciona o cookie de sessão (n8n-auth) a cada mutação bem-sucedida em /rest/me — cada chamada
-// abaixo precisa usar o cookie devolvido pela chamada anterior, não um cookie estático.
+// 3. attempt to swap the email — payload variants, because the exact form is what we want to discover.
+// n8n rotates the session cookie (n8n-auth) on every successful mutation to /rest/me — each call
+// below must use the cookie returned by the previous call, not a static cookie.
 const emailChange = await rest('PATCH', '/me', { email: NEW_EMAIL, firstName: 'Admin', lastName: 'Loja', currentPassword: OLD_PW }, cookie);
 rec('PATCH /me (email + currentPassword)', emailChange);
 if (emailChange.cookie) cookie = emailChange.cookie;
@@ -46,41 +46,41 @@ const emailChangeNoPw = await rest('PATCH', '/me', { email: NEW_EMAIL, firstName
 rec('PATCH /me (email sem currentPassword)', emailChangeNoPw);
 if (emailChangeNoPw.cookie) cookie = emailChangeNoPw.cookie;
 
-// 4. tentar trocar a senha
+// 4. attempt to swap the password
 const pwChange = await rest('PATCH', '/me/password', { currentPassword: OLD_PW, newPassword: NEW_PW }, cookie);
 rec('PATCH /me/password', pwChange);
 if (pwChange.cookie) cookie = pwChange.cookie;
 
-// 5. quem sou eu agora? GET /rest/me não existe no n8n 2.33.7 (404 sempre) — a rota real é GET /rest/login
+// 5. who am I now? GET /rest/me does not exist in n8n 2.33.7 (always 404) — the real route is GET /rest/login
 const whoAmI = await rest('GET', '/login', null, cookie);
 rec('GET /login (quem sou eu, depois)', whoAmI);
 if (whoAmI.cookie) cookie = whoAmI.cookie;
 
-// 6. login com as credenciais novas funciona?
+// 6. does login with the new credentials work?
 const loginNew = await rest('POST', '/login', { emailOrLdapLoginId: NEW_EMAIL, password: NEW_PW });
 rec('POST /login (credenciais novas)', loginNew);
 
-// 7. a API key sobreviveu à troca?
+// 7. did the API key survive the swap?
 let apiKeyAfter = { ok: false, status: 0 };
 if (apiKey) {
   const r = await fetch(`${url}/api/v1/workflows?limit=1`, { headers: { 'X-N8N-API-KEY': apiKey } });
   apiKeyAfter = { ok: r.ok, status: r.status };
-  console.log(`${r.ok ? 'OK ' : 'FAIL'} api-key sobreviveu → HTTP ${r.status}`);
-  out.push({ name: 'api-key pos-troca', status: r.status, ok: r.ok });
+  console.log(`${r.ok ? 'OK ' : 'FAIL'} api-key survived → HTTP ${r.status}`);
+  out.push({ name: 'api-key post-swap', status: r.status, ok: r.ok });
 }
 
 console.log('\n--- RESUMO ---');
 console.log(JSON.stringify(out, null, 2));
 
-// --- Veredito: os 4 critérios que este spike existe para responder ---
-console.log('\n--- VEREDITO ---');
+// --- Verdict: the 4 criteria this spike exists to answer ---
+console.log('\n--- VERDICT ---');
 let fails = 0;
 const t = (name, condition) => { if (!condition) fails++; console.log(`${condition ? '✅' : '❌'} ${name}`); };
 
-t('troca de e-mail retorna 2xx', emailChange.ok);
-t('troca de senha retorna 2xx', pwChange.ok);
-t('login com e-mail e senha NOVOS retorna 2xx', loginNew.ok);
-t('API key mintada ANTES da troca ainda autentica em /api/v1/workflows', apiKeyAfter.ok);
+t('email swap returns 2xx', emailChange.ok);
+t('password swap returns 2xx', pwChange.ok);
+t('login with NEW email and password returns 2xx', loginNew.ok);
+t('API key minted BEFORE swap still authenticates at /api/v1/workflows', apiKeyAfter.ok);
 
-console.log(`\n${fails === 0 ? '🎉 VIÁVEL — os 4 critérios passaram' : `💥 ${fails} CRITÉRIO(S) FALHARAM`}`);
+console.log(`\n${fails === 0 ? '🎉 VIABLE — all 4 criteria passed' : `💥 ${fails} CRITERIA FAILED`}`);
 process.exit(fails === 0 ? 0 : 1);

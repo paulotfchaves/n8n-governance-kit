@@ -1,11 +1,11 @@
-# Deploy do control-service: sobe só o que ele precisa (control-plane/ + client-kit/),
-# com Root Directory = control-plane/control-service. Exclui o resto (AIOX, etc.).
+# control-service deploy: uploads only what it needs (control-plane/ + client-kit/),
+# with Root Directory = control-plane/control-service. Excludes everything else (AIOX, etc.).
 /*
 !/control-plane/
 !/client-kit/
 !/Dockerfile
 
-# Pesos/segredos mesmo dentro dos incluidos:
+# Sensitive files/secrets even within the included paths:
 **/node_modules/
 **/.next/
 **/_staging/

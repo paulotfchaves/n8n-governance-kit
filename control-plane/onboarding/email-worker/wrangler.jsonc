@@ -1,22 +1,22 @@
 {
-  // Email worker da Equipe Invisível — captura a license key do n8n.
-  // Deploy: wrangler deploy. Antes, criar o KV e o secret (ver README.md).
+  // n8n-governance-kit email worker — captures the n8n license key.
+  // Deploy: wrangler deploy. First create the KV and the secret (see README.md).
   "name": "equipe-invisivel-email-license",
   "main": "src/index.js",
   "compatibility_date": "2026-01-01",
-  // URL pública do endpoint /key (a conta não tem workers.dev) — subdomínio dedicado, não conflita com landing pages
-  // Cada operador substitui pelo subdomínio do seu domínio de captura (ex: ei-license.<seu-dominio>).
+  // Public URL of the /key endpoint (the account has no workers.dev) — dedicated subdomain, no conflict with landing pages
+  // Each operator replaces it with the subdomain of their capture domain (e.g. ei-license.<your-domain>).
   "routes": [
-    { "pattern": "ei-license.<SEU-DOMINIO>", "custom_domain": true }
+    { "pattern": "ei-license.<YOUR-DOMAIN>", "custom_domain": true }
   ],
   "kv_namespaces": [
-    // namespace dedicado; título: equipe_invisivel_email_keys
-    // Crie seu KV: wrangler kv namespace create equipe_invisivel_email_keys  (cole o id gerado abaixo)
-    { "binding": "email_license_keys", "id": "<SEU-KV-ID>" }
+    // dedicated namespace; title: equipe_invisivel_email_keys
+    // Create your KV: wrangler kv namespace create equipe_invisivel_email_keys  (paste the generated id below)
+    { "binding": "email_license_keys", "id": "<YOUR-KV-ID>" }
   ]
-  // READ_SECRET: wrangler secret put READ_SECRET   (o mesmo valor vai em LICENSE_WORKER_SECRET do provisionador)
-  // Email Routing (dashboard Cloudflare, 1x no domínio de captura):
-  //   - habilitar Email Routing + MX records
-  //   - regra catch-all: *@<SEU-DOMINIO> → este Worker (equipe-invisivel-email-license)
-  //   - provisionador: N8N_OWNER_EMAIL_DOMAIN=<SEU-DOMINIO> (owner = <slug>-<rand>@<SEU-DOMINIO>)
+  // READ_SECRET: wrangler secret put READ_SECRET   (the same value goes in the provisioner's LICENSE_WORKER_SECRET)
+  // Email Routing (Cloudflare dashboard, once on the capture domain):
+  //   - enable Email Routing + MX records
+  //   - catch-all rule: *@<YOUR-DOMAIN> → this Worker (equipe-invisivel-email-license)
+  //   - provisioner: N8N_OWNER_EMAIL_DOMAIN=<YOUR-DOMAIN> (owner = <slug>-<rand>@<YOUR-DOMAIN>)
 }

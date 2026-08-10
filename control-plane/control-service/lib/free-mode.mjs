@@ -1,6 +1,5 @@
-// free-mode.mjs — modo grátis: sem gate de compra, sem limite (infra fica na conta Railway do
-// próprio usuário). REQUIRE_PURCHASE=1 restaura o gate de comprador (usado só pela instância paga
-// do autor).
+// free-mode.mjs — free mode: no purchase gate, no limits (infrastructure runs on the user's own
+// Railway account). REQUIRE_PURCHASE=1 restores the buyer gate (used only by the author's paid instance).
 export function isFreeMode() {
   return process.env.REQUIRE_PURCHASE !== '1';
 }

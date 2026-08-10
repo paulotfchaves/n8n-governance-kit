@@ -1,54 +1,54 @@
-# Equipe Invisível — guia de desenvolvimento
+# n8n-governance-kit — development guide
 
-Produto que provisiona, para um usuário **leigo**, seu próprio n8n na Railway + entrega um kit pronto
-para Claude Code: um agente `/n8n-ops` governado + conhecimento + tech-search. Extraído de
-repos privados de referência (cliente A — n8n-ops; cliente B — provisionamento). **Estes dois repos são SÓ referência —
-NÃO modificar nenhum deles.**
+A product that provisions a non-technical user's own n8n instance on Railway and delivers a ready-to-use
+Claude Code kit: a governed `/n8n-ops` agent + knowledge base + tech-search. Extracted from
+private reference repos (client A — n8n-ops; client B — provisioning). **These two repos are for REFERENCE ONLY —
+do NOT modify either of them.**
 
-## Arquitetura (2 partes)
+## Architecture (2 parts)
 
-- **`control-plane/`** — o que o operador roda:
-  - `provisioner/railway-provision.mjs` — create-path Railway + `setupN8nInstance` (owner + API key + MCP token + license community).
-  - `provisioner/wire-kit.mjs` — injeta os 3 tokens em `settings.local.json`.
-  - `provisioner/import-template.mjs` — cria creds + importa workflows com ID-remap (placeholders `{{CRED:}}`/`{{WF:}}`).
-  - `onboarding/email-worker/` — Cloudflare Worker que captura a license key do n8n (deploy via wrangler).
-  - `templates-catalog/isaque-v1/` — 18 workflows Isaque sanitizados + `manifest.yaml` + `IMPORT-SPEC.md` + `INSTALL.md`.
-- **`client-kit/`** — o que o leigo recebe (zip): `.claude/` (slash `/n8n-ops`, settings, hooks, **skills/**: 6 skills n8n — mcp-tools-expert/workflow-patterns/validation/node-config/code-js/expression — + tech-search), `.mcp.json` (`N8N_TOKEN` + `N8N_MCP_TOKEN`), `knowledge/`, `memory/`, `rules/`. **Zero AIOX no client-kit.** As 6 skills n8n (n8n-mcp, licença permissiva) são bundle-OK — o produto **não vende as skills**, vende a **instalação 1-clique + as memórias/hardening proprietários** sobre n8n-ops (o 0,8%).
-- **`.claude/` (raiz)** — o **DEV-agent Nova NATIVO** (o "fodão" do operador), **sem AIOX**: `commands/n8n-ops.md`
-  (`/n8n-ops` roda direto no Claude Code) + `settings.json` (gates ask/deny) + `hooks/audit-n8n-mutation.sh`
-  + `.mcp.json` na raiz (n8n MCP via env `N8N_URL`/`N8N_TOKEN`/`N8N_MCP_TOKEN`; preencha em `.claude/settings.local.json`).
-  n8n-ops **não pertence ao AIOX** — roda independente aqui.
-- **`squads/n8n-ops/`** — só **referência** (formato AIOX, fonte de onde o nativo foi destilado). NÃO é exigido;
-  NÃO vai no client-kit/zip. Ver `squads/n8n-ops/README.md`.
+- **`control-plane/`** — what the operator runs:
+  - `provisioner/railway-provision.mjs` — Railway create-path + `setupN8nInstance` (owner + API key + MCP token + community license).
+  - `provisioner/wire-kit.mjs` — injects the 3 tokens into `settings.local.json`.
+  - `provisioner/import-template.mjs` — creates credentials + imports workflows with ID-remap (`{{CRED:}}`/`{{WF:}}` placeholders).
+  - `onboarding/email-worker/` — Cloudflare Worker that captures the n8n license key (deploy via wrangler).
+  - `templates-catalog/isaque-v1/` — 18 sanitized Isaque workflows + `manifest.yaml` + `IMPORT-SPEC.md` + `INSTALL.md`.
+- **`client-kit/`** — what the end user receives (zip): `.claude/` (slash `/n8n-ops`, settings, hooks, **skills/**: 6 n8n skills — mcp-tools-expert/workflow-patterns/validation/node-config/code-js/expression — + tech-search), `.mcp.json` (`N8N_TOKEN` + `N8N_MCP_TOKEN`), `knowledge/`, `memory/`, `rules/`. **Zero AIOX in the client-kit.** The 6 n8n skills (n8n-mcp, permissive license) are bundle-OK — the product **does not sell the skills**, it sells the **1-click installation + the proprietary memories/hardening** around n8n-ops (the 0.8%).
+- **`.claude/` (root)** — the **native DEV-agent Nova** (the operator's powerhouse), **without AIOX**: `commands/n8n-ops.md`
+  (`/n8n-ops` runs directly in Claude Code) + `settings.json` (ask/deny gates) + `hooks/audit-n8n-mutation.sh`
+  + `.mcp.json` at the root (n8n MCP via env `N8N_URL`/`N8N_TOKEN`/`N8N_MCP_TOKEN`; fill in `.claude/settings.local.json`).
+  n8n-ops **does not belong to AIOX** — it runs independently here.
+- **`squads/n8n-ops/`** — **reference only** (AIOX format, the source from which the native agent was distilled). NOT required;
+  NOT included in the client-kit/zip. See `squads/n8n-ops/README.md`.
 
-## Regras não-negociáveis
+## Non-negotiable rules
 
-1. **Secret gate antes de QUALQUER push** (já vazou 2x em gates por-pasta): rode no repo inteiro um
-   `git grep -lE` dos padrões sensíveis — ids de instância/credencial/token Z-API, store id Nuvemshop,
-   host de instância privado, telefones de tenant, chaves `sk-…`/JWT `eyJ…` — e exija **0**. (Os valores
-   literais ficam num arquivo gitignored, NUNCA neste doc.)
-2. **`_raw/` e `_staging/` são gitignored** — contêm credenciais Z-API vivas do cliente + chaves de teste. NUNCA versionar.
-3. **`control-plane/.env` é gitignored** (LICENSE_WORKER_SECRET etc). Só `.env.example` vai pro git.
-4. **`git push` / `gh` = @devops** (ou confirmação explícita). Commit local pode.
-5. **Validação só conta E2E real** — `--dry-run` e self-report dão falso positivo (ver os bugs de extração do email-worker).
+1. **Secret gate before ANY push** (already leaked twice in per-folder gates): run a
+   `git grep -lE` across the entire repo for sensitive patterns — instance/credential/token IDs, Z-API store ids, Nuvemshop store id,
+   private instance host, tenant phone numbers, `sk-…`/JWT `eyJ…` keys — and require **0** matches. (The literal values
+   live in a gitignored file, NEVER in this doc.)
+2. **`_raw/` and `_staging/` are gitignored** — they contain live Z-API credentials from the client + test keys. NEVER version these.
+3. **`control-plane/.env` is gitignored** (LICENSE_WORKER_SECRET etc). Only `.env.example` goes to git.
+4. **`git push` / `gh` = @devops** (or explicit confirmation). Local commits are fine.
+5. **Validation only counts as real E2E** — `--dry-run` and self-reports give false positives (see the email-worker extraction bugs).
 
-## Testes (rodar antes de commitar)
+## Tests (run before committing)
 
 ```bash
-npm install --prefix control-plane/control-service  # obrigatório no clone limpo
+npm install --prefix control-plane/control-service  # required on a fresh clone
 npm test
 ```
 
-O runner (`scripts/run-tests.mjs`) descobre automaticamente todos os arquivos de teste via `git ls-files`
-(padrão `test-*.mjs`). Não há lista fixa — qualquer novo arquivo de teste rastreado pelo git entra na
-suíte sem edição do runner. Testes que precisam de recurso externo indisponível (ex.: `TEST_DATABASE_URL`
-para os casos de banco) aparecem como **SKIPPED** com o motivo no resumo; nunca são silenciados nem
-contados como sucesso. O resumo imprime contagem numérica de asserções por arquivo e total final.
+The runner (`scripts/run-tests.mjs`) automatically discovers all test files via `git ls-files`
+(pattern `test-*.mjs`). There is no fixed list — any new test file tracked by git joins the
+suite without editing the runner. Tests that require an unavailable external resource (e.g. `TEST_DATABASE_URL`
+for database cases) appear as **SKIPPED** with the reason in the summary; they are never silenced or
+counted as success. The summary prints the assertion count per file and a grand total.
 
-## Estado
+## Status
 
-Pipeline inteiro construído e validado E2E (2026-06-17) contra Railway/n8n/Cloudflare reais. Re-validado
-E2E completo 2026-08-10 incluindo owner-swap, MCP token pós-swap e fronteira de senha 64/65 (ver
-`.superpowers/sdd/progress.md`). Instância "Smoke Teste": já não existe em nenhum workspace (verificado
-2026-08-10 via account token — resolvida). Pendente: smoke funcional (chaves reais do cliente); topologia CF em escala.
-Pitfalls n8n public API (owner-setup, credential allOf schemas) no KB global `~/.claude/knowledge-base/platforms/n8n.yaml`.
+Full pipeline built and validated E2E (2026-06-17) against real Railway/n8n/Cloudflare. Full E2E
+re-validated 2026-08-10 including owner-swap, MCP token post-swap, and the 64/65 password boundary (see
+`.superpowers/sdd/progress.md`). "Smoke Test" instance: no longer exists in any workspace (verified
+2026-08-10 via account token — resolved). Pending: functional smoke (real client keys); CF topology at scale.
+n8n public API pitfalls (owner-setup, credential allOf schemas) in global KB `~/.claude/knowledge-base/platforms/n8n.yaml`.

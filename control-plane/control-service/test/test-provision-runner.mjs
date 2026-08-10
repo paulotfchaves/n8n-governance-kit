@@ -6,13 +6,13 @@ import { makeRunner } from './harness.mjs';
 const { t, done } = makeRunner('provision-runner');
 const SECRET = 'master-secret-de-teste-32-bytes-ok-aqui';
 
-// fake provision que dispara as fases internas e devolve os tokens (sem Railway)
+// fake provision that fires the internal phases and returns the tokens (no Railway)
 function fakeProvision({ onPhase }) {
   for (const p of ['infra', 'dominio', 'setup', 'licenca']) { onPhase(p, 'running'); onPhase(p, 'done'); }
   return Promise.resolve({ n8n_url: 'https://x.up.railway.app', n8n_token: 'tok', n8n_mcp_token: 'mcp', n8n_owner: { email: 'o@x', password: 'p' } });
 }
 
-// --- caminho completo ---
+// --- full path ---
 const builtCalls = [];
 const persisted = [];
 const res = await runProvision(
@@ -25,19 +25,19 @@ const res = await runProvision(
   },
 );
 
-t('todas as fases done', res.state.phases.every((p) => p.status === 'done'));
-t('state final ready', res.state.state === 'ready');
+t('all phases done', res.state.phases.every((p) => p.status === 'done'));
+t('final state ready', res.state.state === 'ready');
 t('identity.provisioning_id = PROV1', res.identity.provisioning_id === 'PROV1');
-t('identity.email do buyer', res.identity.email === 'a@b.com');
+t('identity.email from buyer', res.identity.email === 'a@b.com');
 t('identity.update_token = HKDF(secret, PROV1)', res.identity.update_token === deriveUpdateToken(SECRET, 'PROV1'));
-t('control_url vem da config, não hardcoded', res.identity.control_url === 'https://control.exemplo');
-t('buildKitZip recebeu a identity', builtCalls[0].identity.provisioning_id === 'PROV1');
-t('buildKitZip recebeu os 3 tokens', builtCalls[0].tokens.n8n_url === 'https://x.up.railway.app' && builtCalls[0].tokens.n8n_token === 'tok' && builtCalls[0].tokens.n8n_mcp_token === 'mcp');
-t('persist chamado com estado final ready', persisted.includes('ready'));
-t('persist registrou progresso (varios estados)', persisted.length >= 3);
-t('token Railway NUNCA aparece na identity', !JSON.stringify(res.identity).includes('rwtok'));
+t('control_url comes from config, not hardcoded', res.identity.control_url === 'https://control.exemplo');
+t('buildKitZip received the identity', builtCalls[0].identity.provisioning_id === 'PROV1');
+t('buildKitZip received the 3 tokens', builtCalls[0].tokens.n8n_url === 'https://x.up.railway.app' && builtCalls[0].tokens.n8n_token === 'tok' && builtCalls[0].tokens.n8n_mcp_token === 'mcp');
+t('persist called with final state ready', persisted.includes('ready'));
+t('persist recorded progress (multiple states)', persisted.length >= 3);
+t('Railway token NEVER appears in the identity', !JSON.stringify(res.identity).includes('rwtok'));
 
-// --- erro: provision lanca → fase corrente vira error, propaga ---
+// --- error: provision throws → current phase becomes error, propagates ---
 let threw = false;
 try {
   await runProvision(
@@ -45,17 +45,17 @@ try {
     { provision: ({ onPhase }) => { onPhase('infra', 'running'); throw new Error('deploy CRASHED'); }, buildKitZip: () => ({}), persistProvision: async () => {} },
   );
 } catch (e) { threw = e.message.includes('CRASHED'); }
-t('erro do provision propaga', threw === true);
+t('provision error propagates', threw === true);
 
-// --- real provision em dryRun: onPhase additivo nao quebra, retorna dryRun ---
+// --- real provision in dryRun: additive onPhase does not break, returns dryRun ---
 const dry = await runProvision(
   { projectName: 'Dry', dryRun: true, masterSecret: SECRET },
   { provision: realProvision, buildKitZip: () => ({}), persistProvision: async () => {} },
 );
-t('real provision dryRun → dryRun:true (onPhase additivo nao quebra)', dry.dryRun === true);
-t('dryRun nao baka kit (sem identity)', dry.identity === undefined);
+t('real provision dryRun → dryRun:true (additive onPhase does not break)', dry.dryRun === true);
+t('dryRun does not bake kit (no identity)', dry.identity === undefined);
 
-// --- control_url vem de args/env, nunca hardcoded ---
+// --- control_url comes from args/env, never hardcoded ---
 {
   const deps = {
     provision: fakeProvision,
@@ -63,14 +63,14 @@ t('dryRun nao baka kit (sem identity)', dry.identity === undefined);
     persistProvision: async () => {},
   };
   const r1 = await runProvision({ projectName: 'p', masterSecret: SECRET, controlUrl: 'https://meu-fork.exemplo' }, deps);
-  t('control_url vem de args', r1.identity.control_url === 'https://meu-fork.exemplo');
+  t('control_url comes from args', r1.identity.control_url === 'https://meu-fork.exemplo');
 
   delete process.env.CONTROL_URL;
   const r2 = await runProvision({ projectName: 'p', masterSecret: SECRET }, deps);
-  t('control_url é null quando não configurado', r2.identity.control_url === null);
+  t('control_url is null when not configured', r2.identity.control_url === null);
 }
 
-// --- o token Railway não pode alcançar NADA que é persistido ---
+// --- the Railway token must not reach ANYTHING that is persisted ---
 {
   const TOKEN = 'rw-token-secretissimo-9f8e7d';
   const persistedRows = [];
@@ -84,9 +84,9 @@ t('dryRun nao baka kit (sem identity)', dry.identity === undefined);
     },
   );
   const hay = (o) => JSON.stringify(o).includes(TOKEN);
-  t('token não vai para persistProvision', !persistedRows.some(hay));
-  t('token não vai para o kit (tokens nem identity)', !builtPayloads.some(hay));
-  t('token não vai no retorno de runProvision', !hay(r));
+  t('token does not go to persistProvision', !persistedRows.some(hay));
+  t('token does not go to the kit (tokens or identity)', !builtPayloads.some(hay));
+  t('token does not appear in runProvision return value', !hay(r));
 }
 
 done();

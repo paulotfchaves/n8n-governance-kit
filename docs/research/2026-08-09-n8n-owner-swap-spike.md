@@ -1,135 +1,135 @@
-# Spike: a API interna do n8n permite trocar e-mail e senha do owner?
+# Spike: does the n8n internal API allow swapping the owner's email and password?
 
-**Data:** 2026-08-09
-**n8n testado:** `n8nio/n8n:latest` → `docker exec n8n-spike n8n --version` = **2.33.7**
-**Ambiente:** container Docker local (`n8n-spike`), sem tocar Railway.
-**Script:** `control-plane/provisioner/spike-owner-swap.mjs` — corrigido pós-review (rotação de cookie entre chamadas, rota `GET /rest/login` no lugar de `GET /rest/me`, e um bloco de veredito explícito com os 4 critérios do spike).
+**Date:** 2026-08-09
+**n8n tested:** `n8nio/n8n:latest` → `docker exec n8n-spike n8n --version` = **2.33.7**
+**Environment:** local Docker container (`n8n-spike`), without touching Railway.
+**Script:** `control-plane/provisioner/spike-owner-swap.mjs` — corrected post-review (cookie rotation between calls, `GET /rest/login` route instead of `GET /rest/me`, and an explicit verdict block with the 4 spike criteria).
 
-**Nota:** o script foi corrigido após o review desta task — a versão original, verbatim conforme o brief, tinha um bug de não-rotação de cookie que produzia 3 falsos `FAIL`. A saída registrada abaixo em "O que rodou" já é da versão corrigida; ver registro interno da sessão de execução para o detalhe da correção.
+**Note:** the script was corrected after the task review — the original version, verbatim as per the brief, had a bug where it did not rotate the cookie, which produced 3 false `FAIL`s. The output recorded below in "What ran" is from the corrected version; see the internal session execution log for the correction detail.
 
-## Veredito
+## Verdict
 
-**VIÁVEL** — dá para trocar e-mail e senha do owner via API interna do n8n 2.33.7, e a API key mintada antes da troca continua válida depois. A assinatura exata que funcionou está na seção "Request shapes confirmados" abaixo.
+**VIABLE** — it is possible to swap the owner's email and password via the n8n 2.33.7 internal API, and the API key minted before the swap remains valid afterwards. The exact signature that worked is in the "Confirmed request shapes" section below.
 
-Há uma ressalva importante de design (não bloqueia o plano, mas afeta a assinatura de `swapOwnerIdentity` na Task 6): **o n8n rotaciona o cookie de sessão (`n8n-auth`) a cada mutação bem-sucedida em `/rest/me` ou `/rest/me/password`** — o JWT tem um claim `hash` derivado dos dados do usuário, e qualquer PATCH em `/me` muda esse hash e invalida cookies anteriores. Isso significa que a troca de e-mail e a troca de senha **não podem reusar o mesmo cookie estático**: cada chamada precisa capturar o `Set-Cookie` da resposta anterior e usá-lo na próxima.
+There is one important design caveat (does not block the plan, but affects the `swapOwnerIdentity` signature in Task 6): **n8n rotates the session cookie (`n8n-auth`) on every successful mutation to `/rest/me` or `/rest/me/password`** — the JWT has a `hash` claim derived from the user's data, and any PATCH to `/me` changes that hash and invalidates previous cookies. This means that the email swap and the password swap **cannot reuse the same static cookie**: each call must capture the `Set-Cookie` from the previous response and use it in the next.
 
-## O que rodou — saída da versão corrigida do script (pós-review)
+## What ran — output of the corrected script version (post-review)
 
-O script original (o "verbatim conforme o brief" citado acima) tinha um bug: capturava o `Set-Cookie` rotacionado de cada resposta em `rest()`, mas o chamador nunca reatribuía esse valor às chamadas seguintes — todas reusavam o cookie estático de `owner/setup`. Isso produzia 3 falsos `FAIL` (diagnóstico completo na seção "Investigação do porquê" abaixo). O script foi corrigido: rotação de cookie explícita entre chamadas, `GET /rest/login` no lugar da rota inexistente `GET /rest/me`, e um bloco de veredito explícito para os 4 critérios do spike.
+The original script (the "verbatim as per the brief" cited above) had a bug: it captured the rotated `Set-Cookie` from each response in `rest()`, but the caller never reassigned that value to subsequent calls — all reused the static cookie from `owner/setup`. This produced 3 false `FAIL`s (full diagnosis in the "Root cause investigation" section below). The script was corrected: explicit cookie rotation between calls, `GET /rest/login` instead of the nonexistent `GET /rest/me` route, and an explicit verdict block for the 4 spike criteria.
 
-Rodando `node control-plane/provisioner/spike-owner-swap.mjs http://localhost:5678` (versão corrigida) contra um container Docker `n8n-spike` novo (`n8nio/n8n`, versão confirmada `2.33.7` via `docker exec n8n-spike n8n --version`):
+Running `node control-plane/provisioner/spike-owner-swap.mjs http://localhost:5678` (corrected version) against a fresh `n8n-spike` Docker container (`n8nio/n8n`, version confirmed as `2.33.7` via `docker exec n8n-spike n8n --version`):
 
 ```
 OK  owner/setup → HTTP 200 {"data":{"createdAt":"2026-08-10T01:21:05.863Z","id":"1d759ca0-3dca-4294-9395-df118917a39f","email":"alias-abc123@example.invalid",...}}
-OK  api-keys (antes da troca) → HTTP 200 {"data":{"updatedAt":"2026-08-10T01:21:15.434Z",...,"rawApiKey":"eyJhbGci...FQrM",...}}
+OK  api-keys (before swap) → HTTP 200 {"data":{"updatedAt":"2026-08-10T01:21:15.434Z",...,"rawApiKey":"eyJhbGci...FQrM",...}}
 OK  PATCH /me (email + currentPassword) → HTTP 200 {"data":{...,"email":"cliente-real@example.com",...}}
-OK  PATCH /me (email sem currentPassword) → HTTP 200 {"data":{...,"email":"cliente-real@example.com",...}}
-    ↑ Este 200 é um no-op: o e-mail já estava no valor-alvo após a chamada anterior (com currentPassword). Não demonstra que o campo é opcional — a prova está no probe isolado (seção "Request shapes confirmados" abaixo).
+OK  PATCH /me (email without currentPassword) → HTTP 200 {"data":{...,"email":"cliente-real@example.com",...}}
+    ↑ This 200 is a no-op: the email was already at the target value after the previous call (with currentPassword). It does not demonstrate that the field is optional — the proof is in the isolated probe (see "Confirmed request shapes" section below).
 OK  PATCH /me/password → HTTP 200 {"data":{"success":true}}
-OK  GET /login (quem sou eu, depois) → HTTP 200 {"data":{...,"email":"cliente-real@example.com",...}}
-OK  POST /login (credenciais novas) → HTTP 200 {"data":{...,"email":"cliente-real@example.com",...}}
-OK  api-key sobreviveu → HTTP 200
+OK  GET /login (who am I, after) → HTTP 200 {"data":{...,"email":"cliente-real@example.com",...}}
+OK  POST /login (new credentials) → HTTP 200 {"data":{...,"email":"cliente-real@example.com",...}}
+OK  api-key survived → HTTP 200
 ```
 
-(Corpos truncados a 300 caracteres — isso é o próprio script fazendo `JSON.stringify(r.j).slice(0, 300)` no `rec()`, não uma edição deste documento.)
+(Bodies truncated to 300 characters — this is the script itself doing `JSON.stringify(r.j).slice(0, 300)` in `rec()`, not an edit to this document.)
 
-Veredito impresso pelo próprio script:
+Verdict printed by the script itself:
 
 ```
---- VEREDITO ---
-✅ troca de e-mail retorna 2xx
-✅ troca de senha retorna 2xx
-✅ login com e-mail e senha NOVOS retorna 2xx
-✅ API key mintada ANTES da troca ainda autentica em /api/v1/workflows
+--- VERDICT ---
+✅ email swap returns 2xx
+✅ password swap returns 2xx
+✅ login with NEW email and password returns 2xx
+✅ API key minted BEFORE the swap still authenticates at /api/v1/workflows
 
-🎉 VIÁVEL — os 4 critérios passaram
+🎉 VIABLE — all 4 criteria passed
 ```
 
-`process.exit(0)`. Os 4 critérios do spike passam. O script também imprime um `--- RESUMO ---` com o JSON estruturado completo e sem truncamento (inclui as listas completas de `globalScopes` de cada usuário, ~700 linhas) — **omitido aqui por tamanho**; rodar o script reproduz esse dump.
+`process.exit(0)`. All 4 spike criteria pass. The script also prints a `--- SUMMARY ---` with the full untruncated structured JSON (includes the complete `globalScopes` lists for each user, ~700 lines) — **omitted here due to size**; running the script reproduces that dump.
 
-Os `FAIL`s da execução anterior (troca de senha 401, `GET /me` 404, login novo 401) eram artefato do bug de cookie do script — não limitação da API. A investigação abaixo, feita com `curl -v` manual contra o mesmo container durante o review, foi o que revelou a causa raiz e orientou a correção.
+The `FAIL`s from the previous run (password swap 401, `GET /me` 404, new login 401) were artifacts of the script's cookie bug — not an API limitation. The investigation below, done with manual `curl -v` against the same container during the review, revealed the root cause and guided the correction.
 
-## Investigação do porquê (root cause dos FAILs)
+## Root cause investigation (root cause of the FAILs)
 
-O script literal do brief reusa o **mesmo cookie** (`su.cookie`, capturado em `owner/setup`) para todas as chamadas subsequentes. Ele lê `setCookie` de cada resposta em `rest()`, mas **descarta** esse valor — nunca reatribui à variável `cookie` usada nas chamadas seguintes.
+The literal brief script reuses the **same cookie** (`su.cookie`, captured at `owner/setup`) for all subsequent calls. It reads `setCookie` from each response in `rest()`, but **discards** that value — it never reassigns it to the `cookie` variable used in subsequent calls.
 
-Investigação manual com `curl -v` contra o mesmo container confirmou:
+Manual investigation with `curl -v` against the same container confirmed:
 
-1. **`PATCH /rest/me` (troca de e-mail) retorna um `Set-Cookie` novo na resposta**, mesmo em 200 OK:
+1. **`PATCH /rest/me` (email swap) returns a new `Set-Cookie` in the response**, even on 200 OK:
    ```
    < HTTP/1.1 200 OK
    < Set-Cookie: n8n-auth=eyJhbGci...hash":"eCyD1y23WF"...; HttpOnly; Secure; SameSite=Lax
    ```
-   O cookie antigo (da sessão de `owner/setup`) fica inválido a partir daí — por isso a 2ª chamada `PATCH /me (email sem currentPassword)`, que reusa o cookie antigo, recebe `401 Unauthorized`.
+   The old cookie (from the `owner/setup` session) becomes invalid from that point — which is why the 2nd call `PATCH /me (email without currentPassword)`, which reuses the old cookie, receives `401 Unauthorized`.
 
-2. Login com o e-mail novo + a **senha antiga** (`cliente-real@example.com` / `A9spikeSeed01z`) funciona (`200`), confirmando que a troca de e-mail realmente persistiu — o cookie é que ficou obsoleto, não a mudança de e-mail:
+2. Login with the new email + the **old password** (`cliente-real@example.com` / `A9spikeSeed01z`) works (`200`), confirming that the email swap actually persisted — it was the cookie that went stale, not the email change:
    ```
    POST /rest/login {"emailOrLdapLoginId":"cliente-real@example.com","password":"A9spikeSeed01z"} → 200
    ```
 
-3. Usando o cookie **fresco** dessa nova sessão, `PATCH /rest/me/password` com `{ currentPassword: "A9spikeSeed01z", newPassword: "Escolhida99" }` retorna **200**:
+3. Using the **fresh** cookie from this new session, `PATCH /rest/me/password` with `{ currentPassword: "A9spikeSeed01z", newPassword: "Escolhida99" }` returns **200**:
    ```json
    {"data":{"success":true}}
    ```
-   E **também** rotaciona o cookie de novo (mesmo padrão de `Set-Cookie`).
+   And **also** rotates the cookie again (same `Set-Cookie` pattern).
 
-4. Login com e-mail novo + **senha nova** (`cliente-real@example.com` / `Escolhida99`) → **200**. Login com a senha antiga → **401** (esperada, confirma que a senha realmente trocou).
+4. Login with new email + **new password** (`cliente-real@example.com` / `Escolhida99`) → **200**. Login with the old password → **401** (expected, confirms the password really changed).
 
-5. `GET /rest/me` retorna **404 sempre**, independente de autenticação — não existe essa rota no n8n 2.33.7 (`Cannot GET /rest/me`). A rota de "quem sou eu" correta é `GET /rest/login`, que com um cookie válido retorna 200 com os dados do usuário atual. O `FAIL GET /me (depois) → 404` do script literal é um erro de nome de rota no brief, não uma falha de autorização.
+5. `GET /rest/me` returns **404 always**, regardless of authentication — that route does not exist in n8n 2.33.7 (`Cannot GET /rest/me`). The correct "who am I" route is `GET /rest/login`, which with a valid cookie returns 200 with the current user's data. The `FAIL GET /me (after) → 404` in the literal script is a route name error in the brief, not an authorization failure.
 
-6. A API key mintada antes de qualquer troca (`X-N8N-API-KEY`, audience `public-api`) continuou autenticando em `GET /api/v1/workflows?limit=1` (**200**) em **todas** as etapas — antes da troca de e-mail, depois da troca de e-mail, e depois da troca de senha. A API key não é afetada pela rotação do cookie de sessão (ela vive em um JWT próprio, assinado por `sub`/`aud`, sem o claim `hash` de sessão).
+6. The API key minted before any swap (`X-N8N-API-KEY`, audience `public-api`) kept authenticating at `GET /api/v1/workflows?limit=1` (**200**) at **all** stages — before the email swap, after the email swap, and after the password swap. The API key is not affected by the session cookie rotation (it lives in its own JWT, signed by `sub`/`aud`, without the session `hash` claim).
 
-## Request shapes confirmados (fonte de verdade para Task 6)
+## Confirmed request shapes (source of truth for Task 6)
 
-**Troca de e-mail** — `PATCH /rest/me`
+**Email swap** — `PATCH /rest/me`
 ```
-Cookie: <cookie da sessão atual — de owner/setup ou de um login recente>
+Cookie: <current session cookie — from owner/setup or a recent login>
 Content-Type: application/json
 
 {
-  "email": "<novo e-mail>",
+  "email": "<new email>",
   "firstName": "Admin",
   "lastName": "Loja",
-  "currentPassword": "<senha atual>"
+  "currentPassword": "<current password>"
 }
 ```
-→ `200 OK`. **`currentPassword` é obrigatório** — confirmado por um probe isolado (`control-plane/provisioner/probe-currentpassword-me.mjs`, ver registro interno da sessão de execução seção "Fix 2") que controlou as duas variáveis que os runs anteriores deste spike não isolavam: cookie sempre recém-rotacionado (nunca reusado de uma chamada antiga) e e-mail-alvo sempre genuinamente diferente do e-mail atual da conta (nunca um no-op). Com esses controles, `PATCH /rest/me` sem `currentPassword` retorna **`400 Bad Request`** com `{"code":400,"message":"Current password is required to change email"}` — reproduzido em 2 execuções independentes contra instâncias n8n 2.33.7 novas. (Nota: os runs anteriores deste spike registraram um `401` para essa variante, mas por causa de um cookie obsoleto, não da ausência do campo — ver investigação acima; o `400` medido pelo probe isolado é a evidência real do comportamento do campo.) A resposta bem-sucedida traz um **`Set-Cookie` novo** que precisa substituir o cookie anterior nas chamadas seguintes.
+→ `200 OK`. **`currentPassword` is required** — confirmed by an isolated probe (`control-plane/provisioner/probe-currentpassword-me.mjs`, see session execution log section "Fix 2") that controlled the two variables that previous runs of this spike did not isolate: cookie always freshly rotated (never reused from an older call) and target email always genuinely different from the account's current email (never a no-op). With those controls, `PATCH /rest/me` without `currentPassword` returns **`400 Bad Request`** with `{"code":400,"message":"Current password is required to change email"}` — reproduced in 2 independent runs against fresh n8n 2.33.7 instances. (Note: previous runs of this spike recorded a `401` for this variant, but due to a stale cookie, not the absence of the field — see investigation above; the `400` measured by the isolated probe is the real evidence of the field's behavior.) The successful response carries a **new `Set-Cookie`** that must replace the previous cookie in subsequent calls.
 
-**Troca de senha** — `PATCH /rest/me/password`
+**Password swap** — `PATCH /rest/me/password`
 ```
-Cookie: <cookie ROTACIONADO retornado pela chamada de troca de e-mail>
+Cookie: <ROTATED cookie returned by the email swap call>
 Content-Type: application/json
 
 {
-  "currentPassword": "<senha ainda válida no momento desta chamada>",
-  "newPassword": "<senha nova>"
+  "currentPassword": "<password still valid at the time of this call>",
+  "newPassword": "<new password>"
 }
 ```
-→ `200 OK`, body `{"data":{"success":true}}`. Também rotaciona o cookie de novo.
+→ `200 OK`, body `{"data":{"success":true}}`. Also rotates the cookie again.
 
-**Confirmação de login** — `POST /rest/login`
+**Login confirmation** — `POST /rest/login`
 ```
-{ "emailOrLdapLoginId": "<novo e-mail>", "password": "<senha nova>" }
+{ "emailOrLdapLoginId": "<new email>", "password": "<new password>" }
 ```
-→ `200 OK` com as credenciais novas; `401` com as antigas.
+→ `200 OK` with the new credentials; `401` with the old ones.
 
-**API key** — sobrevive à troca inteira. A chave criada antes da troca segue funcionando em `GET /api/v1/workflows` com `X-N8N-API-KEY` em todas as etapas testadas.
+**API key** — survives the entire swap. The key created before the swap keeps working at `GET /api/v1/workflows` with `X-N8N-API-KEY` at all tested stages.
 
-## Implicação para a assinatura da Task 6
+## Implication for the Task 6 signature
 
-A assinatura proposta no plano, `swapOwnerIdentity(n8nUrl, cookie, { currentPassword, newEmail, newPassword })`, assume um único cookie estático — isso **não** funciona de forma confiável porque cada PATCH rotaciona o cookie. A implementação real precisa:
+The signature proposed in the plan, `swapOwnerIdentity(n8nUrl, cookie, { currentPassword, newEmail, newPassword })`, assumes a single static cookie — this **does not** work reliably because each PATCH rotates the cookie. The real implementation must:
 
-1. Fazer `PATCH /me` com o cookie recebido, capturar o `Set-Cookie` da resposta.
-2. Usar esse cookie **novo** (não o original) na chamada `PATCH /me/password`.
-3. Opcionalmente, confirmar com `POST /login` usando as credenciais novas (não precisa do cookie).
-4. A API key pública, se já mintada, não precisa ser re-emitida.
+1. Do `PATCH /me` with the received cookie, capture the `Set-Cookie` from the response.
+2. Use that **new** cookie (not the original) in the `PATCH /me/password` call.
+3. Optionally confirm with `POST /login` using the new credentials (cookie not needed).
+4. The public API key, if already minted, does not need to be re-issued.
 
-Isso é uma nota de design para quem implementar a Task 6 — não um bloqueio à viabilidade.
+This is a design note for whoever implements Task 6 — not a viability blocker.
 
-A assinatura proposta já **envia** `currentPassword` em `PATCH /rest/me` — a variante que este spike comprova retornar `200 OK`. O achado de que `currentPassword` é obrigatório (400 sem ele) não muda nada na implementação da Task 6; ele só corrige uma afirmação deste note que antes não tinha sido testada de forma isolada.
+The proposed signature already **sends** `currentPassword` in `PATCH /rest/me` — the variant this spike proves returns `200 OK`. The finding that `currentPassword` is required (400 without it) does not change anything in the Task 6 implementation; it only corrects a statement in this note that had not previously been tested in isolation.
 
-## Arquivos
+## Files
 
-- `control-plane/provisioner/spike-owner-swap.mjs` — script do spike, corrigido pós-review (rotação de cookie, rota `GET /rest/login`, veredito explícito). Ver registro interno da sessão de execução.
-- `control-plane/provisioner/probe-currentpassword-me.mjs` — probe isolado pós-re-review que resolve se `currentPassword` é obrigatório em `PATCH /rest/me`. Ver registro interno da sessão de execução seção "Fix 2".
-- Este arquivo.
+- `control-plane/provisioner/spike-owner-swap.mjs` — spike script, corrected post-review (cookie rotation, `GET /rest/login` route, explicit verdict). See internal session execution log.
+- `control-plane/provisioner/probe-currentpassword-me.mjs` — isolated post-re-review probe that resolves whether `currentPassword` is required in `PATCH /rest/me`. See internal session execution log section "Fix 2".
+- This file.

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# learn-gate.sh — Stop hook: AVISA (nunca bloqueia) se há falhas n8n não convertidas em aprendizado.
-# Soft por decisão de produto: não prende o leigo; o gate "sempre registrar" é a captura automática
-# (capture-failure.sh) + a governança. Aqui só lembra de rodar /aprender pra fechar o loop.
+# learn-gate.sh — Stop hook: WARNS (never blocks) if there are n8n failures not yet converted into learnings.
+# Soft by product decision: does not trap the non-technical user; the "always record" gate is the automatic
+# capture (capture-failure.sh) + governance. This hook just reminds you to run /aprender to close the loop.
 set -u
 
 ROOT="${CLAUDE_PROJECT_DIR:-.}"
@@ -12,6 +12,6 @@ OPEN="$(grep -c '"status":"open"' "$QUEUE" 2>/dev/null || true)"
 [ -z "$OPEN" ] && OPEN=0
 
 if [ "$OPEN" -gt 0 ] 2>/dev/null; then
-  printf '{"systemMessage":"💡 Há %s falha(s) de n8n não convertida(s) em aprendizado — rode /aprender pra registrar em memory/learned/ e evitar repetir o erro."}\n' "$OPEN"
+  printf '{"systemMessage":"💡 There are %s n8n failure(s) not yet converted into learnings — run /aprender to record them in memory/learned/ and avoid repeating the mistake."}\n' "$OPEN"
 fi
 exit 0

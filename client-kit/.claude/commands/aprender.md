@@ -1,45 +1,45 @@
 ---
-description: Converte falhas de n8n (testadas e corrigidas) em aprendizados versionados, pra a Nova não repetir o erro.
-argument-hint: "[opcional: o que aprender; vazio = processa a fila de falhas]"
+description: Converts n8n failures (tested and fixed) into versioned learnings, so Nova does not repeat the mistake.
+argument-hint: "[optional: what to learn; empty = process the failure queue]"
 ---
 
-# 🧠 /aprender — registrar aprendizado (auto-learn)
+# 🧠 /aprender — record a learning (auto-learn)
 
-Fecha o loop **testou → errou → acertou → aprendeu**. Cada falha de n8n vira um arquivo em
-`memory/learned/`, que a Nova consulta antes da próxima operação parecida.
+Closes the loop **tested → failed → fixed → learned**. Each n8n failure becomes a file in
+`memory/learned/`, which Nova consults before the next similar operation.
 
-## Passos (a Nova segue isto)
+## Steps (Nova follows this)
 
-1. **Pegue as falhas abertas.** Leia `docs/n8n-ops-log/learning-queue.jsonl` e filtre `"status":"open"`.
-   (Se `$ARGUMENTS` descreve um aprendizado específico, use-o; senão, processe a fila.)
+1. **Fetch open failures.** Read `docs/n8n-ops-log/learning-queue.jsonl` and filter `"status":"open"`.
+   (If `$ARGUMENTS` describes a specific learning, use it; otherwise process the queue.)
 
-2. **Para cada falha**, junte o contexto da sessão (o que você tentou, o erro, e **como consertou**) e
-   grave `memory/learned/<UTC>-<slug>.md` com:
+2. **For each failure**, gather the session context (what you tried, the error, and **how you fixed it**) and
+   write `memory/learned/<UTC>-<slug>.md` with:
    ```markdown
    ---
    name: <slug>
-   description: "<1 linha: sintoma + correção>"
+   description: "<1 line: symptom + fix>"
    metadata: { type: learned, workflow_id: "<id>", date: "<UTC>" }
    ---
-   **Sintoma:** o que falhou (mensagem de erro real).
-   **Causa:** por que falhou.
-   **Correção:** o que você mudou pra resolver (E2E real confirmado).
-   **Como evitar:** a regra acionável pra não repetir (o que checar ANTES da próxima vez).
+   **Symptom:** what failed (actual error message).
+   **Cause:** why it failed.
+   **Fix:** what you changed to resolve it (confirmed with real E2E).
+   **How to avoid:** the actionable rule to prevent recurrence (what to check BEFORE next time).
    ```
-   Linguagem no nível do `preferencias.json`. Um arquivo por aprendizado.
+   Language at the level defined in `preferencias.json`. One file per learning.
 
-3. **Indexe.** Adicione uma linha em `memory/MEMORY.md`, seção **Aprendizados (auto)**:
-   `- [<descrição>](learned/<UTC>-<slug>.md) — <como evitar, em 1 linha>`
+3. **Index it.** Add a line in `memory/MEMORY.md`, section **Learnings (auto)**:
+   `- [<description>](learned/<UTC>-<slug>.md) — <how to avoid, in 1 line>`
 
-4. **Feche a fila.** Marque as entradas processadas como `"status":"resolved"` no `learning-queue.jsonl`
-   (reescreva as linhas; não apague o histórico). Confirme: *"Registrei N aprendizado(s); a Nova vai consultar antes de repetir."*
+4. **Close the queue.** Mark the processed entries as `"status":"resolved"` in `learning-queue.jsonl`
+   (rewrite the lines; do not delete the history). Confirm: *"Recorded N learning(s); Nova will consult them before repeating."*
 
-## Quando rodar
-- Sempre que consertar um fluxo que falhou num teste/execução.
-- Quando o Stop hook `learn-gate.sh` avisar que há falhas abertas.
-- Antes de mexer num workflow que já te deu erro: **leia `memory/learned/` primeiro** (é o anti-erro-consecutivo).
+## When to run
+- Whenever you fix a flow that failed a test/execution.
+- When the Stop hook `learn-gate.sh` warns that there are open failures.
+- Before touching a workflow that has already caused errors: **read `memory/learned/` first** (the consecutive-error guard).
 
-## Regras
-- Aprendizado é **acionável** (o "Como evitar" é o que importa) — não um diário.
-- Não invente: só registre o que foi **confirmado E2E real**.
-- `memory/learned/` é versionável (não é segredo) — é a sabedoria acumulada do n8n do usuário.
+## Rules
+- A learning is **actionable** (the "How to avoid" is what matters) — not a diary.
+- Do not invent: only record what was **confirmed via real E2E**.
+- `memory/learned/` is versionable (no secrets) — it is the accumulated wisdom of the user's n8n.

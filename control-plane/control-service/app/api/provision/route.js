@@ -5,11 +5,11 @@ import { getPool } from '../../../lib/db.mjs';
 import { handleProvisionStart } from '../../../lib/handlers.mjs';
 import { startProvisionJob } from '../../../lib/provision-job.mjs';
 
-// O body parseado vai INTEIRO para o handler, sem re-listar campos aqui. Re-listar já custou um bug:
-// `owner_password` ficou de fora e a feature inteira teria ido para produção inerte, com todos os
-// testes verdes (nenhum teste exercita a rota). O handler destructura só o que usa e ignora extras, e
-// não sobrou nenhum campo perigoso de aceitar do body — `request_ip` saiu na Task 5, `buyer` vem do
-// banco. Qualquer campo novo do handler passa a chegar sozinho.
+// The parsed body is forwarded WHOLE to the handler — no field re-listing here. Re-listing caused a bug:
+// `owner_password` was left out and the entire feature would have shipped inert to production, with all
+// tests green (no test exercises the route directly). The handler destructures only what it uses and
+// ignores extras; no dangerous field remains to accept from the body — `request_ip` was removed in Task 5,
+// `buyer` comes from the database. Any new field added to the handler will arrive automatically.
 export async function POST(req) {
   const body = await req.json().catch(() => ({}));
   const pool = getPool();

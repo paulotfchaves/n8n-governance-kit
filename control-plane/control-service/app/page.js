@@ -3,13 +3,13 @@ import { useState, useEffect, useRef } from 'react';
 
 const PHASES = ['solicitacao', 'infra', 'dominio', 'setup', 'licenca', 'kit', 'pronto'];
 const LABELS = {
-  solicitacao: 'Recebendo seu pedido',
-  infra: 'Provisionando seu n8n',
-  dominio: 'Configurando o endereço',
-  setup: 'Criando seu acesso',
-  licenca: 'Ativando a licença',
-  kit: 'Gerando seu client-kit',
-  pronto: 'Pronto',
+  solicitacao: 'Receiving your request',
+  infra: 'Provisioning your n8n',
+  dominio: 'Configuring the address',
+  setup: 'Creating your access',
+  licenca: 'Activating the license',
+  kit: 'Generating your client-kit',
+  pronto: 'Done',
 };
 
 const RAILWAY_TOKENS_URL = 'https://railway.com/account/tokens';
@@ -20,21 +20,21 @@ function classifyError(raw) {
   const s = String(raw || '');
   const inner = (s.match(/"message":"([^"]+)"/) || [])[1] || s;
   if (/trial has expired|select a plan|please select a plan/i.test(s)) {
-    return { msg: 'Sua conta no Railway está sem plano ativo (o período de teste expirou). Ative um plano — leva 1 minuto — e clique em Tentar de novo.', plan: true, detail: inner };
+    return { msg: 'Your Railway account has no active plan (the trial period has expired). Activate a plan — it takes 1 minute — then click Try again.', plan: true, detail: inner };
   }
   if (/too quickly|1 project per|rate limit/i.test(s)) {
-    return { msg: 'Você tentou rápido demais. Espere uns 30 segundos e clique em Tentar de novo.', detail: inner };
+    return { msg: 'You tried too quickly. Wait about 30 seconds and click Try again.', detail: inner };
   }
   if (/token recusado|account token|not authorized/i.test(s)) {
-    return { msg: 'Esse token não é um Account Token do Railway. Pegue o token certo (com Workspace = "No workspace") e tente de novo.', token: true, detail: inner };
+    return { msg: 'This token is not a Railway Account Token. Get the correct token (with Workspace = "No workspace") and try again.', token: true, detail: inner };
   }
-  return { msg: inner || 'Uma etapa não concluiu. Tente de novo ou fale com o suporte.', detail: inner !== s ? inner : '' };
+  return { msg: inner || 'A step did not complete. Try again or contact support.', detail: inner !== s ? inner : '' };
 }
 const SUPORTE_WHATSAPP = '447729602404';
 const SUPORTE_EMAIL = process.env.NEXT_PUBLIC_SUPPORT_EMAIL || '';
 const SUPORTE_HREF = SUPORTE_WHATSAPP
-  ? `https://wa.me/${SUPORTE_WHATSAPP}?text=${encodeURIComponent('Oi! Travei pra pegar meu Railway Token na Equipe Invisível.')}`
-  : `mailto:${SUPORTE_EMAIL}?subject=${encodeURIComponent('Ajuda — Railway Token')}`;
+  ? `https://wa.me/${SUPORTE_WHATSAPP}?text=${encodeURIComponent('Hi! I got stuck getting my Railway Token on Invisible Team.')}`
+  : `mailto:${SUPORTE_EMAIL}?subject=${encodeURIComponent('Help — Railway Token')}`;
 
 function Mark() {
   return (
@@ -97,59 +97,59 @@ function GuideModal({ open, onClose }) {
   if (!open) return null;
   return (
     <div className="guide-overlay" onClick={onClose}>
-      <div className="guide-modal" role="dialog" aria-modal="true" aria-label="Como pegar seu Railway Token" onClick={(e) => e.stopPropagation()}>
-        <button className="guide-x" onClick={onClose} aria-label="Fechar">✕</button>
-        <span className="plabel">Passo a passo</span>
-        <h3 className="guide-title">Como pegar seu Railway Token</h3>
-        <p className="guide-lead">Leva uns 30 segundos. Esse código serve só pra a gente criar o seu n8n pra você — nada além disso.</p>
-        <a className="btn" href={RAILWAY_TOKENS_URL} target="_blank" rel="noopener noreferrer">Abrir o Railway numa nova aba<ArrowUR /></a>
+      <div className="guide-modal" role="dialog" aria-modal="true" aria-label="How to get your Railway Token" onClick={(e) => e.stopPropagation()}>
+        <button className="guide-x" onClick={onClose} aria-label="Close">✕</button>
+        <span className="plabel">Step by step</span>
+        <h3 className="guide-title">How to get your Railway Token</h3>
+        <p className="guide-lead">Takes about 30 seconds. This code is only used to create your n8n instance — nothing else.</p>
+        <a className="btn" href={RAILWAY_TOKENS_URL} target="_blank" rel="noopener noreferrer">Open Railway in a new tab<ArrowUR /></a>
 
         <ol className="gsteps">
           <li className="gstep">
             <div className="gnum">1</div>
             <div className="gbody">
-              <p className="gt">Faça login no Railway e abra a página <b>Tokens</b></p>
-              <p className="gd">Use o botão acima. No menu da esquerda, <b>Tokens</b> já vem selecionado. Você vai cair nesta tela:</p>
+              <p className="gt">Log in to Railway and open the <b>Tokens</b> page</p>
+              <p className="gd">Use the button above. In the left menu, <b>Tokens</b> will already be selected. You will land on this screen:</p>
               <a className="gshot" href="/guide/railway-1-tokens.png" target="_blank" rel="noopener noreferrer">
-                <img src="/guide/railway-1-tokens.png" alt="Página de Tokens do Railway com o menu Tokens selecionado e a seção New Token" loading="lazy" />
+                <img src="/guide/railway-1-tokens.png" alt="Railway Tokens page with the Tokens menu item selected and the New Token section" loading="lazy" />
               </a>
-              <span className="gshot-cap">Toque na imagem pra ampliar</span>
+              <span className="gshot-cap">Tap the image to enlarge</span>
             </div>
           </li>
           <li className="gstep">
             <div className="gnum">2</div>
             <div className="gbody">
-              <p className="gt">Dê um nome e clique em <b>Create</b></p>
-              <p className="gd">No campo <b>Name</b>, escreva qualquer nome (ex.: <i>ProjetoX</i>). Deixe <b>Workspace</b> como está (<i>No workspace</i>) e clique no botão roxo <b>Create</b>.</p>
+              <p className="gt">Enter a name and click <b>Create</b></p>
+              <p className="gd">In the <b>Name</b> field, type any name (e.g. <i>ProjectX</i>). Leave <b>Workspace</b> as-is (<i>No workspace</i>) and click the purple <b>Create</b> button.</p>
               <a className="gshot" href="/guide/railway-2-create.png" target="_blank" rel="noopener noreferrer">
-                <img src="/guide/railway-2-create.png" alt="Campo Name preenchido com ProjetoX e o botão Create destacado" loading="lazy" />
+                <img src="/guide/railway-2-create.png" alt="Name field filled with ProjectX and the Create button highlighted" loading="lazy" />
               </a>
             </div>
           </li>
           <li className="gstep">
             <div className="gnum">3</div>
             <div className="gbody">
-              <p className="gt">Copie o código — ele aparece <b>só uma vez</b></p>
-              <p className="gd">O Railway mostra o token uma única vez. Clique no ícone de <b>copiar</b> à direita. Não feche essa caixa antes de copiar!</p>
+              <p className="gt">Copy the code — it appears <b>only once</b></p>
+              <p className="gd">Railway shows the token a single time. Click the <b>copy</b> icon on the right. Do not close this dialog before copying!</p>
               <a className="gshot" href="/guide/railway-3-copy.png" target="_blank" rel="noopener noreferrer">
-                <img src="/guide/railway-3-copy.png" alt="Caixa New Token mostrando o token e o ícone de copiar" loading="lazy" />
+                <img src="/guide/railway-3-copy.png" alt="New Token dialog showing the token and the copy icon" loading="lazy" />
               </a>
             </div>
           </li>
           <li className="gstep">
             <div className="gnum">4</div>
             <div className="gbody">
-              <p className="gt">Cole aqui e crie sua equipe</p>
-              <p className="gd">Volte pra esta página, cole o código no campo <span className="gkbd">Railway Account Token</span> e clique em <b>Criar minha equipe</b>. Pronto. ✅</p>
+              <p className="gt">Paste it here and create your team</p>
+              <p className="gd">Come back to this page, paste the code into the <span className="gkbd">Railway Account Token</span> field and click <b>Create my team</b>. Done. ✅</p>
             </div>
           </li>
         </ol>
 
         <div className="guide-foot">
-          <p className="gd">Travou em algum passo?</p>
+          <p className="gd">Stuck on a step?</p>
           <div className="guide-foot-btns">
-            <a className="btn ghost small" href={RAILWAY_DOCS_URL} target="_blank" rel="noopener noreferrer">Doc do Railway<ArrowUR /></a>
-            <a className="btn small" href={SUPORTE_HREF} target="_blank" rel="noopener noreferrer">Falar com o suporte<ArrowUR /></a>
+            <a className="btn ghost small" href={RAILWAY_DOCS_URL} target="_blank" rel="noopener noreferrer">Railway docs<ArrowUR /></a>
+            <a className="btn small" href={SUPORTE_HREF} target="_blank" rel="noopener noreferrer">Contact support<ArrowUR /></a>
           </div>
         </div>
       </div>
@@ -160,9 +160,9 @@ function GuideModal({ open, onClose }) {
 function Copy({ value }) {
   const [done, setDone] = useState(false);
   return (
-    <button type="button" className="copy" aria-label="Copiar" onClick={async () => {
-      try { await navigator.clipboard.writeText(value); setDone(true); setTimeout(() => setDone(false), 1500); } catch { /* clipboard indisponível */ }
-    }}>{done ? 'copiado' : 'copiar'}</button>
+    <button type="button" className="copy" aria-label="Copy" onClick={async () => {
+      try { await navigator.clipboard.writeText(value); setDone(true); setTimeout(() => setDone(false), 1500); } catch { /* clipboard unavailable */ }
+    }}>{done ? 'copied' : 'copy'}</button>
   );
 }
 
@@ -183,7 +183,7 @@ function Stepper({ phases }) {
       {PHASES.map((name, i) => {
         const st = byName[name] || 'pending';
         const cls = st === 'done' ? 'done' : st === 'error' ? 'error' : st === 'running' ? 'running' : st === 'skipped' ? 'skipped' : 'pending';
-        const skippedTip = name === 'licenca' ? 'Licença não ativada' : 'Etapa não concluída';
+        const skippedTip = name === 'licenca' ? 'License not activated' : 'Step not completed';
         return (
           <div key={name} className={`step ${cls}`} title={st === 'skipped' ? skippedTip : undefined}>
             <div className="node">{st === 'done' ? <Check /> : st === 'error' ? '✕' : st === 'skipped' ? '–' : i + 1}</div>
@@ -210,27 +210,28 @@ export default function Home() {
 
   async function submit() {
     setErr('');
-    if (!form.name || !form.email || !form.token || !form.pw) { setErr('Preencha projeto, email, senha e token.'); return; }
+    if (!form.name || !form.email || !form.token || !form.pw) { setErr('Please fill in project, email, password and token.'); return; }
     setBusy(true);
     try {
       const g = await fetch('/api/solicitar', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: form.email, name: form.name }) });
       const gd = await g.json().catch(() => ({}));
-      if (g.status === 403) { setErr(gd.reason === 'nao_assinante' ? 'Este email não consta como comprador na hub.la.' : 'Não autorizado.'); setBusy(false); return; }
-      if (!g.ok) { setErr('Erro: ' + (gd.error || g.status)); setBusy(false); return; }
+      if (g.status === 403) { setErr(gd.reason === 'nao_assinante' ? 'This email is not registered as a buyer on hub.la.' : 'Not authorized.'); setBusy(false); return; }
+      if (!g.ok) { setErr('Error: ' + (gd.error || g.status)); setBusy(false); return; }
       const p = await fetch('/api/provision', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: form.email, name: form.name, railway_token: form.token, workspace_id: form.ws || undefined, owner_password: form.pw }) });
       const pd = await p.json().catch(() => ({}));
-      // o 400 de senha carrega `regra` explicando o critério; mostrar só o código deixa o usuário sem
-      // saber o que corrigir. O 400 de email ficou mais restrito (alinhado ao validador do n8n), então
-      // também precisa dizer o que é aceito em vez de devolver `email_invalido` cru.
+      // The 400 for an invalid password carries a `regra` field explaining the rule; showing only the
+      // error code leaves the user without guidance on what to fix. The 400 for an invalid email became
+      // stricter (aligned with the n8n validator), so it also needs to describe what is accepted instead
+      // of returning a bare `email_invalido` code.
       if (p.status !== 202) {
-        const msg = pd.error === 'senha_invalida' ? `Senha fora da regra: ${pd.regra || 'de 8 a 64 caracteres, com pelo menos 1 letra maiúscula e 1 número'}.`
-          : pd.error === 'email_invalido' ? 'Esse email não é aceito pelo n8n. Use um endereço sem acentos e sem pontos duplicados — ex: joao.silva@empresa.com.br.'
-            : 'Erro: ' + (pd.error || p.status);
+        const msg = pd.error === 'senha_invalida' ? `Password does not meet the policy: ${pd.regra || '8 to 64 characters, with at least 1 uppercase letter and 1 number'}.`
+          : pd.error === 'email_invalido' ? 'This email is not accepted by n8n. Use an address without accented characters or consecutive dots — e.g. john.doe@company.com.'
+            : 'Error: ' + (pd.error || p.status);
         setErr(msg); setBusy(false); return;
       }
       setProvId(pd.provision_id);
       setScreen('progress');
-    } catch (e) { setErr('Falha de rede: ' + e.message); setBusy(false); }
+    } catch (e) { setErr('Network error: ' + e.message); setBusy(false); }
   }
 
   function reset() {
@@ -241,18 +242,19 @@ export default function Home() {
   useEffect(() => {
     if (!provId) return undefined;
     const poll = async () => {
-      // A leitura de status é destrutiva para a credencial (sai uma vez só): dois polls sobrepostos
-      // brigariam pelo claim e o perdedor não recebe nada — daí o guard de in-flight e o merge abaixo.
+      // Reading status is destructive for the credential (delivered only once): two overlapping polls
+      // would race for the claim and the loser receives nothing — hence the in-flight guard and the
+      // merge below.
       if (inFlight.current) return;
       inFlight.current = true;
       try {
         const r = await fetch('/api/status/' + provId);
         const d = await r.json();
-        // Nunca deixa uma resposta posterior apagar credencial já recebida (ela não volta).
+        // Never let a later response overwrite a credential already received (it will not come back).
         setStatus((prev) => ({ ...d, n8n_owner: d.n8n_owner ?? prev?.n8n_owner }));
         if (d.download_url || d.state === 'ready') { setScreen('done'); clearInterval(timer.current); }
         else if (String(d.state || '').startsWith('error')) { setScreen('error'); clearInterval(timer.current); }
-      } catch { /* mantém o poll */ } finally { inFlight.current = false; }
+      } catch { /* keep polling */ } finally { inFlight.current = false; }
     };
     poll();
     timer.current = setInterval(poll, 3000);
@@ -270,7 +272,7 @@ export default function Home() {
       <header className="nav">
         <div className="brand">
           <Mark />
-          <span className="wordmark">EQUIPE <span className="inv">INVISÍVEL</span></span>
+          <span className="wordmark">INVISIBLE <span className="inv">TEAM</span></span>
         </div>
         <span className="by">BY PAULO CHAVES</span>
       </header>
@@ -278,13 +280,13 @@ export default function Home() {
       <section className="hero">
         <GlassCube />
         <div className="hero-copy">
-          <span className="eyebrow rise d1">PROVISIONAMENTO AUTÔNOMO</span>
-          <h1 className="rise d2">Sua equipe <span className="inv">invisível</span>,<br />no ar em minutos.</h1>
-          <p className="lede rise d3">Um n8n dedicado, licenciado e blindado — provisionado na sua própria conta Railway e entregue como um kit pronto pro Claude Code. Você não vê o trabalho. Só o resultado.</p>
+          <span className="eyebrow rise d1">AUTONOMOUS PROVISIONING</span>
+          <h1 className="rise d2">Your <span className="inv">invisible</span> team,<br />live in minutes.</h1>
+          <p className="lede rise d3">A dedicated, licensed and hardened n8n — provisioned in your own Railway account and delivered as a ready-to-use kit for Claude Code. You never see the work. Only the result.</p>
           <ul className="facts rise d4">
-            <li>n8n dedicado</li>
-            <li>Licença ativada</li>
-            <li>Kit governado</li>
+            <li>Dedicated n8n</li>
+            <li>License activated</li>
+            <li>Governed kit</li>
             <li>Zero config</li>
           </ul>
         </div>
@@ -292,55 +294,55 @@ export default function Home() {
         <div className="panel rise d3">
           {screen === 'form' && (
             <>
-              <span className="plabel">Provisionamento</span>
-              <h2 className="ptitle">Crie sua equipe</h2>
-              <p className="psub">Quatro campos. O resto a equipe invisível resolve por você.</p>
-              <Field label="Nome do projeto" value={form.name} onChange={set('name')} placeholder="ex: Minha Loja" />
-              <Field label="Seu email" type="email" value={form.email} onChange={set('email')} placeholder="será o login do seu n8n" />
-              <Field label="Senha do administrador do seu n8n" type="password" value={form.pw} onChange={set('pw')} placeholder="de 8 a 64 caracteres, 1 maiúscula e 1 número" hint="É a senha que pedimos ao n8n na última etapa. Na tela final mostramos qual email e senha valem de verdade — guarde o que aparecer lá, porque esta instância não envia email de recuperação." />
-              <Field label="Railway Account Token" type="password" value={form.token} onChange={set('token')} placeholder="cole o Account Token" hint="A gente usa só pra criar seu n8n. Não compartilhe com mais ninguém." />
+              <span className="plabel">Provisioning</span>
+              <h2 className="ptitle">Create your team</h2>
+              <p className="psub">Four fields. The invisible team handles the rest.</p>
+              <Field label="Project name" value={form.name} onChange={set('name')} placeholder="e.g. My Store" />
+              <Field label="Your email" type="email" value={form.email} onChange={set('email')} placeholder="this will be your n8n login" />
+              <Field label="n8n administrator password" type="password" value={form.pw} onChange={set('pw')} placeholder="8 to 64 characters, 1 uppercase and 1 number" hint="This is the password we submit to n8n in the last step. The final screen shows the exact email and password that were accepted — save what appears there, because this instance does not send password-recovery emails." />
+              <Field label="Railway Account Token" type="password" value={form.token} onChange={set('token')} placeholder="paste your Account Token" hint="Only used to create your n8n. Do not share it with anyone else." />
               <div className="help-row">
                 <button type="button" className="help-btn" onClick={() => setGuide(true)}>
-                  <span className="qmark">?</span> Não sei onde achar esse token — me mostra o passo a passo
+                  <span className="qmark">?</span> I don't know where to find this token — show me the steps
                 </button>
-                <a className="help-open" href={RAILWAY_TOKENS_URL} target="_blank" rel="noopener noreferrer">Abrir Railway <ArrowUR /></a>
+                <a className="help-open" href={RAILWAY_TOKENS_URL} target="_blank" rel="noopener noreferrer">Open Railway <ArrowUR /></a>
               </div>
               <details className="adv">
-                <summary>Opções avançadas</summary>
-                <Field label="Workspace ID (opcional)" value={form.ws} onChange={set('ws')} placeholder="deixe vazio — descobrimos automaticamente" />
+                <summary>Advanced options</summary>
+                <Field label="Workspace ID (optional)" value={form.ws} onChange={set('ws')} placeholder="leave blank — we detect it automatically" />
               </details>
               {err && <p className="err">{err}</p>}
               <button onClick={submit} disabled={busy} className="btn">
-                {busy ? 'Validando…' : 'Criar minha equipe'}<ArrowUR />
+                {busy ? 'Validating…' : 'Create my team'}<ArrowUR />
               </button>
             </>
           )}
 
           {(screen === 'progress' || screen === 'error') && (
             <>
-              <span className="plabel">{screen === 'error' ? 'Não deu pra criar agora' : 'Em andamento'}</span>
-              <h2 className="ptitle">{screen === 'error' ? 'Quase lá — só ajustar' : 'Montando sua equipe…'}</h2>
-              <p className="psub">{screen === 'error' ? 'Veja o motivo abaixo. Quase sempre é só corrigir e tentar de novo.' : 'Sete etapas. Pode levar alguns minutos.'}</p>
+              <span className="plabel">{screen === 'error' ? 'Could not create right now' : 'In progress'}</span>
+              <h2 className="ptitle">{screen === 'error' ? 'Almost there — just one fix' : 'Setting up your team…'}</h2>
+              <p className="psub">{screen === 'error' ? 'See the reason below. Usually just fix and try again.' : 'Seven steps. This may take a few minutes.'}</p>
               <div style={{ marginTop: 22 }}><Stepper phases={status?.phases} /></div>
               {screen === 'error' ? (
                 <>
                   <p className="err">{errInfo.msg}</p>
-                  <button onClick={reset} className="btn">Tentar de novo<ArrowUR /></button>
+                  <button onClick={reset} className="btn">Try again<ArrowUR /></button>
                   {errInfo.plan ? (
                     <a href={RAILWAY_PLANS_URL} target="_blank" rel="noopener noreferrer">
-                      <button className="btn ghost" style={{ marginTop: 12 }}>Ativar plano no Railway<ArrowUR /></button>
+                      <button className="btn ghost" style={{ marginTop: 12 }}>Activate plan on Railway<ArrowUR /></button>
                     </a>
                   ) : errInfo.token ? (
-                    <button type="button" onClick={() => setGuide(true)} className="btn ghost" style={{ marginTop: 12 }}>Ver como pegar o token certo</button>
+                    <button type="button" onClick={() => setGuide(true)} className="btn ghost" style={{ marginTop: 12 }}>See how to get the correct token</button>
                   ) : (
                     <a href={SUPORTE_HREF} target="_blank" rel="noopener noreferrer">
-                      <button className="btn ghost" style={{ marginTop: 12 }}>Falar com o suporte<ArrowUR /></button>
+                      <button className="btn ghost" style={{ marginTop: 12 }}>Contact support<ArrowUR /></button>
                     </a>
                   )}
-                  {errInfo.detail && <p className="note" style={{ opacity: 0.6 }}>Detalhe técnico: {errInfo.detail}</p>}
+                  {errInfo.detail && <p className="note" style={{ opacity: 0.6 }}>Technical detail: {errInfo.detail}</p>}
                 </>
               ) : (
-                <p className="note">Não feche a página enquanto a equipe trabalha.</p>
+                <p className="note">Do not close this page while the team is working.</p>
               )}
             </>
           )}
@@ -348,8 +350,8 @@ export default function Home() {
           {screen === 'done' && (
             <>
               <div className="done-mark"><Check /></div>
-              <span className="plabel">Tudo pronto</span>
-              <h2 className="ptitle">Sua equipe está no ar</h2>
+              <span className="plabel">All done</span>
+              <h2 className="ptitle">Your team is live</h2>
               {status?.n8n_url && (
                 <p className="linkrow">
                   n8n: <a href={status.n8n_url} target="_blank" rel="noopener noreferrer">{status.n8n_url}</a>
@@ -357,7 +359,7 @@ export default function Home() {
               )}
               {status?.n8n_owner && (
                 <div className="creds">
-                  <span className="creds-label">Acesso ao painel do n8n</span>
+                  <span className="creds-label">n8n dashboard access</span>
                   <div className="cred-row">
                     <span className="ck">Email</span>
                     <code className="cv">{status.n8n_owner.email}</code>
@@ -365,24 +367,24 @@ export default function Home() {
                   </div>
                   {status.n8n_owner.password && (
                     <div className="cred-row">
-                      <span className="ck">Senha</span>
+                      <span className="ck">Password</span>
                       <code className="cv">{status.n8n_owner.password}</code>
                       <Copy value={status.n8n_owner.password} />
                     </div>
                   )}
                   <p className="creds-tip">
                     {status.n8n_owner.password
-                      ? <>Guarde agora — mostramos só aqui. Você só precisa disso pra entrar no n8n pelo navegador. Se preferir, troque a senha (e o email) dentro do n8n em <b>Settings → Users</b>.</>
-                      : 'Entre no n8n com o email e a senha que você escolheu no formulário.'}
+                      ? <>Save this now — shown only once. You only need this to log in to n8n via the browser. If you prefer, change the password (and email) inside n8n under <b>Settings → Users</b>.</>
+                      : 'Log in to n8n with the email and password you entered in the form.'}
                   </p>
                 </div>
               )}
               {status?.download_url && (
                 <a href={status.download_url}>
-                  <button className="btn">Baixar meu client-kit<ArrowDown /></button>
+                  <button className="btn">Download my client-kit<ArrowDown /></button>
                 </a>
               )}
-              <p className="note">Descompacte, abra a pasta no Claude Code e digite <code>/configurar</code>.</p>
+              <p className="note">Unzip, open the folder in Claude Code and type <code>/configure</code>.</p>
             </>
           )}
         </div>
@@ -391,15 +393,15 @@ export default function Home() {
       <footer className="foot">
         <div className="cols">
           <div className="col">
-            <h4>Produto</h4>
-            <p>n8n governado · Client-kit · Atualização mensal</p>
+            <h4>Product</h4>
+            <p>Governed n8n · Client-kit · Monthly update</p>
           </div>
           <div className="col">
-            <h4>Como funciona</h4>
-            <p>Compra na hub.la → provisão → download do kit</p>
+            <h4>How it works</h4>
+            <p>Purchase on hub.la → provisioning → kit download</p>
           </div>
         </div>
-        <span className="fbrand">© 2026 Equipe Invisível · by the author</span>
+        <span className="fbrand">© 2026 Invisible Team · by the author</span>
       </footer>
 
       <GuideModal open={guide} onClose={() => setGuide(false)} />

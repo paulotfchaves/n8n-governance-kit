@@ -1,61 +1,61 @@
-# Operação n8n governada — instruções do projeto
+# Governed n8n operation — project instructions
 
-Este projeto opera uma instância n8n com **máxima governança**. O assistente (Claude Code) é o
-operador. Nenhuma automação executa, ativa ou é modificada sem aprovação explícita.
+This project operates an n8n instance with **maximum governance**. The assistant (Claude Code) is the
+operator. No automation runs, activates, or is modified without explicit approval.
 
-## Primeiro: `/configurar`
+## First: `/configurar`
 
-Antes de operar o n8n, rode **`/configurar`** uma vez — define como a Nova fala com você (nível de
-linguagem + autonomia) e grava `preferencias.json`. Enquanto não estiver preenchido, o hook
-`preferencias-gate.sh` **bloqueia mutações** (leitura continua liberada). Claude **e** Codex leem esse arquivo.
+Before operating n8n, run **`/configurar`** once — it defines how Nova communicates with you (language
+level + autonomy) and writes `preferencias.json`. Until it is filled in, the
+`preferencias-gate.sh` hook **blocks mutations** (read-only access remains open). Both Claude **and** Codex read that file.
 
-## Como operar
+## How to operate
 
-Digite **`/n8n-ops`** para ativar a Nova (a guardiã). Ela aplica gates de aprovação, backup antes de
-modificar, audit log e rollback. Para inspeção de leitura (listar, ver execução) ela age direto; para
-qualquer mutação ela pede confirmação — e o harness também (`.claude/settings.json`).
+Type **`/n8n-ops`** to activate Nova (the guardian). She applies approval gates, backup before
+modifying, audit log, and rollback. For read-only inspection (list, view execution) she acts directly; for
+any mutation she asks for confirmation — and the harness does too (`.claude/settings.json`).
 
-## Conhecimento embarcado (consulte antes de construir)
+## Embedded knowledge (consult before building)
 
-| Pasta | O que tem |
-|-------|-----------|
-| `knowledge/` | APIs (Z-API, Nuvemshop, Correios, OpenAI), padrões de prompt/IA, plataforma n8n, pitfalls reais |
-| `memory/` | regras-ouro empíricas (cicatrizes de produção) — leia o `MEMORY.md` como índice |
-| `memory/learned/` | aprendizados auto-registrados do SEU n8n (falhas viradas em regra) — leia antes de mexer num fluxo que já falhou |
-| `rules/n8n-governance.md` | regras de mutação: backup→commit→mutate, naming, error-trigger, native-first MCP |
+| Folder | Contents |
+|--------|----------|
+| `knowledge/` | APIs (Z-API, Nuvemshop, Correios, OpenAI), prompt/AI patterns, n8n platform, real pitfalls |
+| `memory/` | empirical gold rules (production scars) — read `MEMORY.md` as the index |
+| `memory/learned/` | auto-recorded learnings from YOUR n8n (failures turned into rules) — read before touching a flow that has already failed |
+| `rules/n8n-governance.md` | mutation rules: backup→commit→mutate, naming, error-trigger, native-first MCP |
 
-## Tradução de vocabulário (importante)
+## Vocabulary translation (important)
 
-O conhecimento embarcado foi destilado de um ambiente multi-agente. Neste bundle **não existem** os
-agentes `@dev`, `@architect`, `@sm`, `@po`, `@pm`, `@devops`. Onde as memórias os mencionam, traduza:
+The embedded knowledge was distilled from a multi-agent environment. In this bundle the agents
+`@dev`, `@architect`, `@sm`, `@po`, `@pm`, `@devops` **do not exist**. Where the memories mention them, translate:
 
-| Texto original | Aqui significa |
-|----------------|----------------|
-| "delegar para @dev / @architect" | **você (o assistente)** faz, seguindo as regras |
-| "handoff para @devops (push/deploy/Railway)" | **operação sensível**: pare e confirme com o usuário |
-| "@sm/@po/stories/epics/story-draft" | o fluxo de trabalho do operador — não há cerimônia AIOX aqui |
+| Original text | Meaning here |
+|---------------|--------------|
+| "delegate to @dev / @architect" | **you (the assistant)** do it, following the rules |
+| "handoff to @devops (push/deploy/Railway)" | **sensitive operation**: stop and confirm with the user |
+| "@sm/@po/stories/epics/story-draft" | the operator's workflow — there is no AIOX ceremony here |
 
-A lição por trás de cada regra continua válida — só o "quem executa" muda para "você + confirmação do usuário".
+The lesson behind each rule remains valid — only "who executes" changes to "you + user confirmation".
 
-## Credenciais (dois segredos DISTINTOS — não confundir)
+## Credentials (two DISTINCT secrets — do not confuse)
 
-- **N8N_URL** = endereço da sua instância n8n (o provisionamento devolveu, ex: `https://xxx.up.railway.app`).
-- **N8N_TOKEN** = a **API key do n8n** — gere em `<N8N_URL>/settings/api`. **NÃO é o token da Railway.**
+- **N8N_URL** = your n8n instance address (returned by provisioning, e.g. `https://xxx.up.railway.app`).
+- **N8N_TOKEN** = the **n8n API key** — generate it at `<N8N_URL>/settings/api`. **NOT the Railway token.**
 
-Ambos vivem em `.claude/settings.local.json` (bloco `env`), nunca versionados. Antes de operar, valide:
-`bash .claude/hooks/n8n-check.sh` (testa instância + token).
+Both live in `.claude/settings.local.json` (under `env`), never versioned. Before operating, validate:
+`bash .claude/hooks/n8n-check.sh` (tests instance + token).
 
-## Convenções canônicas (prevalecem sobre `rules/` e `memory/`)
+## Canonical conventions (take precedence over `rules/` and `memory/`)
 
-- Backups de workflow: `workflows/backups/<id>__<slug>__<UTC>.json`
-- Audit log: `docs/n8n-ops-log/<data>-ops-log.md`
-- O agente é o slash **`/n8n-ops`**. Este bundle **não tem `squads/`** nem agentes AIOX. Onde `rules/`
-  ou `memory/` citarem `squads/n8n-ops/` ou outros agentes, vale o que está descrito aqui.
+- Workflow backups: `workflows/backups/<id>__<slug>__<UTC>.json`
+- Audit log: `docs/n8n-ops-log/<date>-ops-log.md`
+- The agent is the slash command **`/n8n-ops`**. This bundle has **no `squads/`** and no AIOX agents. Where `rules/`
+  or `memory/` reference `squads/n8n-ops/` or other agents, what is described here prevails.
 
-## Regras não-negociáveis
+## Non-negotiable rules
 
-1. **Backup antes de modificar** qualquer workflow/credencial.
-2. **Validação só conta se for E2E real** — SDK/pin dão falso positivo.
-3. **Integração de risco testa isolada** (cópia roteada por número de teste) antes de tocar produção.
-4. **Push/deploy é sensível** — sempre confirmar com o usuário.
-5. **Auto-aprendizado** — toda falha de teste/execução é capturada; após consertar, rode `/aprender` (vira regra em `memory/learned/`). Leia `memory/learned/` antes de mexer num fluxo que já falhou.
+1. **Backup before modifying** any workflow/credential.
+2. **Validation only counts as E2E real** — SDK/pin give false positives.
+3. **Risk integrations test in isolation** (copy routed through a test number) before touching production.
+4. **Push/deploy is sensitive** — always confirm with the user.
+5. **Auto-learning** — every test/execution failure is captured; after fixing, run `/aprender` (becomes a rule in `memory/learned/`). Read `memory/learned/` before touching a flow that has already failed.

@@ -1,22 +1,22 @@
-# templates-catalog — catálogo de starters
+# templates-catalog — starter catalog
 
-> Decisão do operador: **catálogo**. Veto de curadoria aplicado: v1 nasce com **1 golden + slot
-> documentado**, não 5 templates. Catálogo é a prateleira; não precisa nascer cheia.
+> Operator decision: **catalog**. Curation veto applied: v1 launches with **1 golden + one documented slot**,
+> not 5 templates. The catalog is a shelf; it does not need to start full.
 
 ## v1
 
-| Template | Status | Origem |
+| Template | Status | Origin |
 |----------|--------|--------|
-| `isaque-v1/` | **golden** (sanitizar via IMPORT-SPEC) | repos de referência (cliente A / cliente B) |
-| `_slot-vazio` | documentado, não implementado | — |
+| `isaque-v1/` | **golden** (sanitize via IMPORT-SPEC) | reference repos (client A / client B) |
+| `_slot-vazio` | documented, not implemented | — |
 
-## Gate para adicionar template N
+## Gate to add template N
 
-Cada novo template entra **só** após:
-1. Passar pelo protocolo de sanitização (`docs/sanitization-protocol.md`)
-2. IMPORT-SPEC mecânico (zero ID hardcoded, ID-remap automático)
-3. Smoke test E2E real (regra: SDK validation não conta — só E2E real)
+Each new template is added **only** after:
+1. Passing through the sanitization protocol (`docs/sanitization-protocol.md`)
+2. A mechanical IMPORT-SPEC (zero hardcoded IDs, automatic ID-remap)
+3. A real E2E smoke test (rule: SDK validation does not count — only real E2E)
 
-## Por que não 5 de uma vez
+## Why not 5 at once
 
-Manter 5 IMPORT-SPECs sanitizados é dívida paga a cada atualização. Curadoria > Volume.
+Maintaining 5 sanitized IMPORT-SPECs is debt paid on every update. Curation > Volume.

@@ -1,5 +1,5 @@
-// harness.mjs — runner minimo (sem framework). Mesmo estilo direto (node puro, sem lib de teste)
-// já validado nos scripts test-*.mjs do onboarding legado (removido; ver git af2100a).
+// harness.mjs — minimal runner (no framework). Same direct style (plain node, no test lib)
+// already validated in the test-*.mjs scripts of the legacy onboarding (removed; see git af2100a).
 export function makeRunner(suite) {
   let fails = 0;
   const t = (name, cond) => {
@@ -8,7 +8,7 @@ export function makeRunner(suite) {
     console.log(`${ok ? '✅ PASS' : '❌ FAIL'}  ${name}`);
   };
   const done = () => {
-    console.log(`\n${fails === 0 ? '🎉 TODOS PASSARAM' : `💥 ${fails} FALHA(S)`} (${suite})`);
+    console.log(`\n${fails === 0 ? '🎉 ALL PASSED' : `💥 ${fails} FAILURE(S)`} (${suite})`);
     process.exit(fails === 0 ? 0 : 1);
   };
   const skip = (reason) => {

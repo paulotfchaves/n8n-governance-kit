@@ -1,79 +1,79 @@
-# Handoff — Equipe Invisível (2026-06-19)
+# Handoff — n8n-governance-kit (2026-06-19)
 
 ## TL;DR
-Sistema **inteiro construído, deployado e vivo** na Railway (`<SEU-DOMINIO>`). Provisionamento real funciona ponta a ponta (n8n + licença + kit). **Sessão 2026-06-19:** redesign completo do painel (UI "obsidian" estilo poly-block) + logo + guia visual do token Railway + erros traduzidos pra leigo + credenciais do n8n na tela final — tudo commitado/pushado/**deployado live** (branch `feat/control-service-impl`, HEAD `d922c83`). Os 2 PRs seguem abertos (não-merged).
+The **entire system is built, deployed, and live** on Railway (`<YOUR-DOMAIN>`). Real provisioning works end-to-end (n8n + license + kit). **Session 2026-06-19:** complete panel redesign ("obsidian" poly-block UI) + logo + Railway token visual guide + user-friendly error messages + n8n credentials on the final screen — all committed/pushed/**deployed live** (branch `feat/control-service-impl`, HEAD `d922c83`). Both PRs remain open (not merged).
 
-## O que é
-Provisiona, pra um usuário **leigo**, seu próprio n8n na Railway + entrega um **client-kit** governado pro Claude Code/Codex (agente `/n8n-ops`). 3 produtos: (1) kit + n8n auto-provisionado, (2) atualização mensal, (3) limite por assinatura. Domínio: `<SEU-DOMINIO>`. Entrada via webhook hub.la.
+## What it is
+Provisions, for a **non-technical user**, their own n8n on Railway + delivers a governed **client-kit** for Claude Code/Codex (the `/n8n-ops` agent). 3 products: (1) kit + auto-provisioned n8n, (2) monthly update, (3) limit per subscription. Domain: `<YOUR-DOMAIN>`. Entry via hub.la webhook.
 
-## Estado por parte
+## Status by component
 
-### Client-kit — `client-kit/` (PR #1, branch `feat/equipe-invisivel-control-service`)
-Ondas A–D: gates físicos (`settings.json` ask/deny + hooks), segurança (.gitignore protege token), comandos `/configurar` · `/credenciais` · `/promover` (fluxo isolado) · `/integrar-api` · `/infra` · `/atualizar-equipe` · `/aprender` · `/n8n-backup|health|failures`, `preferencias.json` (gate de linguagem), memory + **auto-aprendizado** (capture-failure → `/aprender` → `memory/learned/`). AIOX-free.
+### Client-kit — `client-kit/` (PR #1, branch `feat/n8n-governance-kit-control-service`)
+Waves A–D: physical gates (`settings.json` ask/deny + hooks), security (.gitignore protects token), commands `/configurar` · `/credenciais` · `/promover` (isolated flow) · `/integrar-api` · `/infra` · `/atualizar-equipe` · `/aprender` · `/n8n-backup|health|failures`, `preferencias.json` (language gate), memory + **auto-learning** (capture-failure → `/aprender` → `memory/learned/`). AIOX-free.
 
-### Control-service — `control-plane/control-service/` (PR #2, branch `feat/control-service-impl`, stacked sobre PR #1)
-Next.js 14 (App Router). Planos 1–4 + Produto 2:
-- **lib/**: db, identity (ULID+HKDF), hubla-webhook, provision-state (fases), buyers, provision-requests, limits, handlers (lógica das rotas), provision-runner (engine), provision-job (wiring bg), downloads (one-time), updates (publish).
+### Control-service — `control-plane/control-service/` (PR #2, branch `feat/control-service-impl`, stacked on PR #1)
+Next.js 14 (App Router). Plans 1–4 + Product 2:
+- **lib/**: db, identity (ULID+HKDF), hubla-webhook, provision-state (phases), buyers, provision-requests, limits, handlers (route logic), provision-runner (engine), provision-job (bg wiring), downloads (one-time), updates (publish).
 - **app/api/**: `/webhook/hubla` · `/solicitar` · `/provision` · `/status/[id]` · `/atualizar` · `/download/[token]`.
-- **app/page.js**: painel stepper (form → fases → download), **UI obsidian monocromática** (poly-block) + `GuideModal` (guia do token) + `classifyError` (erros traduzidos) + bloco de credenciais n8n. `app/globals.css` (design system), `app/icon.svg` (favicon = logo cubo isométrico), `public/logo.svg`, `public/guide/*.png` (prints do token).
-- **migrations/**: `001_init.sql` + `002_n8n_owner_creds.sql` (colunas `n8n_owner_email/password`).
-- `publish-update.mjs` (CLI pra popular `updates_registry`).
+- **app/page.js**: stepper panel (form → phases → download), **monochrome obsidian UI** (poly-block) + `GuideModal` (token guide) + `classifyError` (user-friendly errors) + n8n credentials block. `app/globals.css` (design system), `app/icon.svg` (favicon = isometric cube logo), `public/logo.svg`, `public/guide/*.png` (token screenshots).
+- **migrations/**: `001_init.sql` + `002_n8n_owner_creds.sql` (columns `n8n_owner_email/password`).
+- `publish-update.mjs` (CLI to populate `updates_registry`).
 
-## Deploy — VIVO
-- **Projeto Railway** `equipe-invisivel` (`<ID-DO-PROJETO>`), workspace do operador (`<ID-DO-WORKSPACE>`), env production (`<ID-DO-ENV>`).
-- **Postgres** (`<ID-DO-SERVICO-POSTGRES>`): schema migrado + **validado E2E** (todos os testes de integração verdes contra o Postgres real).
-- **App `control-service`** (`<ID-DO-SERVICO-APP>`): `https://<seu-servico>.up.railway.app` + custom **`<SEU-DOMINIO>`** (DNS OK).
-- **Build via Dockerfile na RAIZ** (`/Dockerfile`) — NÃO Nixpacks: o control-service importa `control-plane/provisioner`+`onboarding` (build) e usa `client-kit/` (runtime), então o build context precisa do monorepo. `.railwayignore` sobe só `control-plane/`+`client-kit/`+`Dockerfile`. **Root Directory do serviço = vazio**.
-- **Envs setados:** `DATABASE_URL` (ref Postgres), `MASTER_SECRET` (NÃO mudar — invalida update_tokens), `LICENSE_WORKER_URL/SECRET`, `N8N_OWNER_EMAIL_DOMAIN=<SEU-DOMINIO>`, `SMOKE_TESTED=1`.
-- **Whitelist:** `<EMAIL-DO-OPERADOR>` inserido em `buyers` (status=whitelisted) pra smoke.
-- CLI Railway autenticada como **<EMAIL-DO-OPERADOR>**.
+## Deploy — LIVE
+- **Railway project** `n8n-governance-kit` (`<PROJECT-ID>`), operator workspace (`<WORKSPACE-ID>`), production env (`<ENV-ID>`).
+- **Postgres** (`<POSTGRES-SERVICE-ID>`): schema migrated + **validated E2E** (all integration tests green against real Postgres).
+- **App `control-service`** (`<APP-SERVICE-ID>`): `https://<your-service>.up.railway.app` + custom **`<YOUR-DOMAIN>`** (DNS OK).
+- **Build via Dockerfile at ROOT** (`/Dockerfile`) — NOT Nixpacks: control-service imports `control-plane/provisioner`+`onboarding` (build) and uses `client-kit/` (runtime), so the build context needs the monorepo. `.railwayignore` uploads only `control-plane/`+`client-kit/`+`Dockerfile`. **Service Root Directory = empty**.
+- **Envs set:** `DATABASE_URL` (Postgres ref), `MASTER_SECRET` (DO NOT change — invalidates update_tokens), `LICENSE_WORKER_URL/SECRET`, `N8N_OWNER_EMAIL_DOMAIN=<YOUR-DOMAIN>`, `SMOKE_TESTED=1`.
+- **Whitelist:** `<OPERATOR-EMAIL>` inserted into `buyers` (status=whitelisted) for smoke testing.
+- Railway CLI authenticated as **<OPERATOR-EMAIL>**.
 
-## Validação E2E (smoke real PASSOU)
-Provision real (conta de teste do operador, token de teste) → projeto Railway + n8n queue + domínio + env + owner/api-key/mcp-token + **`license_activated:true`** (email-worker capturou a chave). Projeto de teste já deletado. **2 bugs reais corrigidos:**
-1. `setN8nEnv`: 10 `variableUpsert` (10 redeploys) → 1 `variableCollectionUpsert` (batch) — era "deployment rate limit exceeded".
-2. `owner-setup` HTTP 404: adicionado `waitForN8n` (poll `/healthz` 200×2) antes do owner-setup — o n8n estava no meio do restart pós env-redeploy.
+## E2E Validation (real smoke PASSED)
+Real provision (operator test account, test token) → Railway project + n8n queue + domain + env + owner/api-key/mcp-token + **`license_activated:true`** (email-worker captured the key). Test project already deleted. **2 real bugs fixed:**
+1. `setN8nEnv`: 10 `variableUpsert` (10 redeploys) → 1 `variableCollectionUpsert` (batch) — was "deployment rate limit exceeded".
+2. `owner-setup` HTTP 404: added `waitForN8n` (poll `/healthz` 200×2) before owner-setup — n8n was restarting after the env redeploy.
 
-## Sessão 2026-06-19 (UI + UX de erro + credenciais) — LIVE
-- **Redesign "obsidian"** do painel (conceito poly-block.com): preto puro, Geist + Geist Mono, botões brancos de cantos retos, cubo de vidro 3D, "invisível" em texto vazado, grain/vignette, stepper monocromático. **Logo Equipe Invisível** = cubo isométrico (tampa sólida visível + corpo fantasma = a equipe que não se vê) em `app/icon.svg` (favicon) + `public/logo.svg`.
-- **Guia visual do token** (`GuideModal`): passo a passo leigo com os 3 prints reais do Railway (`public/guide/`), CTA "abrir railway.com/account/tokens em nova aba", botões de suporte (WhatsApp **+44 7729 602404** com msg pronta + doc Railway). Trigger sob o campo do token. Responsivo, fecha em Esc/clique-fora.
-- **Erro real na tela** (antes só "Algo falhou"): `classifyError` traduz os erros comuns do Railway pra PT-BR leigo + CTA — trial/plano expirado → "Ativar plano no Railway"; project token → guia do token; rate-limit → "espere 30s". + "Tentar de novo" (volta ao form) + detalhe técnico discreto. O `/api/status` já devolvia `phases[].error`; era só exibir.
-- **Credenciais do n8n na tela final**: email + senha do owner (com COPIAR) + recomendação de trocar em Settings→Users. O provisioner já gerava `n8n_owner{email,password}` mas nada persistia — liguei a ponta: migration `002` (**aplicada no prod**) + `provision-job` grava no UPDATE final + `handleStatus` devolve `n8n_owner`. **Só aparece em provisions NOVOS** (antigos têm colunas NULL).
-- Commits: `cd59b48` (UI+logo+guia) e `d922c83` (erro+credenciais). Deploy confirmado **funcionalmente** (`/api/status` em prod retorna a chave `n8n_owner`).
+## Session 2026-06-19 (UI + error UX + credentials) — LIVE
+- **"Obsidian" redesign** of the panel (poly-block.com concept): pure black, Geist + Geist Mono, sharp-corner white buttons, 3D glass cube, "invisible" in hollow text, grain/vignette, monochrome stepper. **n8n-governance-kit Logo** = isometric cube (solid top visible + ghost body = the team that is not seen) in `app/icon.svg` (favicon) + `public/logo.svg`.
+- **Token visual guide** (`GuideModal`): step-by-step guide for non-technical users with 3 real Railway screenshots (`public/guide/`), CTA "open railway.com/account/tokens in a new tab", support buttons (WhatsApp **+44 7729 602404** with pre-filled message + Railway docs). Triggered below the token field. Responsive, closes on Esc/click-outside.
+- **Real error on screen** (previously just "Something failed"): `classifyError` translates common Railway errors into user-friendly messages + CTA — trial/expired plan → "Activate plan on Railway"; project token → token guide; rate-limit → "wait 30s". + "Try again" (returns to form) + discreet technical detail. `/api/status` already returned `phases[].error`; it just needed to be displayed.
+- **n8n credentials on final screen**: owner email + password (with COPY button) + recommendation to change in Settings→Users. The provisioner already generated `n8n_owner{email,password}` but nothing was persisted — connected the end: migration `002` (**applied to prod**) + `provision-job` writes on final UPDATE + `handleStatus` returns `n8n_owner`. **Only appears on NEW provisions** (old ones have NULL columns).
+- Commits: `cd59b48` (UI+logo+guide) and `d922c83` (error+credentials). Deploy confirmed **functionally** (`/api/status` in prod returns the `n8n_owner` key).
 
-## ⚠️ Descoberta crítica — Railway exige PLANO ATIVO
-O Railway **não tem mais tier gratuito utilizável**: o trial expira e `projectCreate` (1º passo da fase `infra`) falha com **"Your trial has expired. Please select a plan to continue using Railway."** Confirmado E2E testando o `projectCreate` real via GraphQL com account token válido (conta sem plano). **Todo cliente precisa de conta Railway com plano ativo (Hobby, exige cartão) ANTES de provisionar** — tem que estar explícito no onboarding/guia, senão o leigo bate nesse erro. Diagnóstico de falhas fica em `provisions.phases` (JSONB, campo `error`) no Postgres — **NÃO nos logs runtime** (somem a cada deploy). Consultar via `DATABASE_PUBLIC_URL` (proxy `thomas.proxy.rlwy.net:15855`) do service Postgres: `railway variables --service Postgres --kv | grep DATABASE_PUBLIC_URL`.
+## ⚠️ Critical finding — Railway requires ACTIVE PLAN
+Railway **no longer has a usable free tier**: the trial expires and `projectCreate` (1st step of the `infra` phase) fails with **"Your trial has expired. Please select a plan to continue using Railway."** Confirmed E2E by testing real `projectCreate` via GraphQL with a valid account token (account without a plan). **Every customer needs a Railway account with an active plan (Hobby, requires credit card) BEFORE provisioning** — this must be explicit in the onboarding/guide, otherwise non-technical users will hit this error. Failure diagnostics are in `provisions.phases` (JSONB, `error` field) in Postgres — **NOT in runtime logs** (they disappear on every deploy). Query via `DATABASE_PUBLIC_URL` (proxy `thomas.proxy.rlwy.net:15855`) from the Postgres service: `railway variables --service Postgres --kv | grep DATABASE_PUBLIC_URL`.
 
-## Próximos passos
-- **Merge dos PRs #1 e #2** (decisão do dono; `git push`/merge = @devops/confirmação).
-- (Opcional) rerodar o **painel** pra ver a UX completa até o download do kit (cria um n8n de teste — deletar depois).
-- Follow-ups menores (ver `.git/sdd/progress.md`): rate-limit/WAF no `/status` (enumeração por ULID); create/delete do MCP `n8n-native` não listados no `settings.json` do kit (nomes incertos; default já é prompt).
-- **BACKLOG — one-time clear da senha do owner n8n**: hoje `n8n_owner_password` persiste plaintext em `provisions` (migration 002) e é exibida na tela final. Apagar a senha do DB após o 1º acesso à tela `ready` (ou após o download do kit), espelhando o padrão one-time do `download_token`.
-- hub.la: o dono já configurou o `HUBLA_WEBHOOK_TOKEN` no painel hub.la.
+## Next steps
+- **Merge PRs #1 and #2** (owner's decision; `git push`/merge = @devops/confirmation).
+- (Optional) re-run the **panel** to see the full UX through to kit download (creates a test n8n — delete afterwards).
+- Minor follow-ups (see `.git/sdd/progress.md`): rate-limit/WAF on `/status` (enumeration via ULID); create/delete of `n8n-native` MCP not listed in kit's `settings.json` (names uncertain; default is already prompt).
+- **BACKLOG — one-time n8n owner password clear**: today `n8n_owner_password` persists plaintext in `provisions` (migration 002) and is displayed on the final screen. Delete the password from the DB after the first access to the `ready` screen (or after kit download), mirroring the one-time `download_token` pattern.
+- hub.la: the owner has already configured `HUBLA_WEBHOOK_TOKEN` in the hub.la panel.
 
-## Comandos úteis
+## Useful commands
 ```bash
-# testes do control-service (banco precisa de TEST_DATABASE_URL real)
+# control-service tests (db needs real TEST_DATABASE_URL)
 cd control-plane/control-service && TEST_DATABASE_URL=<postgres-url> npm test
-# redeploy (da RAIZ do repo)
+# redeploy (from repo ROOT)
 railway up --service control-service --detach
-# migrate num DATABASE_URL real
-railway run --service control-service npm run migrate   # ou TEST_DATABASE_URL=... npm run migrate
-# smoke do provisionador (token Account de teste; LICENSE_WORKER_* do control-plane/.env)
+# migrate on a real DATABASE_URL
+railway run --service control-service npm run migrate   # or TEST_DATABASE_URL=... npm run migrate
+# provisioner smoke (Account test token; LICENSE_WORKER_* from control-plane/.env)
 export $(grep ^LICENSE_WORKER control-plane/.env | xargs)
-RAILWAY_TOKEN=<account-token> N8N_OWNER_EMAIL_DOMAIN=<SEU-DOMINIO> \
+RAILWAY_TOKEN=<account-token> N8N_OWNER_EMAIL_DOMAIN=<YOUR-DOMAIN> \
   node control-plane/provisioner/railway-provision.mjs --name "Smoke" --i-confirmed-smoke-tested
-# logs de build de um deploy
+# build logs for a deployment
 railway logs --build <deployment-id> --lines 80
 ```
 
-## Referências
+## References
 - Design: `docs/superpowers/specs/2026-06-17-equipe-invisivel-control-service-e-kit-governado-design.md`
-- Planos: `docs/superpowers/plans/` · Deploy: `control-plane/control-service/DEPLOY.md` · Ledger: `.git/sdd/progress.md`
+- Plans: `docs/superpowers/plans/` · Deploy: `control-plane/control-service/DEPLOY.md` · Ledger: `.git/sdd/progress.md`
 
 ## Gotchas
-- Deploy é via **Dockerfile na raiz** (não Nixpacks). Root Directory ISOLA no subdir — por isso falhou; o Dockerfile com context=raiz resolve.
-- Testes de banco fazem **SKIP** sem `TEST_DATABASE_URL`.
-- `timeout` não existe no zsh do mac; Docker Desktop local travou (daemon preso) — usei o Postgres real da Railway pra validar.
-- **`git push`/`gh pr` são bloqueados** pelo hook `enforce-git-push-authority.cjs` (Constitution Art. II). Com autorização explícita do dono, rode com prefixo inline `AIOX_ACTIVE_AGENT=devops git push ...` (atua como @devops).
-- **Account token vs project token**: `me{workspaces}` só responde a account token (railway.com/account/tokens, *No workspace*); project token dá "Not Authorized" → o provisioner recusa. Mas plano expirado é erro DIFERENTE (token válido, conta sem plano).
-- Tudo commitado nas branches; nada na `main` (merge é do dono).
+- Deploy is via **Dockerfile at root** (not Nixpacks). Root Directory ISOLATES into subdir — that's why it failed; the Dockerfile with context=root fixes it.
+- DB tests **SKIP** without `TEST_DATABASE_URL`.
+- `timeout` does not exist in Mac zsh; local Docker Desktop froze (stuck daemon) — used real Railway Postgres to validate.
+- **`git push`/`gh pr` are blocked** by the `enforce-git-push-authority.cjs` hook (Constitution Art. II). With explicit owner authorization, run with inline prefix `AIOX_ACTIVE_AGENT=devops git push ...` (acts as @devops).
+- **Account token vs project token**: `me{workspaces}` only responds to account token (railway.com/account/tokens, *No workspace*); project token returns "Not Authorized" → provisioner refuses. But expired plan is a DIFFERENT error (valid token, account without plan).
+- Everything committed on branches; nothing on `main` (merge is the owner's call).

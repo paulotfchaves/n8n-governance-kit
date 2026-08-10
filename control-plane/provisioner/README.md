@@ -1,32 +1,32 @@
-# provisioner — motor de provisionamento Railway (genérico)
+# provisioner — Railway provisioning engine (generic)
 
-> Status: **esqueleto**. Base de reaproveitamento: repo privado de referência (motor CLI por fases).
+> Status: **skeleton**. Reuse base: private reference repo (phase-based CLI engine).
 
-## O que reaproveitar do repo privado de referência
+## What to reuse from the private reference repo
 
-| Manter (generalizar) | Cortar (específico do genio) |
+| Keep (generalize) | Cut (specific to the original client) |
 |----------------------|------------------------------|
-| `phase-infra.mjs` — cria projeto Railway + deploy n8n + worker + postgres + redis | `phase-zapi.mjs` — instância Z-API/WhatsApp |
-| `phase-env.mjs` — seta `N8N_EDITOR_BASE_URL`, `WEBHOOK_URL` | OAuth/coleta Nuvemshop (`nuvemshop-app/`) |
-| `phase-dns.mjs` — CNAME Cloudflare + poll propagação | Orquestrador auto-trigger Fase D (`provisioner/auto-provision-loop.mjs`) |
-| `phase-verify.mjs` — valida n8n no ar | SOPS/age multi-secret (simplificar p/ `.env` local) |
-| `phase-import.mjs` + IMPORT-SPEC — planta template com ID-remap | seeds FAQ específicos da loja |
-| Idempotência por fase (recurso existe? reusa/skip) | — |
+| `phase-infra.mjs` — creates Railway project + deploys n8n + worker + postgres + redis | `phase-zapi.mjs` — Z-API/WhatsApp instance |
+| `phase-env.mjs` — sets `N8N_EDITOR_BASE_URL`, `WEBHOOK_URL` | OAuth/Nuvemshop collection (`nuvemshop-app/`) |
+| `phase-dns.mjs` — Cloudflare CNAME + propagation poll | Auto-trigger orchestrator Phase D (`provisioner/auto-provision-loop.mjs`) |
+| `phase-verify.mjs` — validates n8n is running | SOPS/age multi-secret (simplify to local `.env`) |
+| `phase-import.mjs` + IMPORT-SPEC — plants template with ID-remap | Client-specific FAQ seeds |
+| Per-phase idempotency (resource exists? reuse/skip) | — |
 
-## Contrato de entrada
+## Input contract
 
 ```
-RAILWAY_TOKEN=<token> node railway-provision.mjs --name "<Cliente>" --i-confirmed-smoke-tested
-# token também via stdin (pipe); NUNCA via argv (fica em ps aux / shell history)
-# sem --i-confirmed-smoke-tested, só --dry-run é permitido
+RAILWAY_TOKEN=<token> node railway-provision.mjs --name "<Client>" --i-confirmed-smoke-tested
+# token also via stdin (pipe); NEVER via argv (it shows up in ps aux / shell history)
+# without --i-confirmed-smoke-tested, only --dry-run is allowed
 ```
 
-- **RAILWAY_TOKEN**: consumido **in-flight** (env ou stdin), nunca persistido nem logado.
-- Saída: `{ n8n_url, n8n_token, n8n_mcp_token }`. A API key e o MCP token são mintados automaticamente
-  por `setupN8nInstance` durante o provisionamento (`railway-provision.mjs:130-133` — VALIDADO E2E 2026-08-10).
-  Nenhuma ação manual do usuário é necessária para gerar as chaves.
-- Falha no meio → **rollback** automático (deleta o projeto Railway, não deixa lixo na conta do leigo).
+- **RAILWAY_TOKEN**: consumed **in-flight** (env or stdin), never persisted or logged.
+- Output: `{ n8n_url, n8n_token, n8n_mcp_token }`. The API key and MCP token are minted automatically
+  by `setupN8nInstance` during provisioning (`railway-provision.mjs:130-133` — VALIDATED E2E 2026-08-10).
+  No manual action from the user is needed to generate the keys.
+- Failure mid-run → automatic **rollback** (deletes the Railway project, leaves no garbage in the user's account).
 
-## Decisão pendente
+## Pending decision
 
-Single-tenant manual (leigo roda 1×) → **não** precisa do orquestrador always-on. Cortar a Fase D.
+Single-tenant manual (user runs once) → **no** always-on orchestrator needed. Cut Phase D.

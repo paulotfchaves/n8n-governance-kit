@@ -1,149 +1,149 @@
-# Equipe Invisível — Control Service + Client-kit Governado (Design Spec)
+# n8n-governance-kit — Control Service + Governed Client-kit (Design Spec)
 
-- **Data:** 2026-06-17
-- **Status:** Aprovado para planejamento (writing-plans)
-- **Autor:** Paulo Chaves (com Claude Code)
-- **Escopo:** Evoluir o pipeline atual (provision E2E validado) para um produto completo: painel de provisionamento faseado + banco de controle + entrada hub.la + atualização mensal governada + client-kit com governança n8n 100% operável "sem abrir o n8n".
-
----
-
-## 1. Contexto e objetivo
-
-A Equipe Invisível provisiona, para um usuário **leigo**, seu próprio n8n na Railway (conta dele, via Account Token) + entrega um **client-kit** pronto para Claude Code / Codex, com o agente governado `/n8n-ops` (Nova). O pipeline de provisão já foi **validado E2E em 2026-06-17** contra Railway/n8n/Cloudflare reais.
-
-Hoje a identidade do comprador é apenas um **email numa `allowlist.txt`** — sem banco, sem ID de provisionamento, sem entrada automática (hub.la), sem limite, sem rota de atualização. Os 3 tokens (Railway, n8n API, n8n MCP) vivem só em memória (bom — manter).
-
-Este spec fecha esses gaps mantendo as duas linhas vermelhas do produto:
-1. **Token Railway/n8n do comprador nunca é persistido** (só vive na closure in-flight).
-2. **Governança n8n é física** (gates de harness `ask`/`deny` + hooks de auditoria), não boa vontade da persona.
-
-### Produtos (do dono)
-
-1. **Acesso ao client-kit + n8n auto-provisionado** na conta Railway do comprador (via Account Token) + workflows base.
-2. **Atualização mensal** de workflows/integrações via comando `/atualizar-equipe`, batendo uma rota autenticada.
-3. **Limite de provisionamento de client-kit por mês**, por tipo de assinatura (default: ilimitado para todos).
+- **Date:** 2026-06-17
+- **Status:** Approved for planning (writing-plans)
+- **Author:** Paulo Chaves (with Claude Code)
+- **Scope:** Evolve the current pipeline (E2E-validated provision) into a complete product: phased provisioning panel + control database + hub.la entry + governed monthly update + client-kit with n8n governance 100% operable "without opening n8n".
 
 ---
 
-## 2. Decisões travadas
+## 1. Context and objective
 
-| # | Decisão | Escolha |
+n8n-governance-kit provisions, for a **non-technical user**, their own n8n on Railway (their account, via Account Token) + delivers a **client-kit** ready for Claude Code / Codex, with the governed agent `/n8n-ops` (Nova). The provisioning pipeline was already **E2E validated on 2026-06-17** against real Railway/n8n/Cloudflare.
+
+Today the buyer identity is just an **email in an `allowlist.txt`** — no database, no provisioning ID, no automatic entry (hub.la), no limits, no update route. The 3 tokens (Railway, n8n API, n8n MCP) live only in memory (good — keep it that way).
+
+This spec closes those gaps while maintaining the two product red lines:
+1. **Buyer's Railway/n8n token is never persisted** (only lives in the in-flight closure).
+2. **n8n governance is physical** (harness `ask`/`deny` gates + audit hooks), not persona good-will.
+
+### Products (operator's)
+
+1. **Access to client-kit + auto-provisioned n8n** on the buyer's Railway account (via Account Token) + base workflows.
+2. **Monthly update** of workflows/integrations via `/atualizar-equipe` command, hitting an authenticated route.
+3. **Client-kit provisioning limit per month**, per subscription type (default: unlimited for all).
+
+---
+
+## 2. Locked decisions
+
+| # | Decision | Choice |
 |---|---------|---------|
-| D1 | Entrada hub.la → whitelist | **Webhook/postback hub.la** (event-driven; banco é a fonte de verdade — não há API REST pública de leitura) |
-| D2 | Stack do control-service + banco | **Railway + Postgres**; painel em **Next.js** (App Router, fullstack) em `<SEU-DOMINIO>` |
-| D3 | Mecanismo de update mensal | **Manifesto versionado + import local governado** (kit aplica via n8n MCP no fluxo isolado; token Railway nunca sai da máquina do comprador) |
-| D4 | `preferencias.json` | **3 níveis de linguagem + campo de proatividade** |
-| D5 | Auth da rota `/atualizar` | **`provisioning_id` + `update_token` opaco** (derivado por HKDF de um master secret; banco não guarda segredo reversível) |
-| D6 | Auth do webhook hub.la | **`x-hubla-token` (shared secret no header)** + dedupe por `x-hubla-idempotency`. **Sem IP allowlist.** |
-| D7 | Painel | **Stepper faseado estilo genio/Nexo**, tema escuro + accent violeta (ver §6.2). Painel **standalone** (hub.la não tem app embed como o Nexo da Nuvemshop); comprador chega por link pós-compra. |
+| D1 | hub.la entry → whitelist | **hub.la webhook/postback** (event-driven; database is the source of truth — no public read REST API) |
+| D2 | Control-service stack + database | **Railway + Postgres**; panel in **Next.js** (App Router, fullstack) at `<YOUR-DOMAIN>` |
+| D3 | Monthly update mechanism | **Versioned manifest + governed local import** (kit applies via n8n MCP in isolated flow; Railway token never leaves buyer's machine) |
+| D4 | `preferencias.json` | **3 language levels + proactivity field** |
+| D5 | `/atualizar` route auth | **`provisioning_id` + opaque `update_token`** (HKDF-derived from a master secret; database does not store reversible secret) |
+| D6 | hub.la webhook auth | **`x-hubla-token` (shared secret in header)** + dedup by `x-hubla-idempotency`. **No IP allowlist.** |
+| D7 | Panel | **Numbered stepper style (genio/Nexo)**, dark theme + violet accent (see §6.2). Panel **standalone** (hub.la has no app embed like Nexo/Nuvemshop); buyer arrives via post-purchase link. |
 
-### Premissas confirmadas
+### Confirmed assumptions
 
-- "Controle de execução / limite" = **nº de provisionamentos de kit por mês** (não execuções de workflow no n8n do cliente).
-- O `AGENTS.md` do **cliente** passa a viver dentro do `client-kit/` (o da raiz continua sendo o do operador). Codex e Claude leem o mesmo gate de `preferencias.json`.
+- "Execution control / limit" = **number of kit provisioning runs per month** (not workflow executions in the client's n8n).
+- The **client's** `AGENTS.md` now lives inside `client-kit/` (the root one stays the operator's). Codex and Claude read the same `preferencias.json` gate.
 
 ---
 
-## 3. Arquitetura
+## 3. Architecture
 
 ```
-hub.la (compra aprovada)
+hub.la (purchase approved)
    │  POST webhook v2  { type, version:"2.0.0", event:{...} }   header: x-hubla-token, x-hubla-idempotency
    ▼
 ┌─────────────────────────────────────────────────────────────────────────────┐
-│ CONTROL SERVICE — Next.js (App Router) @ <SEU-DOMINIO> · Railway │
+│ CONTROL SERVICE — Next.js (App Router) @ <YOUR-DOMAIN> · Railway │
 │                                                                              │
-│  Rotas (app/api):                              Postgres (Railway):           │
-│   POST /api/webhook/hubla   ── valida token ──▶  buyers                       │
-│   POST /api/solicitar       ── registra IP ───▶  provision_requests           │
-│   POST /api/provision       ── faseado ───────▶  provisions (phases jsonb)    │
-│   GET  /api/status/:id      ── poll ──────────▶  updates_registry             │
-│   POST /api/atualizar       ── Bearer token ──▶                              │
-│   GET  /api/download/:token ── one-time ──────                               │
+│  Routes (app/api):                             Postgres (Railway):           │
+│   POST /api/webhook/hubla   ── validate token ─▶  buyers                      │
+│   POST /api/solicitar       ── log IP ─────────▶  provision_requests          │
+│   POST /api/provision       ── phased ─────────▶  provisions (phases jsonb)   │
+│   GET  /api/status/:id      ── poll ───────────▶  updates_registry            │
+│   POST /api/atualizar       ── Bearer token ───▶                              │
+│   GET  /api/download/:token ── one-time ───────                               │
 │                                                                              │
-│  Reusa libs validadas (control-plane/provisioner/*.mjs):                     │
-│   railway-provision.mjs · kit-builder.mjs · wire-kit.mjs                      │
-│   → token Railway só na closure in-flight, NUNCA no banco/log                 │
+│  Reuses validated libs (control-plane/provisioner/*.mjs):                    │
+│   railway-provision.mjs · kit-builder.mjs · wire-kit.mjs                     │
+│   → Railway token only in the in-flight closure, NEVER in DB/log             │
 └─────────────────────────────────────────────────────────────────────────────┘
-   │  zip: equipe_invisivel_{slug}.zip  (download one-time)
+   │  zip: equipe_invisivel_{slug}.zip  (one-time download)
    ▼
 ┌─────────────────────────────────────────────────────────────────────────────┐
-│ CLIENT-KIT (zip do comprador · AIOX-free · governado)                        │
-│   preferencias.json   (Claude E Codex leem antes de agir — gate duplo)        │
-│   .equipe/identity.json  { provisioning_id, email, plano, control_url,        │
-│                            update_token }   + version.json                    │
-│   .claude/  /n8n-ops (Nova) + settings(ask/deny) + hooks + skills n8n         │
-│   credenciais/   (intake .txt → cria cred no n8n → zera valor)                │
-│   comandos:  /configurar · /integrar-api · /promover · /atualizar-equipe      │
-│              /n8n-backup · /n8n-health · /n8n-failures                        │
-│   workflows/backups/  (snapshot antes de mutar)                              │
+│ CLIENT-KIT (buyer's zip · AIOX-free · governed)                              │
+│   preferencias.json   (Claude AND Codex read before acting — dual gate)      │
+│   .equipe/identity.json  { provisioning_id, email, plano, control_url,       │
+│                            update_token }   + version.json                   │
+│   .claude/  /n8n-ops (Nova) + settings(ask/deny) + hooks + n8n skills        │
+│   credenciais/   (intake .txt → creates cred in n8n → clears value)         │
+│   commands:  /configurar · /integrar-api · /promover · /atualizar-equipe     │
+│              /n8n-backup · /n8n-health · /n8n-failures                       │
+│   workflows/backups/  (snapshot before mutating)                             │
 └─────────────────────────────────────────────────────────────────────────────┘
 ```
 
 ---
 
-## 4. Decomposição em fases (build order)
+## 4. Phase breakdown (build order)
 
-Cada fase é entregável e testável; a Fase 0 destrava as demais.
+Each phase is deliverable and testable; Phase 0 unblocks the others.
 
-| Fase | Entregável | Depende de |
-|------|-----------|-----------|
-| **0 — Fundação** | Postgres (schema) + esqueleto Next.js control-service + `provisioning_id`/`update_token` baked no kit (kit-builder gera `.equipe/identity.json` + zip nomeado) | — |
-| **1 — Entrada hub.la + painel** | `/api/webhook/hubla` (token+idempotência, `member_added/removed`) · `/api/solicitar` (IP) · `/api/provision` faseado · painel Next.js (form → stepper → download) | Fase 0 |
-| **2 — Governança do kit** | `preferencias.json` + gate duplo + `/configurar` · `credenciais/` · `/integrar-api` · `/promover` (fluxo isolado) · portar `/n8n-backup|health|failures` + checklist | — (paralela à 1) |
-| **3 — Update mensal** | `/api/atualizar` (manifesto) + `updates_registry` + comando `/atualizar-equipe` (aplica via fluxo isolado) | Fases 0 + 2 |
-| **4 — Limites por plano** | enforcement no `/api/provision` (conta provisions do mês vs limite do plano; null=ilimitado) | Fases 0 + 1 |
+| Phase | Deliverable | Depends on |
+|-------|-----------|-----------|
+| **0 — Foundation** | Postgres (schema) + Next.js control-service skeleton + `provisioning_id`/`update_token` baked in the kit (kit-builder generates `.equipe/identity.json` + named zip) | — |
+| **1 — hub.la entry + panel** | `/api/webhook/hubla` (token+idempotency, `member_added/removed`) · `/api/solicitar` (IP) · `/api/provision` phased · Next.js panel (form → stepper → download) | Phase 0 |
+| **2 — Kit governance** | `preferencias.json` + dual gate + `/configurar` · `credenciais/` · `/integrar-api` · `/promover` (isolated flow) · port `/n8n-backup|health|failures` + checklist | — (parallel to 1) |
+| **3 — Monthly update** | `/api/atualizar` (manifest) + `updates_registry` + `/atualizar-equipe` command (applies via isolated flow) | Phases 0 + 2 |
+| **4 — Plan limits** | enforcement in `/api/provision` (counts monthly provisions vs plan limit; null=unlimited) | Phases 0 + 1 |
 
-> O primeiro plano de implementação cobre **Fase 0 + 1** (a fundação + entrada/painel), que define o contrato que o resto consome. Fases 2-4 ganham planos próprios depois.
+> The first implementation plan covers **Phase 0 + 1** (the foundation + entry/panel), which defines the contract that the rest consumes. Phases 2-4 get their own plans later.
 >
-> **Prioridade (decisão do dono, 2026-06-17):** o valor do produto está no **client-kit** — gates + harness + memory de n8n **perfeitos** (o 0,8%). A **Fase 2 (governança do kit) lidera**. Não confundir escopos: provisionar infra de teste pro nosso control-service **não** é dev-task; provisão de serviços é capacidade de *runtime* do `/n8n-ops` na Railway do usuário (§6.8).
+> **Priority (operator decision, 2026-06-17):** the product value is in the **client-kit** — n8n gates + harness + memory **perfected** (the 0.8%). **Phase 2 (kit governance) leads**. Do not mix scopes: provisioning test infra for our control-service is **not** a dev-task; service provisioning is a *runtime* capability of `/n8n-ops` on the user's Railway (§6.8).
 
 ---
 
-## 5. Princípios não-negociáveis herdados
+## 5. Inherited non-negotiable principles
 
-Destilados de repos privados de referência (cliente A / cliente B) (referência; NÃO modificar) e já parcialmente presentes no kit:
+Distilled from private reference repos (client A / client B) (reference; DO NOT modify) and already partially present in the kit:
 
-1. **Operador único `/n8n-ops` (Nova)** com classificação de risco: 🟢 auto (list/get/search/health) · 🟡 log (create inativo, test credential) · 🔴 aprovação (execute/activate/deactivate) · ⛔ deny (delete).
-2. **Gates reais** em `.claude/settings.json` (`ask` p/ mutação, `deny` p/ delete) + hooks `audit-n8n-mutation.sh` (pre+post) e `n8n-check.sh` (valida instância+token).
-3. **Backup antes de mutar:** snapshot `workflows/backups/<id>__<slug>__<UTC>.json` antes de qualquer update/deactivate/delete. Sem backup = aborta.
-4. **MCP native-first:** `mcp__n8n-native__*` > `mcp__n8n-api__*`; `validate_workflow` obrigatório; pinned data via `prepare_test_pin_data`+`test_workflow`.
-5. **Naming `[Categoria] Nome`** + **Error Trigger** (`settings.errorWorkflow`) obrigatório p/ ativar + tags `status:prod|test`.
-6. **Validação só conta E2E real** — `--dry-run`/pin dão falso positivo.
-7. **Teste isolado p/ integração de risco** — copia o fluxo, roteia por identificador de teste, valida isolado, só então toca produção.
-8. **Push/deploy/Railway = operação sensível** — para e confirma com o usuário.
+1. **Single operator `/n8n-ops` (Nova)** with risk classification: 🟢 auto (list/get/search/health) · 🟡 log (create inactive, test credential) · 🔴 approval (execute/activate/deactivate) · ⛔ deny (delete).
+2. **Real gates** in `.claude/settings.json` (`ask` for mutation, `deny` for delete) + hooks `audit-n8n-mutation.sh` (pre+post) and `n8n-check.sh` (validates instance+token).
+3. **Backup before mutating:** snapshot `workflows/backups/<id>__<slug>__<UTC>.json` before any update/deactivate/delete. No backup = abort.
+4. **MCP native-first:** `mcp__n8n-native__*` > `mcp__n8n-api__*`; `validate_workflow` mandatory; pinned data via `prepare_test_pin_data`+`test_workflow`.
+5. **Naming `[Category] Name`** + **Error Trigger** (`settings.errorWorkflow`) required to activate + tags `status:prod|test`.
+6. **Validation only counts as real E2E** — `--dry-run`/pin give false positives.
+7. **Isolated test for risk integrations** — copy the flow, route by test identifier, validate in isolation, only then touch production.
+8. **Push/deploy/Railway = sensitive operation** — stop and confirm with the user.
 
 ---
 
-## 6. Especificação por subsistema
+## 6. Subsystem specification
 
 ### 6.1 Control Service (Next.js fullstack + Postgres)
 
-**Decisão de stack:** uma única app **Next.js (App Router)** rodando como serviço Node de longa duração na Railway em `<SEU-DOMINIO>`. Route handlers (`app/api/**/route.ts`) implementam a API; importam as libs de provisão **já validadas** (`control-plane/provisioner/railway-provision.mjs`, `kit-builder.mjs`, `wire-kit.mjs`) **sem reescrevê-las**. Postgres acessado via `pg` (leve, sem ORM pesado; migrations = arquivos SQL versionados). A provisão de longa duração roda como task assíncrona in-process, persistindo o estado de fases no Postgres; o painel faz poll. _(Alternativa considerada: Next painel + NestJS API separados. Rejeitada para Fase 0-1 por adicionar um serviço sem ganho; caminho de escala = extrair um worker, como já comentado no `server.mjs` atual.)_
+**Stack decision:** a single **Next.js (App Router)** app running as a long-lived Node service on Railway at `<YOUR-DOMAIN>`. Route handlers (`app/api/**/route.ts`) implement the API; they import the **already validated** provisioning libs (`control-plane/provisioner/railway-provision.mjs`, `kit-builder.mjs`, `wire-kit.mjs`) **without rewriting them**. Postgres accessed via `pg` (lightweight, no heavy ORM; migrations = versioned SQL files). Long-running provisioning runs as an in-process async task, persisting phase state to Postgres; the panel polls. _(Alternative considered: Next panel + separate NestJS API. Rejected for Phase 0-1 as it adds a service with no gain; scaling path = extract a worker, as already noted in the current `server.mjs`.)_
 
-**Rotas:**
+**Routes:**
 
-| Rota | Método | Auth | Função |
+| Route | Method | Auth | Function |
 |------|--------|------|--------|
-| `/api/webhook/hubla` | POST | `x-hubla-token` == env `HUBLA_WEBHOOK_TOKEN` + dedupe `x-hubla-idempotency` | Ingestão de eventos hub.la → upsert `buyers` |
-| `/api/solicitar` | POST | — (público) | Registra solicitação + IP em `provision_requests` **antes** do provision; roda o gate de assinante e devolve `authorized` |
-| `/api/provision` | POST | gate (buyer whitelisted + dentro do limite) | Inicia provisão faseada em background; devolve `provision_id` |
-| `/api/status/:id` | GET | — | Devolve `{ phases: [...], state, n8n_url?, download_url? }` |
-| `/api/atualizar` | POST | `Authorization: Bearer <update_token>` | Devolve manifesto de update do mês (ou 304) |
-| `/api/download/:token` | GET | token one-time | Serve `equipe_invisivel_{slug}.zip` (uso único, depois apaga) |
+| `/api/webhook/hubla` | POST | `x-hubla-token` == env `HUBLA_WEBHOOK_TOKEN` + dedup `x-hubla-idempotency` | hub.la event ingestion → upsert `buyers` |
+| `/api/solicitar` | POST | — (public) | Logs request + IP in `provision_requests` **before** provisioning; runs the subscriber gate and returns `authorized` |
+| `/api/provision` | POST | gate (buyer whitelisted + within limit) | Starts phased provision in background; returns `provision_id` |
+| `/api/status/:id` | GET | — | Returns `{ phases: [...], state, n8n_url?, download_url? }` |
+| `/api/atualizar` | POST | `Authorization: Bearer <update_token>` | Returns the month's update manifest (or 304) |
+| `/api/download/:token` | GET | one-time token | Serves `equipe_invisivel_{slug}.zip` (single use, then deletes) |
 
-**Webhook hub.la (contrato confirmado — docs v2, `hubla.gitbook.io`):**
-- Envelope: `{ "type": "<evento>", "version": "2.0.0", "event": { ... } }`.
-- **Entra na whitelist:** `customer.member_added` (`event.subscription.status="active"`). Fallback: `invoice.payment_succeeded`.
-- **Sai da whitelist:** `customer.member_removed` / `subscription.deactivated` / `invoice.refunded` / `invoice.payment_failed`.
-- **Identidade do comprador:** `event.user.email` (chave), `firstName`/`lastName`, `document` (CPF), `phone`, `id`; produto em `event.product.id`/`name`; assinatura em `event.subscription.id`/`status`.
-- **Auth:** comparar header `x-hubla-token` com `HUBLA_WEBHOOK_TOKEN`; deduplicar por `x-hubla-idempotency` (coluna/tabela de idempotência). HTTPS obrigatório. **Sem IP allowlist** (D6).
-- **A confirmar via webhook real** (regra E2E-only): valores enumerados literais de `status`/`type`/`paymentMethod` e os `type` exatos dos grupos Lead/Parcelamento/Reembolso (a doc tipa como `string`). Capturar no primeiro evento de teste no painel do dono.
+**hub.la webhook (contract confirmed — v2 docs, `hubla.gitbook.io`):**
+- Envelope: `{ "type": "<event>", "version": "2.0.0", "event": { ... } }`.
+- **Joins whitelist:** `customer.member_added` (`event.subscription.status="active"`). Fallback: `invoice.payment_succeeded`.
+- **Leaves whitelist:** `customer.member_removed` / `subscription.deactivated` / `invoice.refunded` / `invoice.payment_failed`.
+- **Buyer identity:** `event.user.email` (key), `firstName`/`lastName`, `document`, `phone`, `id`; product in `event.product.id`/`name`; subscription in `event.subscription.id`/`status`.
+- **Auth:** compare header `x-hubla-token` with `HUBLA_WEBHOOK_TOKEN`; deduplicate by `x-hubla-idempotency` (idempotency column/table). HTTPS mandatory. **No IP allowlist** (D6).
+- **To confirm via real webhook** (E2E-only rule): literal enumerated values of `status`/`type`/`paymentMethod` and the exact `type` values for Lead/Installment/Refund groups (the doc types them as `string`). Capture on the first test event in the operator's panel.
 
-**Schema Postgres (DDL resumido):**
+**Postgres schema (summarized DDL):**
 
 ```sql
--- comprador (fonte de verdade; alimentada só por webhook)
+-- buyer (source of truth; fed only by webhook)
 CREATE TABLE buyers (
   provisioning_id   TEXT PRIMARY KEY,           -- ULID
   email             TEXT UNIQUE NOT NULL,
@@ -157,7 +157,7 @@ CREATE TABLE buyers (
   updated_at        TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
--- toda tentativa de provisão (mesmo gate negado/erro) — rastro de IP + base do limite
+-- every provisioning attempt (even gate-denied/error) — IP trail + limit base
 CREATE TABLE provision_requests (
   id            BIGSERIAL PRIMARY KEY,
   request_ip    TEXT,
@@ -168,7 +168,7 @@ CREATE TABLE provision_requests (
   created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
--- 1 linha por provisão concluída/iniciada (controle de execução + estado de fases)
+-- 1 row per completed/started provision (execution control + phase state)
 CREATE TABLE provisions (
   id            TEXT PRIMARY KEY,                -- provision_id (ULID)
   buyer_id      TEXT REFERENCES buyers(provisioning_id),
@@ -178,20 +178,20 @@ CREATE TABLE provisions (
   n8n_url       TEXT,
   kit_version   TEXT,
   phases        JSONB NOT NULL,                  -- [{name,status,started_at,ended_at,error}]
-  state         TEXT NOT NULL,                   -- ex: infra.creating | ready | error.kit
+  state         TEXT NOT NULL,                   -- e.g.: infra.creating | ready | error.kit
   created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
--- idempotência de webhook
+-- webhook idempotency
 CREATE TABLE hubla_events (
   idempotency_key TEXT PRIMARY KEY,
   type            TEXT,
   received_at     TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
--- registro de updates mensais (fonte do /api/atualizar)
+-- monthly update registry (source for /api/atualizar)
 CREATE TABLE updates_registry (
-  version         TEXT PRIMARY KEY,              -- ex: 2026-07
+  version         TEXT PRIMARY KEY,              -- e.g.: 2026-07
   artifacts       JSONB NOT NULL,                -- { workflows:[], knowledge:[], skills:[], changelog }
   min_kit_version TEXT,
   published_at    TIMESTAMPTZ NOT NULL DEFAULT now()
@@ -199,57 +199,57 @@ CREATE TABLE updates_registry (
 ```
 
 **`provisioning_id` + `update_token`:**
-- `provisioning_id` = ULID, gerado no provision; chave do `buyers`/kit.
-- `update_token` = `base64url(HKDF-SHA256(MASTER_SECRET, salt=provisioning_id, info="equipe-invisivel/update"))`. Opaco, vai no kit (`.equipe/identity.json`). O server **revalida derivando** — não guarda segredo reversível no banco. (Distinto do `x-hubla-token`, que é o segredo de entrada da hub.la.)
+- `provisioning_id` = ULID, generated at provisioning time; key for `buyers`/kit.
+- `update_token` = `base64url(HKDF-SHA256(MASTER_SECRET, salt=provisioning_id, info="equipe-invisivel/update"))`. Opaque, goes in the kit (`.equipe/identity.json`). The server **revalidates by deriving** — it does not store a reversible secret in the database. (Distinct from `x-hubla-token`, which is the hub.la entry secret.)
 
-**Máquina de fases (espelha lógica de `provision-state.mjs` do repo privado de referência):**
+**Phase machine (mirrors `provision-state.mjs` logic from the private reference repo):**
 ```
 PHASES = ['solicitacao', 'infra', 'dominio', 'setup', 'licenca', 'kit', 'pronto']
 ```
-Mapeamento aos passos que **já existem** em `railway-provision.mjs`:
-- `solicitacao` → registro `provision_requests` + gate
-- `infra` → `projectCreate` + `templateDeployV2` (n8n+worker+postgres+redis) + poll deploy
+Mapping to steps that **already exist** in `railway-provision.mjs`:
+- `solicitacao` → `provision_requests` record + gate
+- `infra` → `projectCreate` + `templateDeployV2` (n8n+worker+postgres+redis) + deploy poll
 - `dominio` → `serviceDomainCreate` + `setN8nEnv`
 - `setup` → `setupN8nInstance`: owner + api-key + mcp-token
-- `licenca` → license community (registro + ativação via email-worker; non-fatal)
+- `licenca` → community license (registration + activation via email-worker; non-fatal)
 - `kit` → `buildKitZip` → `equipe_invisivel_{slug}.zip`
-- `pronto` → download_url one-time
+- `pronto` → one-time download_url
 
-Cada fase: `{name, status: pending|running|done|error, started_at, ended_at, error}`. `markPhase()` persiste no `provisions.phases`. **Token Railway nunca entra em `phases`/log/banco.**
+Each phase: `{name, status: pending|running|done|error, started_at, ended_at, error}`. `markPhase()` persists to `provisions.phases`. **Railway token never enters `phases`/log/database.**
 
-**Limites por plano (Fase 4):** const `PLAN_LIMITS = { default: null }` (null=ilimitado). No `/api/provision`: conta `provisions` do buyer no mês corrente; se `>= limite` → `429` + `gate_result=limite_excedido`. `/api/atualizar` é gated só por assinatura **ativa** (status do buyer), não por contagem.
+**Plan limits (Phase 4):** const `PLAN_LIMITS = { default: null }` (null=unlimited). In `/api/provision`: counts buyer `provisions` in the current month; if `>= limit` → `429` + `gate_result=limite_excedido`. `/api/atualizar` is gated only by **active** subscription (buyer status), not by count.
 
-### 6.2 Frontend Panel (Next.js @ <SEU-DOMINIO>)
+### 6.2 Frontend Panel (Next.js @ <YOUR-DOMAIN>)
 
-**Visual (do mockup aprovado):** tema escuro (card quase-preto sobre fundo gradiente lavanda/violeta), accent violeta (`#7c5cff`-ish), cantos arredondados, bordas sutis. **Stepper numerado** (círculos com número, conectados por linha; ativo preenchido em violeta) + card de conteúdo + navegação. Topbar com logo "Equipe Invisível".
+**Visual (from approved mockup):** dark theme (near-black card over lavender/violet gradient background), violet accent (`#7c5cff`-ish), rounded corners, subtle borders. **Numbered stepper** (circles with number, connected by line; active filled in violet) + content card + navigation. Topbar with "n8n-governance-kit" logo.
 
-**Fluxo (2 telas + final):**
-1. **Form** (card escuro, igual ao mockup): campos **Nome do projeto** · **Email de compra** · **Railway Account Token** (`password`, com hint: `railway.com/account/tokens`) · _Opções avançadas_ → Workspace ID (opcional). Botão "Criar minha Equipe".
-   - On submit → `POST /api/solicitar` (registra IP + roda gate). Se `403`/`limite_excedido` → mensagem clara, não avança. Se OK → `POST /api/provision` → recebe `provision_id` → transição para a tela 2.
-2. **Stepper de fases** (o coração do estilo Nexo): renderiza as `PHASES` como passos numerados com ✓ (done) / ⏳ (running, animado) / ✗ (error inline). Labels leigos:
-   - `infra` → "Provisionando seu n8n (pode levar alguns minutos)"
-   - `dominio` → "Configurando seu endereço"
-   - `setup` → "Criando seu acesso"
-   - `licenca` → "Ativando licença"
-   - `kit` → "Gerando seu client-kit (`equipe_invisivel_{projeto}.zip`)"
-   - Poll `GET /api/status/:id` a cada ~3s.
-3. **Pronto** — mostra: URL do n8n + login (email/senha do owner, "anote!") + **botão de download** do `equipe_invisivel_{slug}.zip` + instrução: "descompacte, abra no Claude Code, digite `/n8n-ops`".
+**Flow (2 screens + final):**
+1. **Form** (dark card, matching mockup): fields **Project name** · **Purchase email** · **Railway Account Token** (`password`, with hint: `railway.com/account/tokens`) · _Advanced options_ → Workspace ID (optional). "Create my Kit" button.
+   - On submit → `POST /api/solicitar` (logs IP + runs gate). If `403`/`limite_excedido` → clear message, does not advance. If OK → `POST /api/provision` → receives `provision_id` → transition to screen 2.
+2. **Phase stepper** (the heart of the Nexo style): renders `PHASES` as numbered steps with ✓ (done) / ⏳ (running, animated) / ✗ (error inline). Plain-language labels:
+   - `infra` → "Provisioning your n8n (may take a few minutes)"
+   - `dominio` → "Setting up your address"
+   - `setup` → "Creating your access"
+   - `licenca` → "Activating license"
+   - `kit` → "Generating your client-kit (`equipe_invisivel_{project}.zip`)"
+   - Poll `GET /api/status/:id` every ~3s.
+3. **Ready** — shows: n8n URL + login (owner email/password, "make a note!") + **download button** for `equipe_invisivel_{slug}.zip` + instruction: "unzip, open in Claude Code, type `/n8n-ops`".
 
-> O `control-plane/onboarding/index.html` atual (vanilla, validado) serve de referência funcional; o painel Next.js reimplementa o mesmo contrato com o stepper rico e o visual do mockup.
+> The current `control-plane/onboarding/index.html` (vanilla, validated) serves as a functional reference; the Next.js panel reimplements the same contract with the rich stepper and the mockup visual.
 
-### 6.3 Client-kit — identidade baked (kit-builder)
+### 6.3 Client-kit — identity baked in (kit-builder)
 
-`kit-builder.mjs` ganha 2 passos:
-- Grava `.equipe/identity.json`: `{ provisioning_id, email, plano, control_url: "https://<SEU-DOMINIO>", update_token, kit_version }`.
-- Grava `.equipe/version.json`: `{ kit_version, applied_updates: [] }`.
-- Zip nomeado `equipe_invisivel_{slug}.zip` (slug do nome do projeto). `/api/download` serve com esse `content-disposition`.
-- `.equipe/` entra no `.gitignore` do kit (identidade do comprador não vaza se ele versionar o kit).
+`kit-builder.mjs` gains 2 steps:
+- Writes `.equipe/identity.json`: `{ provisioning_id, email, plano, control_url: "https://<YOUR-DOMAIN>", update_token, kit_version }`.
+- Writes `.equipe/version.json`: `{ kit_version, applied_updates: [] }`.
+- Zip named `equipe_invisivel_{slug}.zip` (slug from project name). `/api/download` serves with that `content-disposition`.
+- `.equipe/` is added to the kit's `.gitignore` (buyer identity does not leak if they version the kit).
 
-Após `provision()` retornar, o server grava o registro em `provisions`/`buyers` (n8n_url, kit_version), e atualiza `buyers.status=provisioned`.
+After `provision()` returns, the server writes the record to `provisions`/`buyers` (n8n_url, kit_version), and updates `buyers.status=provisioned`.
 
-### 6.4 Client-kit — `preferencias.json` (gate de linguagem)
+### 6.4 Client-kit — `preferencias.json` (language gate)
 
-Arquivo na raiz do kit:
+File at the kit root:
 ```json
 {
   "preenchido": false,
@@ -259,72 +259,72 @@ Arquivo na raiz do kit:
   "nome_negocio": null
 }
 ```
-- **Gate duplo:** o topo de `client-kit/CLAUDE.md` (Claude) **e** `client-kit/AGENTS.md` (Codex — novo arquivo) instrui: "se `preferencias.json.preenchido != true`, rode `/configurar` antes de qualquer ação".
-- **Reforço por hook** (`PreToolUse` sobre tools `mcp__n8n-*`): se `preenchido=false`, bloqueia com mensagem "rode `/configurar` primeiro". Garante que não é só boa vontade.
-- **Wizard `/configurar`** (e auto-trigger no primeiro `/n8n-ops`): 3 perguntas via `AskUserQuestion` (nível de linguagem; autonomia; nome do negócio) → grava `preenchido=true`.
-- **Efeito:** `nivel_linguagem` governa **como** a Nova explica (templates de tradução por nível — ex: "extremo" nunca mostra ID/expressão crua sem analogia; "tecnico" mostra). `autonomia` modula a tagarelice do gate 🔴 — **sem burlar** `ask`/`deny` do harness (segurança é física).
+- **Dual gate:** the top of `client-kit/CLAUDE.md` (Claude) **and** `client-kit/AGENTS.md` (Codex — new file) instructs: "if `preferencias.json.preenchido != true`, run `/configurar` before any action".
+- **Hook enforcement** (`PreToolUse` on `mcp__n8n-*` tools): if `preenchido=false`, blocks with message "run `/configurar` first". Ensures it is not just persona good-will.
+- **Wizard `/configurar`** (and auto-trigger on first `/n8n-ops`): 3 questions via `AskUserQuestion` (language level; autonomy; business name) → writes `preenchido=true`.
+- **Effect:** `nivel_linguagem` governs **how** Nova explains (translation templates by level — e.g.: "extremo" never shows raw IDs/expressions without an analogy; "tecnico" shows them). `autonomia` modulates the 🔴 gate verbosity — **without bypassing** `ask`/`deny` in the harness (security is physical).
 
-### 6.5 Client-kit — `credenciais/` (intake de chaves)
+### 6.5 Client-kit — `credenciais/` (key intake)
 
-Espelha o precedente dos repos (`.txt` com marcadores + "como obter"). Fluxo quando uma integração precisa de chave:
-1. Nova detecta credencial faltante → gera `credenciais/<servico>.txt` a partir de template (marcadores `CHAVE:` / `REPLACE_WITH_X` + passo-a-passo "como obter", no nível de linguagem do user).
-2. Nova avisa o user pra preencher e dar "pronto".
-3. User preenche → Nova **lê** → cria a cred no n8n via `mcp__n8n-api__n8n_create_credential` (schema certo via `n8n_get_credential_schema`) → **zera o valor** no `.txt` (mantém só o nome + log) ou move pra `credenciais/_done/`.
-4. `credenciais/` é **gitignored**; valor nunca commitado, nunca sai da máquina.
+Mirrors the precedent from the reference repos (`.txt` with markers + "how to obtain"). Flow when an integration needs a key:
+1. Nova detects missing credential → generates `credenciais/<service>.txt` from template (markers `CHAVE:` / `REPLACE_WITH_X` + step-by-step "how to obtain", in the user's language level).
+2. Nova alerts the user to fill it in and say "done".
+3. User fills it in → Nova **reads** → creates the credential in n8n via `mcp__n8n-api__n8n_create_credential` (correct schema via `n8n_get_credential_schema`) → **clears the value** in the `.txt` (keeps only the name + log) or moves to `credenciais/_done/`.
+4. `credenciais/` is **gitignored**; the value is never committed and never leaves the machine.
 
-### 6.6 Client-kit — fluxo de mudança governado
+### 6.6 Client-kit — governed change flow
 
-- **`/integrar-api <serviço>`**: `tech-search` da doc → mapeia as rotas usadas na operação → cria **1 workflow de teste por rota** (`[Teste] <serviço> <rota>`) → **pinned data** → pede cred via `/credenciais` → **valida E2E real** → backup → relatório. **Nada toca produção.**
-- **`/promover`** (o **fluxo isolado/completo**, oferecido em **cada** mudança): **Duplicar** (cópia do workflow de prod) → **Isolar** (tag `status:test`, roteia por identificador de teste, prod intacto) → **Testar até 100%** (pinned + execução real até verde) → **Backup** (snapshot do prod atual) → **Promover** (aplica no prod, tag `status:prod`, garante `errorWorkflow`) → audit log. A Nova sempre pergunta: **isolado** (testa cópia, promove só com 100%) ou **completo** (aplica direto, só p/ trivial).
-- **Portar** `/n8n-backup`, `/n8n-health`, `/n8n-failures` (curl+jq read-only, já existem nos repos de referência do cliente) para o kit.
-- **Embarcar** o `new-workflow-checklist` (de `automacoes-n8n/infra/templates`) como gate de ativação.
+- **`/integrar-api <service>`**: `tech-search` of the doc → maps the routes used in the operation → creates **1 test workflow per route** (`[Test] <service> <route>`) → **pinned data** → requests credential via `/credenciais` → **validates real E2E** → backup → report. **Nothing touches production.**
+- **`/promover`** (the **isolated/complete flow**, offered with **every** change): **Duplicate** (copy of the prod workflow) → **Isolate** (tag `status:test`, route by test identifier, prod untouched) → **Test to 100%** (pinned + real execution until green) → **Backup** (snapshot of current prod) → **Promote** (apply to prod, tag `status:prod`, ensure `errorWorkflow`) → audit log. Nova always asks: **isolated** (tests copy, promotes only at 100%) or **complete** (applies directly, only for trivial changes).
+- **Port** `/n8n-backup`, `/n8n-health`, `/n8n-failures` (curl+jq read-only, already exist in client reference repos) to the kit.
+- **Embed** the `new-workflow-checklist` (from `automacoes-n8n/infra/templates`) as an activation gate.
 
-### 6.7 Client-kit — `/atualizar-equipe` + distribuição mensal
+### 6.7 Client-kit — `/atualizar-equipe` + monthly distribution
 
-- **`/atualizar-equipe`**: lê `.equipe/identity.json` → `POST /api/atualizar` (`Bearer update_token`) → recebe `{ version, workflows[], knowledge[], skills[], changelog, min_kit_version }`. Se `version` já em `applied_updates` → "já está atualizado". Senão: mostra o `changelog` no nível de linguagem do user → para cada workflow novo/alterado, roda o **fluxo isolado (§6.6)** → atualiza `knowledge/` + `skills/` locais → grava `version` em `.equipe/version.json`. Idempotente, com backup. **Token Railway do comprador nunca sai da máquina dele.**
-- **Fonte server-side:** `updates_registry` + artefatos versionados no `control-plane/templates-catalog/` (já existe o `isaque-v1`).
+- **`/atualizar-equipe`**: reads `.equipe/identity.json` → `POST /api/atualizar` (`Bearer update_token`) → receives `{ version, workflows[], knowledge[], skills[], changelog, min_kit_version }`. If `version` already in `applied_updates` → "already up to date". Otherwise: shows `changelog` in the user's language level → for each new/changed workflow, runs the **isolated flow (§6.6)** → updates local `knowledge/` + `skills/` → writes `version` to `.equipe/version.json`. Idempotent, with backup. **Buyer's Railway token never leaves their machine.**
+- **Server-side source:** `updates_registry` + versioned artifacts in `control-plane/templates-catalog/` (the `isaque-v1` already exists).
 
-### 6.8 Client-kit — n8n-ops Infra (serviços extras na Railway do usuário)
+### 6.8 Client-kit — n8n-ops Infrastructure (extra services on the user's Railway)
 
-Capacidade de **runtime** do `/n8n-ops` (não é dev-task nossa): quando uma automação do usuário precisa de infra além do n8n (ex: Postgres/Redis próprio, um worker, um banco pra uma automação), a Nova pode **provisionar serviços extras na Railway do próprio usuário**, sob demanda, reusando as libs de provisão generalizadas (`railway-provision.mjs`).
+**Runtime** capability of `/n8n-ops` (not our dev-task): when a user's automation needs infrastructure beyond n8n (e.g. their own Postgres/Redis, a worker, a database for an automation), Nova can **provision extra services on the user's own Railway**, on demand, reusing the generalized provisioning libs (`railway-provision.mjs`).
 
-- **Token Railway via `/credenciais` (§6.5)** — nunca persistido no nosso servidor; vive só na máquina do usuário (mesma fronteira dos tokens n8n). A Nova pede o Account Token quando precisa, usa, e não guarda em lugar inseguro.
-- **Governado igual a tudo:** criar/alterar serviço na Railway é 🔴 (aprovação) — apresenta efeito + custo estimado + confirma; registra o que foi criado; nunca cria infra "às cegas".
-- **Escopo:** day-to-day do usuário (a infra que as automações dele exigem). **Não** se confunde com a infra do nosso control-service (essa é problema nosso, no nosso Railway/banco — escopos separados).
-
----
-
-## 7. Segurança e segredos
-
-- **Nunca persistir** token Railway / n8n API / n8n MCP do comprador (só closure in-flight). Já é o comportamento atual — manter.
-- `MASTER_SECRET`, `HUBLA_WEBHOOK_TOKEN`, `LICENSE_WORKER_SECRET`, `DATABASE_URL` → env do serviço Railway, nunca no git (`.env.example` só com placeholders).
-- `.equipe/` e `credenciais/` gitignored no kit.
-- **Secret gate antes de QUALQUER push** (regra do projeto — já vazou 2x): `git grep -lE` dos padrões sensíveis no repo inteiro, exigir **0**, antes de qualquer `git push`. `git push`/`gh` = operação sensível (confirmar).
-- Webhook: comparar `x-hubla-token` em tempo constante; dedupe por idempotência (anti-replay parcial); HTTPS.
+- **Railway token via `/credenciais` (§6.5)** — never persisted on our server; lives only on the user's machine (same boundary as n8n tokens). Nova asks for the Account Token when needed, uses it, and does not store it in an unsafe place.
+- **Governed like everything else:** creating/changing a Railway service is 🔴 (approval) — presents the effect + estimated cost + confirms; logs what was created; never creates infrastructure "blindly".
+- **Scope:** the user's day-to-day (the infrastructure their automations require). **Not** to be confused with our control-service infrastructure (that is our concern, in our Railway/database — separate scopes).
 
 ---
 
-## 8. Estratégia de teste (E2E-only é lei)
+## 7. Security and secrets
 
-- **Manter** os testes existentes: `test-gate.mjs` (12), `test-server.mjs` (13), `test-wire.mjs` (8), `import-template --self-test`, email-worker `test-extract.mjs` (6).
-- **Novos (unit/integração):** parser de webhook hub.la (envelope v2, eventos add/remove, idempotência); derivação `update_token` (HKDF determinístico); máquina de fases (`markPhase` transições); gate de limite por plano; gate de `preferencias.json` (hook bloqueia com `preenchido=false`).
-- **E2E real (conta a sério):** webhook hub.la real (compra de teste no painel → captura `x-hubla-token`/`x-hubla-idempotency` + corpo); provision faseado contra Railway de teste; `/atualizar-equipe` aplicando um update fictício via fluxo isolado num n8n real. `--dry-run`/self-report **não** contam.
-
----
-
-## 9. Itens a confirmar E2E (não bloqueiam o plano)
-
-1. Valores enumerados literais (`status`, `type`, `paymentMethod`) e `type` exatos dos grupos Lead/Parcelamento/Reembolso da hub.la → capturar no 1º webhook real.
-2. Confirmar a regra de webhook hub.la está em **v2.0.0** (existe legado v1 com shape diferente).
-3. Como o comprador chega ao painel (link na página de obrigado / email de entrega da hub.la) — confirmar o caminho no painel do dono.
-4. Deletar a instância Railway de teste "Smoke Teste" (pendência pré-existente).
+- **Never persist** buyer's Railway / n8n API / n8n MCP token (in-flight closure only). This is already the current behavior — keep it.
+- `MASTER_SECRET`, `HUBLA_WEBHOOK_TOKEN`, `LICENSE_WORKER_SECRET`, `DATABASE_URL` → Railway service env, never in git (`.env.example` with placeholders only).
+- `.equipe/` and `credenciais/` gitignored in the kit.
+- **Secret gate before ANY push** (project rule — has leaked twice): `git grep -lE` of sensitive patterns across the entire repo, require **0**, before any `git push`. `git push`/`gh` = sensitive operation (confirm).
+- Webhook: compare `x-hubla-token` in constant time; dedup by idempotency (partial anti-replay); HTTPS.
 
 ---
 
-## 10. Fora de escopo (YAGNI por enquanto)
+## 8. Testing strategy (E2E-only is law)
 
-- API REST de leitura da hub.la (não existe pública; modelo é 100% webhook).
-- Reconciliação por polling (banco é a fonte de verdade via eventos).
-- Multi-instância / topologia Cloudflare em escala (caminho de escala documentado, não construído agora).
-- Cobrança/billing próprio (a hub.la é o checkout).
-- Painel admin de métricas (observatory) — fase futura.
+- **Keep** existing tests: `test-gate.mjs` (12), `test-server.mjs` (13), `test-wire.mjs` (8), `import-template --self-test`, email-worker `test-extract.mjs` (6).
+- **New (unit/integration):** hub.la webhook parser (v2 envelope, add/remove events, idempotency); `update_token` derivation (deterministic HKDF); phase machine (`markPhase` transitions); plan limit gate; `preferencias.json` gate (hook blocks when `preenchido=false`).
+- **Real E2E (counts for real):** real hub.la webhook (test purchase in panel → capture `x-hubla-token`/`x-hubla-idempotency` + body); phased provision against test Railway; `/atualizar-equipe` applying a dummy update via isolated flow on a real n8n. `--dry-run`/self-report **do not** count.
+
+---
+
+## 9. Items to confirm E2E (do not block the plan)
+
+1. Literal enumerated values (`status`, `type`, `paymentMethod`) and exact `type` values for the Lead/Installment/Refund groups from hub.la → capture on the 1st real webhook.
+2. Confirm the hub.la webhook rule is on **v2.0.0** (there is a legacy v1 with a different shape).
+3. How the buyer reaches the panel (link on the thank-you page / hub.la delivery email) — confirm the path in the operator's panel.
+4. Delete the "Smoke Test" test Railway instance (pre-existing pending task).
+
+---
+
+## 10. Out of scope (YAGNI for now)
+
+- hub.la read REST API (no public one exists; the model is 100% webhook).
+- Polling reconciliation (database is the source of truth via events).
+- Multi-instance / Cloudflare topology at scale (scaling path documented, not built now).
+- In-house billing/charging (hub.la is the checkout).
+- Metrics admin panel (observatory) — future phase.

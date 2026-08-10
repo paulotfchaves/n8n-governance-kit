@@ -1,7 +1,7 @@
-// email-worker — captura a license key do n8n por email (Cloudflare Email Routing → este Worker).
-// Reimplementação própria para Equipe Invisível (mecanismo auditado de repo privado de referência, código novo).
-// Fluxo: n8n manda email com a chave → catch-all do domínio roteia pra cá → extrai + guarda no KV.
-// O provisionador faz poll: GET /key?addr=<email> (header x-api-key).
+// email-worker — captures the n8n license key from email (Cloudflare Email Routing → this Worker).
+// Original implementation for n8n-governance-kit (mechanism audited from a private reference repo, new code).
+// Flow: n8n sends an email with the key → domain catch-all routes it here → extract + store in KV.
+// The provisioner polls: GET /key?addr=<email> (header x-api-key).
 
 const UUID = '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}';
 const KEY_PATTERNS = [
@@ -10,11 +10,11 @@ const KEY_PATTERNS = [
   /(eyJ[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{10,})/,  // JWT
 ];
 
-// Só desfaz quebras-de-linha soft do QP (=\r\n). NÃO decodifica =XX (corromperia `=` literal seguido de hex).
+// Only unfolds soft line breaks from QP (=\r\n). Does NOT decode =XX (would corrupt a literal `=` followed by hex).
 const unfoldQP = (s) => s.replace(/=\r?\n/g, '');
 
 export function extractKey(raw) {
-  // NÃO striga tags HTML antes: a chave da n8n vem no href de um <a> (?key=...).
+  // Do NOT strip HTML tags first: n8n's key comes in the href of an <a> tag (?key=...).
   const text = unfoldQP(raw);
   for (const re of KEY_PATTERNS) { const m = text.match(re); if (m) return m[1] || m[0]; }
   return null;

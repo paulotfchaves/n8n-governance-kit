@@ -1,4 +1,4 @@
-# SANITIZED 2026-06-16: tenant data -> placeholders; contexto tecnico preservado
+# SANITIZED 2026-06-16: tenant data -> placeholders; technical context preserved verbatim
 # Conversational UX patterns — for WhatsApp/chat-first apps
 
 learnings:
@@ -39,9 +39,9 @@ learnings:
     validated_date: 2026-05-22
     description: |
       When presenting options (products, sizes, prices), always use:
-        1. Item A — descrição — R$ valor (info)
-        2. Item B — descrição — R$ valor (info)
-        3. Item C — descrição — R$ valor (info)
+        1. Item A — description — R$ value (info)
+        2. Item B — description — R$ value (info)
+        3. Item C — description — R$ value (info)
       One item per line. NOT inline ("Bronze R$320, Classic R$265, Olímpico R$899").
       Inline is unreadable on small WhatsApp screens; numbered list is scan-friendly
       and customer can refer back ("quero o 2").
@@ -101,7 +101,7 @@ learnings:
             .replace(/^#+\s+/gm, '')
             .replace(/\[([^\]]+)\]\(([^)]+)\)/g, '$1: $2')  # preserve URL!
             .replace(/^\s*[-*+]\s+/gm, '• ');
-      Also instruct in prompt: "Texto puro. Sem markdown."
+      Also instruct in prompt: "Plain text only. No markdown."
     related: [n8n-formatter-preserve-urls]
     tags: [whatsapp, formatting, markdown]
 
@@ -116,8 +116,8 @@ learnings:
     description: |
       Without memory, agent re-greets every turn ("Boa tarde, sou o Isaque...").
       With memory + explicit prompt rule, agent skips greeting on follow-ups:
-        "Saudação ('Boa tarde! Sou o Isaque...') APENAS no primeiro turno
-         da conversa. Não se apresente novamente em turnos subsequentes."
+        "Greeting ('Boa tarde! Sou o Isaque...') ONLY on the first turn of the
+         conversation. Do not introduce yourself again on subsequent turns."
       Memory subnode provides the history context the rule needs to be applied.
     related: [memory-pg-subnode]
     tags: [whatsapp, greeting, memory]

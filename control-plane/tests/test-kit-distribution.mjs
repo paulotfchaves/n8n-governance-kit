@@ -1,4 +1,4 @@
-// test-kit-distribution.mjs — garante que .gitignore e AGENTS.md entram no zip distribuido.
+// test-kit-distribution.mjs — ensures .gitignore and AGENTS.md are included in the distributed zip.
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -16,12 +16,12 @@ const tmp = mkdtempSync(join(tmpdir(), 'kit-dist-'));
 try {
   const { zipPath } = buildKitZip(CLIENT_KIT, tmp, 'disttest', {});
   const listing = execFileSync('unzip', ['-Z1', zipPath], { encoding: 'utf8' });
-  t('.gitignore no zip', /(^|\n)\.gitignore(\n|$)/.test(listing));
-  t('AGENTS.md no zip', /(^|\n)AGENTS\.md(\n|$)/.test(listing));
-  t('preferencias.json no zip', /(^|\n)preferencias\.json(\n|$)/.test(listing));
-  t('CLAUDE.md ainda no zip (sanidade)', /(^|\n)CLAUDE\.md(\n|$)/.test(listing));
+  t('.gitignore in zip', /(^|\n)\.gitignore(\n|$)/.test(listing));
+  t('AGENTS.md in zip', /(^|\n)AGENTS\.md(\n|$)/.test(listing));
+  t('preferencias.json in zip', /(^|\n)preferencias\.json(\n|$)/.test(listing));
+  t('CLAUDE.md still in zip (sanity)', /(^|\n)CLAUDE\.md(\n|$)/.test(listing));
 } finally {
   rmSync(tmp, { recursive: true, force: true });
 }
-console.log(`\n${fails === 0 ? '🎉 TODOS PASSARAM' : `💥 ${fails} FALHA(S)`} (kit-distribution)`);
+console.log(`\n${fails === 0 ? '🎉 ALL PASSED' : `💥 ${fails} FAILURE(S)`} (kit-distribution)`);
 process.exit(fails === 0 ? 0 : 1);

@@ -1,10 +1,10 @@
-// import-template.mjs — importa um template (workflows sanitizados c/ placeholders) num n8n.
-// Modelo de PLACEHOLDERS: os JSONs usam {{CRED:slug}}, {{WF:slug}}, {{ZAPI_*}}, {{STORE_*}}, etc.
-// O resolvedor é PURO e auto-testável (--self-test). A importação real é [VERIFY] (precisa de n8n).
+// import-template.mjs — imports a template (sanitized workflows with placeholders) into an n8n instance.
+// PLACEHOLDER model: JSONs use {{CRED:slug}}, {{WF:slug}}, {{ZAPI_*}}, {{STORE_*}}, etc.
+// The resolver is PURE and self-testable (--self-test). Real import is [VERIFY] (requires n8n).
 //
-// Uso:
-//   node import-template.mjs --dir isaque-v1 --dry-run        # lista placeholders + config necessária
-//   node import-template.mjs --dir isaque-v1 --self-test      # valida o resolvedor
+// Usage:
+//   node import-template.mjs --dir isaque-v1 --dry-run        # lists placeholders + required config
+//   node import-template.mjs --dir isaque-v1 --self-test      # validates the resolver
 //   N8N_URL=.. N8N_TOKEN=.. node import-template.mjs --dir isaque-v1 --i-confirmed-smoke-tested
 
 import { readFileSync, existsSync, readdirSync } from 'node:fs';
@@ -13,15 +13,15 @@ import { dirname, join } from 'node:path';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 
-// ── NÚCLEO PURO (testável sem n8n) ──────────────────────────────────────────
-// Resolve {{KEY}} usando um mapa plano. Placeholder ausente do mapa é mantido (e reportado).
+// ── PURE CORE (testable without n8n) ────────────────────────────────────────
+// Resolves {{KEY}} using a flat map. Placeholder absent from map is kept (and reported).
 export function resolvePlaceholders(text, map) {
   return text.replace(/\{\{([A-Za-z0-9_:.\-]+)\}\}/g, (m, key) => (key in map ? String(map[key]) : m));
 }
 export function findPlaceholders(text) {
   return [...new Set([...text.matchAll(/\{\{([A-Za-z0-9_:.\-]+)\}\}/g)].map((x) => x[1]))];
 }
-// Classifica placeholders: cred (CRED:), wf (WF:), test (WF:_test_inert), config (resto).
+// Classifies placeholders: cred (CRED:), wf (WF:), test (WF:_test_inert), config (rest).
 export function classify(phs) {
   const out = { cred: [], wf: [], test: [], config: [] };
   for (const p of phs) {
@@ -33,7 +33,7 @@ export function classify(phs) {
   return out;
 }
 
-// ── API n8n — import MECÂNICO VALIDADO E2E (2026-06-17: 6 creds + 18 workflows + 2-pass) ──
+// ── n8n API — MECHANICALLY VALIDATED E2E IMPORT (2026-06-17: 6 creds + 18 workflows + 2-pass) ──
 async function n8n(method, path, token, url, body) {
   const res = await fetch(`${url.replace(/\/$/, '')}/api/v1${path}`, {
     method, headers: { 'X-N8N-API-KEY': token, 'content-type': 'application/json' },
@@ -44,8 +44,8 @@ async function n8n(method, path, token, url, body) {
   return j;
 }
 
-// Schemas do public API resolvidos (allOf condicionais — discriminadores obrigatórios).
-// Valores de conexão (postgres/redis) vêm do provisionamento; chaves (openai/zapi/nuvemshop) do onboarding.
+// Resolved public API schemas (conditional allOf — required discriminators).
+// Connection values (postgres/redis) come from provisioning; keys (openai/zapi/nuvemshop) from onboarding.
 function credData(slug, type, cfg = {}) {
   if (type === 'postgres') return { host: cfg.PG_HOST || 'localhost', database: cfg.PG_DB || 'n8n', user: cfg.PG_USER || 'n8n', password: cfg.PG_PASS || '', port: +(cfg.PG_PORT || 5432), allowUnauthorizedCerts: false, ssl: 'disable', sshTunnel: false };
   if (type === 'redis') return { host: cfg.REDIS_HOST || 'localhost', port: +(cfg.REDIS_PORT || 6379), ssl: false };
@@ -67,14 +67,14 @@ const cleanSettings = (s = {}) => {
 };
 const wfPayload = (wf) => ({ name: wf.name, nodes: wf.nodes, connections: wf.connections, settings: cleanSettings(wf.settings) });
 
-// Import real: cria 6 creds → pass-1 (resolve CRED+config, importa, mapeia WF) → pass-2 (resolve WF, PUT).
+// Real import: create 6 creds → pass-1 (resolve CRED+config, import, map WF) → pass-2 (resolve WF, PUT).
 async function realImport({ dir, url, token, config = {}, log = console.log }) {
   const credMap = {};
   for (const [slug, type] of CREDS) {
     const r = await n8n('POST', '/credentials', token, url, { name: slug, type, data: credData(slug, type, config) });
     credMap['CRED:' + slug] = r.id || r.data?.id;
   }
-  log(`  ✓ ${CREDS.length} credenciais`);
+  log(`  ✓ ${CREDS.length} credentials`);
   const files = listWorkflowFiles(dir);
   const wfMap = {}, imported = [];
   for (const f of files) {
@@ -83,12 +83,12 @@ async function realImport({ dir, url, token, config = {}, log = console.log }) {
     wfMap['WF:' + f.replace('.json', '')] = r.id || r.data?.id;
     imported.push({ f, id: r.id || r.data?.id });
   }
-  log(`  ✓ ${imported.length} workflows importados (pass-1)`);
+  log(`  ✓ ${imported.length} workflows imported (pass-1)`);
   for (const { f, id } of imported) {
     const wf = JSON.parse(resolvePlaceholders(readFileSync(join(HERE, dir, 'workflows', f), 'utf8'), { ...credMap, ...config, ...wfMap }));
     await n8n('PUT', `/workflows/${id}`, token, url, wfPayload(wf));
   }
-  log(`  ✓ refs resolvidas (pass-2)`);
+  log(`  ✓ refs resolved (pass-2)`);
   return { credentials: CREDS.length, workflows: imported.length };
 }
 
@@ -99,7 +99,7 @@ function listWorkflowFiles(dir) {
 
 async function run({ dir, dryRun, smokeTested, url, token, config = {} }) {
   const files = listWorkflowFiles(dir);
-  if (files.length === 0) throw new Error(`Sem workflows em ${dir}/workflows/`);
+  if (files.length === 0) throw new Error(`No workflows in ${dir}/workflows/`);
   const allConfig = new Set();
   let credCount = 0, wfCount = 0, testCount = 0;
   for (const f of files) {
@@ -110,20 +110,20 @@ async function run({ dir, dryRun, smokeTested, url, token, config = {} }) {
   }
   console.log(`▶ Template ${dir}: ${files.length} workflows`);
   console.log(`  placeholders: ${credCount} cred-ref · ${wfCount} wf-ref · ${testCount} test-inert`);
-  console.log(`  config por-tenant a fornecer: ${[...allConfig].sort().join(', ')}`);
+  console.log(`  per-tenant config to provide: ${[...allConfig].sort().join(', ')}`);
 
   if (dryRun) {
-    console.log('  [DRY-RUN] plano: criar creds → resolver {{CRED}}+config → importar → resolver {{WF}} (2º passo) → ativar → smoke');
+    console.log('  [DRY-RUN] plan: create creds → resolve {{CRED}}+config → import → resolve {{WF}} (2nd pass) → activate → smoke');
     return { dryRun: true, workflows: files.length, configNeeded: [...allConfig].sort() };
   }
-  if (!smokeTested) throw new Error('Run real bloqueado: smoke pendente (--i-confirmed-smoke-tested).');
-  if (!url || !token) throw new Error('N8N_URL e N8N_TOKEN obrigatórios para import real.');
-  console.log('▶ import real:');
+  if (!smokeTested) throw new Error('Real run blocked: smoke test pending (--i-confirmed-smoke-tested).');
+  if (!url || !token) throw new Error('N8N_URL and N8N_TOKEN are required for real import.');
+  console.log('▶ real import:');
   return realImport({ dir, url, token, config });
-  // NOTA: activate + post-install (webhook/tags/errorWorkflow) ficam a cargo do @n8n-ops (ver INSTALL.md).
+  // NOTE: activate + post-install (webhook/tags/errorWorkflow) are handled by @n8n-ops (see INSTALL.md).
 }
 
-// ── self-test do resolvedor ─────────────────────────────────────────────────
+// ── resolver self-test ──────────────────────────────────────────────────────
 function selfTest() {
   let fails = 0;
   const t = (n, c) => { if (!c) fails++; console.log(`${c ? '✅' : '❌'} ${n}`); };
@@ -131,13 +131,13 @@ function selfTest() {
   t('resolve CRED', resolvePlaceholders('x {{CRED:postgres-loja}} y', map) === 'x C1 y');
   t('resolve config', resolvePlaceholders('t={{ZAPI_TOKEN}} s={{NUVEMSHOP_STORE_ID}}', map) === 't=tok s=999');
   t('resolve WF', resolvePlaceholders('call {{WF:orch}}', map) === 'call W9');
-  t('placeholder ausente é mantido', resolvePlaceholders('{{WF:unknown}}', map) === '{{WF:unknown}}');
+  t('missing placeholder is kept', resolvePlaceholders('{{WF:unknown}}', map) === '{{WF:unknown}}');
   const c = classify(findPlaceholders('{{CRED:a}} {{WF:b}} {{WF:_test_inert}} {{STORE_CEP}}'));
   t('classify cred', c.cred.length === 1 && c.cred[0] === 'CRED:a');
   t('classify wf', c.wf.length === 1 && c.wf[0] === 'WF:b');
   t('classify test-inert', c.test.length === 1);
   t('classify config', c.config.length === 1 && c.config[0] === 'STORE_CEP');
-  console.log(fails === 0 ? '\n🎉 resolvedor OK' : `\n💥 ${fails} falha(s)`);
+  console.log(fails === 0 ? '\n🎉 resolver OK' : `\n💥 ${fails} failure(s)`);
   process.exit(fails === 0 ? 0 : 1);
 }
 
@@ -149,5 +149,5 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     dir: get('--dir') || 'isaque-v1', dryRun: args.includes('--dry-run'),
     smokeTested: args.includes('--i-confirmed-smoke-tested'),
     url: process.env.N8N_URL, token: process.env.N8N_TOKEN, config: {},
-  }).then((r) => console.log('OK:', JSON.stringify(r))).catch((e) => { console.error('ERRO:', e.message); process.exit(1); });
+  }).then((r) => console.log('OK:', JSON.stringify(r))).catch((e) => { console.error('ERROR:', e.message); process.exit(1); });
 }

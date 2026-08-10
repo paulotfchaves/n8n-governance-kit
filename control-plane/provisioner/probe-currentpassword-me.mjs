@@ -1,26 +1,26 @@
-// probe-currentpassword-me.mjs — isola UMA pergunta que o spike original deixou não testada:
-// com um cookie de sessão válido e recém-rotacionado, PATCH /rest/me tem sucesso quando
-// `currentPassword` é omitido e o e-mail alvo é genuinamente diferente do atual?
+// probe-currentpassword-me.mjs — isolates ONE question the original spike left untested:
+// with a valid, freshly rotated session cookie, does PATCH /rest/me succeed when
+// `currentPassword` is omitted and the target email is genuinely different from the current one?
 //
-// Por que este probe existe: o spike original (spike-owner-swap.mjs) tinha duas execuções
-// que pareciam responder essa pergunta, mas nenhuma das duas isolava a variável:
-//   - No run com bug de cookie estático, a chamada SEM currentPassword reusava um cookie
-//     JÁ INVALIDADO pela rotação da chamada anterior → o 401 observado era falha de auth,
-//     não evidência sobre o campo currentPassword.
-//   - No run corrigido, a chamada SEM currentPassword rodou DEPOIS que o e-mail já tinha
-//     sido trocado pela chamada anterior (COM currentPassword) para o mesmo valor-alvo →
-//     o 200 observado foi um no-op (e-mail já era esse), não prova que o campo é opcional.
+// Why this probe exists: the original spike (spike-owner-swap.mjs) had two runs that
+// appeared to answer this question, but neither one isolated the variable:
+//   - In the run with the static-cookie bug, the call WITHOUT currentPassword reused a cookie
+//     ALREADY INVALIDATED by the previous call's rotation → the observed 401 was an auth failure,
+//     not evidence about the currentPassword field.
+//   - In the corrected run, the call WITHOUT currentPassword ran AFTER the email had already been
+//     swapped by the previous call (WITH currentPassword) to the same target value →
+//     the observed 200 was a no-op (email was already that value), not proof the field is optional.
 //
-// Controles críticos deste probe (as duas causas acima, endereçadas diretamente):
-//   1. O cookie usado em CADA chamada PATCH /me vem da resposta IMEDIATAMENTE anterior
-//      (owner/setup ou POST /login), nunca de uma chamada mais antiga.
-//   2. O e-mail alvo de CADA chamada é genuinamente diferente do e-mail atual da conta
-//      naquele momento — nunca um no-op.
+// Critical controls in this probe (the two causes above, directly addressed):
+//   1. The cookie used in EACH PATCH /me call comes from the IMMEDIATELY preceding response
+//      (owner/setup or POST /login), never from an older call.
+//   2. The target email of EACH call is genuinely different from the account's current email
+//      at that moment — never a no-op.
 //
-// Roda as duas variantes (sem e com currentPassword) em sequência, na mesma instância,
-// contra e-mails-alvo distintos, para comparação direta.
+// Runs both variants (without and with currentPassword) in sequence, on the same instance,
+// against distinct target emails, for direct comparison.
 //
-// Uso (instância n8n fresca e isolada):
+// Usage (fresh, isolated n8n instance):
 //   docker run -d --name n8n-probe -p 5678:5678 -e N8N_DIAGNOSTICS_ENABLED=false n8nio/n8n
 //   until curl -sf http://localhost:5678/healthz >/dev/null; do sleep 2; done
 //   node control-plane/provisioner/probe-currentpassword-me.mjs http://localhost:5678
@@ -41,8 +41,8 @@ async function rest(method, path, body, cookie) {
 
 const EMAIL_A = 'probe-a@example.invalid';
 const PW_A = 'A9probeSeed01z';
-const EMAIL_B = 'probe-b@example.invalid'; // alvo da variante SEM currentPassword
-const EMAIL_C = 'probe-c@example.invalid'; // alvo da variante COM currentPassword (distinto de A e B)
+const EMAIL_B = 'probe-b@example.invalid'; // target of the WITHOUT currentPassword variant
+const EMAIL_C = 'probe-c@example.invalid'; // target of the WITH currentPassword variant (distinct from A and B)
 
 const out = [];
 const rec = (name, r) => {
@@ -50,35 +50,35 @@ const rec = (name, r) => {
   console.log(`${r.ok ? 'OK ' : 'FAIL'} ${name} → HTTP ${r.status}`, JSON.stringify(r.j).slice(0, 300));
 };
 
-// 1. owner/setup — cria a conta e devolve o primeiro cookie da sessão.
+// 1. owner/setup — creates the account and returns the first session cookie.
 const su = await rest('POST', '/owner/setup', { email: EMAIL_A, firstName: 'Probe', lastName: 'User', password: PW_A });
 rec('owner/setup', su);
-if (!su.ok) { console.error('owner/setup falhou — probe inconclusivo'); process.exit(2); }
+if (!su.ok) { console.error('owner/setup failed — probe inconclusive'); process.exit(2); }
 
-// 2. VARIANTE 1 — PATCH /me SEM currentPassword, e-mail A → B (genuinamente novo).
-// Cookie: exatamente o devolvido por owner/setup, a chamada imediatamente anterior.
+// 2. VARIANT 1 — PATCH /me WITHOUT currentPassword, email A → B (genuinely new).
+// Cookie: exactly what owner/setup returned, the immediately preceding call.
 const noPw = await rest('PATCH', '/me', { email: EMAIL_B, firstName: 'Probe', lastName: 'User' }, su.cookie);
 rec('PATCH /me (SEM currentPassword, email A→B)', noPw);
 
 const currentEmail = noPw.ok ? EMAIL_B : EMAIL_A;
 
-// Independente do resultado da variante 1, a senha nunca mudou (PATCH /me não mexe em senha).
-// Para garantir que a variante 2 recebe um cookie genuinamente fresco — em vez de assumir que
-// o cookie da variante 1 ainda é válido — refaz login explícito com as credenciais corretas
-// para o estado atual da conta. O Set-Cookie dessa resposta de login é a chamada imediatamente
-// anterior à variante 2, satisfazendo o mesmo controle de frescor.
+// Regardless of variant 1's result, the password never changed (PATCH /me does not touch the password).
+// To guarantee that variant 2 receives a genuinely fresh cookie — instead of assuming that
+// variant 1's cookie is still valid — we do an explicit re-login with the correct credentials
+// for the account's current state. The Set-Cookie from that login response is the immediately
+// preceding call to variant 2, satisfying the same freshness control.
 const relogin = await rest('POST', '/login', { emailOrLdapLoginId: currentEmail, password: PW_A });
 rec(`POST /login (cookie fresco para a variante 2, e-mail atual=${currentEmail})`, relogin);
-if (!relogin.ok) { console.error('relogin falhou — não dá para isolar a variante 2 com cookie garantidamente fresco'); process.exit(2); }
+if (!relogin.ok) { console.error('relogin failed — cannot isolate variant 2 with a guaranteed-fresh cookie'); process.exit(2); }
 
-// 3. VARIANTE 2 — PATCH /me COM currentPassword, e-mail currentEmail → C (genuinamente novo,
-// distinto tanto de A quanto de B, então é novo-alvo em qualquer ramo).
+// 3. VARIANT 2 — PATCH /me WITH currentPassword, email currentEmail → C (genuinely new,
+// distinct from both A and B, so it is a new target in any branch).
 const withPw = await rest('PATCH', '/me', { email: EMAIL_C, firstName: 'Probe', lastName: 'User', currentPassword: PW_A }, relogin.cookie);
 rec(`PATCH /me (COM currentPassword, email ${currentEmail}→C)`, withPw);
 
 console.log('\n--- RESUMO ---');
 console.log(JSON.stringify(out, null, 2));
 
-console.log('\n--- CONCLUSÃO ---');
-console.log(`Variante SEM currentPassword (A→B): HTTP ${noPw.status} (${noPw.ok ? 'sucesso' : 'falhou'})`);
-console.log(`Variante COM currentPassword (${currentEmail}→C): HTTP ${withPw.status} (${withPw.ok ? 'sucesso' : 'falhou'})`);
+console.log('\n--- CONCLUSION ---');
+console.log(`Variant WITHOUT currentPassword (A→B): HTTP ${noPw.status} (${noPw.ok ? 'success' : 'failed'})`);
+console.log(`Variant WITH currentPassword (${currentEmail}→C): HTTP ${withPw.status} (${withPw.ok ? 'success' : 'failed'})`);

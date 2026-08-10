@@ -17,33 +17,33 @@ When migrating an n8n LangChain agent from `gpt-5` to `gpt-5-mini` for speed (3x
 gpt-5-mini refuses to map "do 4", "o primeiro", "esse" to items from prior turns even when memory contains them — it asks for clarification. Force it:
 
 ```
-Quando o cliente disser número/pronome, OLHE IMEDIATAMENTE no histórico
-qual foi a ÚLTIMA lista numerada que VOCÊ enviou. Mapeie número → item.
-NUNCA responda "não tenho uma lista" se você JÁ enviou uma — sua
-memória contém essa lista.
+When the customer says a number/pronoun, IMMEDIATELY look in the history
+for the LAST numbered list YOU sent. Map number → item.
+NEVER reply "I don't have a list" if you ALREADY sent one — your
+memory contains that list.
 ```
 
 Include CORRECT and WRONG examples with literal text.
 
-## 2. Handoff direto quando motivo já foi dado
+## 2. Direct handoff when reason was already given
 
 The standard 2-turn handoff flow ("Antes disso, posso resolver mais alguma coisa?") backfires when the customer already gave the reason in the same turn. gpt-5-mini follows the 2-turn rule too rigidly. Add:
 
 ```
-Se o cliente JÁ indicou o motivo no MESMO turno (reclamação, troca,
-devolução, problema com pedido), chame handoff_human IMEDIATAMENTE
-com o reason correspondente. NÃO pergunte 'posso resolver mais algo'.
+If the customer ALREADY indicated the reason IN THE SAME TURN (complaint, exchange,
+return, order issue), call handoff_human IMMEDIATELY
+with the corresponding reason. DO NOT ask 'can I help with anything else'.
 ```
 
 Plus a mapping table from words → `reason` enum values.
 
-## 3. Tool ANTES de promessa
+## 3. Tool BEFORE promise
 
 gpt-5-mini often says "Vou te conectar/enviar..." without calling the tool. Add:
 
 ```
-Você NÃO PODE dizer ao cliente que vai fazer algo SEM ter chamado a
-tool correspondente NO MESMO TURNO. Ou chama+fala, ou não promete.
+You CANNOT tell the customer you will do something WITHOUT having called
+the corresponding tool IN THE SAME TURN. Either call+tell, or don't promise.
 ```
 
 ## 4. Query construction for search tools (THE critical unlock)
@@ -53,14 +53,14 @@ tool correspondente NO MESMO TURNO. Ou chama+fala, ou não promete.
 The fix:
 
 ```
-Para nuvemshop_search_products:
-1. Use 1-3 keywords MAX: tipo + modalidade + cor. Nada além.
-2. NUNCA inclua tamanhos (A2, M, P, números) — são variants.
-3. NUNCA inclua palavras vazias (de, para, com).
-4. NUNCA inclua hífens: "jiu-jitsu" → "jiu jitsu".
-5. Se primeira chamada retornar data: [], IMEDIATAMENTE no MESMO turno
-   chame de novo com query AINDA MAIS CURTA. NÃO peça info ao cliente
-   entre as duas chamadas.
+For nuvemshop_search_products:
+1. Use 1-3 keywords MAX: type + modality + color. Nothing else.
+2. NEVER include sizes (A2, M, P, numbers) — they are variants.
+3. NEVER include filler words (de, para, com).
+4. NEVER include hyphens: "jiu-jitsu" → "jiu jitsu".
+5. If the first call returns data: [], IMMEDIATELY IN THE SAME TURN
+   call again with an EVEN SHORTER query. DO NOT ask the customer for info
+   between the two calls.
 ```
 
 Include 4-5 CORRECT examples: `"Quero kimono A2 de jiu jitsu" → query="kimono jiu jitsu"`.

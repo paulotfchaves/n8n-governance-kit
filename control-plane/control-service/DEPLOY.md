@@ -1,71 +1,71 @@
-# Deploy do control-service (Railway → <SEU-DOMINIO>)
+# Deploying control-service (Railway → <YOUR-DOMAIN>)
 
-App Next.js (App Router). **Buildado via Dockerfile na raiz do repo** (`/Dockerfile`), porque o
-control-service importa `control-plane/provisioner` + `control-plane/onboarding` (build) e usa
-`client-kit/` (runtime) — o build context precisa do monorepo. O `.railwayignore` sobe só
-`control-plane/` + `client-kit/` + `Dockerfile`. **Root Directory do serviço = vazio** (raiz).
+Next.js app (App Router). **Built via Dockerfile at the repo root** (`/Dockerfile`), because
+control-service imports `control-plane/provisioner` + `control-plane/onboarding` (build) and uses
+`client-kit/` (runtime) — the build context requires the full monorepo. `.railwayignore` uploads only
+`control-plane/` + `client-kit/` + `Dockerfile`. **Service Root Directory = empty** (repo root).
 
-## ✅ Já provisionado (2026-06-18)
+## ✅ Already provisioned (2026-06-18)
 
-| Recurso | ID / valor |
+| Resource | ID / value |
 |---|---|
-| Projeto | `equipe-invisivel` · `<ID-DO-PROJETO>` (workspace do operador) |
-| Postgres | serviço `Postgres` · `<ID-DO-SERVICO-POSTGRES>` (schema migrado + validado E2E) |
-| App | serviço `control-service` · `<ID-DO-SERVICO-APP>` · **rodando** |
-| URL | `https://<seu-servico>.up.railway.app` |
-| Envs setados | `DATABASE_URL` (ref Postgres), `MASTER_SECRET`, `LICENSE_WORKER_URL`, `LICENSE_WORKER_SECRET` |
+| Project | `equipe-invisivel` · `<PROJECT-ID>` (operator workspace) |
+| Postgres | service `Postgres` · `<POSTGRES-SERVICE-ID>` (schema migrated + validated E2E) |
+| App | service `control-service` · `<APP-SERVICE-ID>` · **running** |
+| URL | `https://<your-service>.up.railway.app` |
+| Env vars set | `DATABASE_URL` (Postgres ref), `MASTER_SECRET`, `LICENSE_WORKER_URL`, `LICENSE_WORKER_SECRET` |
 
-**Falta (manual):** `HUBLA_WEBHOOK_TOKEN` (painel hub.la, passo 5), `N8N_OWNER_EMAIL_DOMAIN`, `SMOKE_TESTED=1` (só após smoke real), domínio custom `<SEU-DOMINIO>`, e o webhook na hub.la.
+**Still missing (manual):** `HUBLA_WEBHOOK_TOKEN` (hub.la dashboard, step 5), `N8N_OWNER_EMAIL_DOMAIN`, `SMOKE_TESTED=1` (only after a real smoke test), custom domain `<YOUR-DOMAIN>`, and the hub.la webhook.
 
-Redeploy: `railway up --service control-service --detach` (da raiz do repo).
+Redeploy: `railway up --service control-service --detach` (from the repo root).
 
-## 1. Railway — projeto + Postgres
+## 1. Railway — project + Postgres
 
-1. Crie um projeto Railway (ou use um existente) e adicione um **PostgreSQL**.
-2. Crie um serviço a partir deste repo, **Root Directory = `control-plane/control-service`**.
-   - Build: Nixpacks detecta Next.js (`npm install && npm run build`).
-   - Start: `npm run start` (já no `railway.json`).
+1. Create a Railway project (or use an existing one) and add a **PostgreSQL** service.
+2. Create a service from this repo, **Root Directory = `control-plane/control-service`**.
+   - Build: Nixpacks detects Next.js (`npm install && npm run build`).
+   - Start: `npm run start` (already in `railway.json`).
 
-## 2. Variáveis de ambiente (serviço)
+## 2. Environment variables (service)
 
-| Var | Valor |
+| Var | Value |
 |-----|-------|
-| `DATABASE_URL` | referência ao Postgres do projeto (Railway injeta) |
-| `MASTER_SECRET` | **32+ bytes aleatórios** — `openssl rand -base64 32`. Deriva o `update_token` por comprador; **se mudar, todos os update_tokens existentes invalidam.** |
-| `HUBLA_WEBHOOK_TOKEN` | o token gerado no painel da hub.la (passo 5) — comparado no header `x-hubla-token` |
-| `N8N_OWNER_EMAIL_DOMAIN` | domínio do email-worker (ex: `<SEU-DOMINIO>`) — usado no owner-setup do n8n provisionado |
-| `LICENSE_WORKER_URL` / `LICENSE_WORKER_SECRET` | do Cloudflare email-worker (captura da license key) |
-| `SMOKE_TESTED` | **deixe ausente até validar** — o provision real é bloqueado sem smoke test (guard do `railway-provision.mjs`). Defina `1` só depois de um teste real contra uma conta Railway de teste. |
-| `REQUIRE_PURCHASE` | `1` = exige comprador cadastrado na tabela `buyers` (instância paga); ausente ou `0` = modo grátis, qualquer usuário pode provisionar sem gate de compra |
+| `DATABASE_URL` | reference to the project's Postgres (Railway injects) |
+| `MASTER_SECRET` | **32+ random bytes** — `openssl rand -base64 32`. Derives the `update_token` per buyer; **if changed, all existing update_tokens are invalidated.** |
+| `HUBLA_WEBHOOK_TOKEN` | token generated in the hub.la dashboard (step 5) — compared against the `x-hubla-token` header |
+| `N8N_OWNER_EMAIL_DOMAIN` | email-worker domain (e.g. `<YOUR-DOMAIN>`) — used in the owner-setup of the provisioned n8n |
+| `LICENSE_WORKER_URL` / `LICENSE_WORKER_SECRET` | from the Cloudflare email-worker (license key capture) |
+| `SMOKE_TESTED` | **leave unset until validated** — real provisioning is blocked without a smoke test (guard in `railway-provision.mjs`). Set to `1` only after a real test against a test Railway account. |
+| `REQUIRE_PURCHASE` | `1` = requires a registered buyer in the `buyers` table (paid instance); absent or `0` = free mode, any user can provision without a purchase gate |
 
-## 3. Migração do banco
+## 3. Database migration
 
-Com `DATABASE_URL` apontando pro Postgres real, rode **uma vez**:
+With `DATABASE_URL` pointing to the real Postgres, run **once**:
 ```bash
-npm run migrate    # aplica migrations/001_init.sql (idempotente)
+npm run migrate    # applies migrations/001_init.sql (idempotent)
 ```
-(Railway: `railway run npm run migrate`, ou um one-off shell no serviço.)
+(Railway: `railway run npm run migrate`, or a one-off shell in the service.)
 
-## 4. Domínio
+## 4. Domain
 
-Aponte **`<SEU-DOMINIO>`** pro serviço (Railway → Settings → Networking → Custom Domain → criar CNAME no DNS).
+Point **`<YOUR-DOMAIN>`** to the service (Railway → Settings → Networking → Custom Domain → create CNAME in DNS).
 
-## 5. Webhook da hub.la (Produto 1 — entrada)
+## 5. hub.la webhook (Product 1 — entry point)
 
-No painel do **produtor** na hub.la: **Integrações → Webhooks → Ativar** (gera o token → cole em `HUBLA_WEBHOOK_TOKEN`), depois **Adicionar regra**:
-- **URL:** `https://<SEU-DOMINIO>/api/webhook/hubla`
-- **Eventos:** `customer.member_added`, `customer.member_removed` (essenciais) + `invoice.payment_succeeded`, `subscription.deactivated`, `invoice.refunded`, `invoice.payment_failed`.
-- Confirme que a regra está em **v2.0.0**.
-- ⚠️ Pegue a **lista de IPs** da hub.la no suporte se quiser allowlist no proxy (opcional — o `x-hubla-token` já autentica).
+In the **producer** dashboard on hub.la: **Integrations → Webhooks → Enable** (generates the token → paste it into `HUBLA_WEBHOOK_TOKEN`), then **Add rule**:
+- **URL:** `https://<YOUR-DOMAIN>/api/webhook/hubla`
+- **Events:** `customer.member_added`, `customer.member_removed` (required) + `invoice.payment_succeeded`, `subscription.deactivated`, `invoice.refunded`, `invoice.payment_failed`.
+- Confirm the rule is on **v2.0.0**.
+- ⚠️ Get hub.la's **IP list** from support if you want to allowlist at the proxy level (optional — the `x-hubla-token` already authenticates).
 
-## 6. Smoke E2E (validação só conta E2E real)
+## 6. E2E Smoke test (validation only counts as real E2E)
 
-1. **Webhook:** faça uma compra de teste na hub.la → confirme um `buyers` com `status=whitelisted` (capture os valores reais de `type`/`status` do 1º evento).
-2. **Painel:** abra `<SEU-DOMINIO>`, preencha email (do teste) + nome + Railway Account Token de teste → acompanhe o stepper → baixe o kit.
-3. **Update:** `node publish-update.mjs --version 2026-07 --changelog "teste"` → no kit, `/atualizar-equipe` → confirme que recebe o manifesto.
-4. Só então defina `SMOKE_TESTED=1` pra liberar provisões reais.
+1. **Webhook:** make a test purchase on hub.la → confirm a `buyers` row with `status=whitelisted` (capture the real `type`/`status` values from the first event).
+2. **Dashboard:** open `<YOUR-DOMAIN>`, fill in email (from the test) + name + test Railway Account Token → follow the stepper → download the kit.
+3. **Update:** `node publish-update.mjs --version 2026-07 --changelog "test"` → in the kit, `/update-kit` → confirm you receive the manifest.
+4. Only then set `SMOKE_TESTED=1` to enable real provisioning.
 
-## Notas
-- `node_modules`/`.next`/`.env` são gitignored — Railway builda do zero.
-- O `_staging/kits/` (zips gerados) é efêmero no container; o download é one-time (in-memory). Em escala, mover pra R2/KV.
-- O token Railway do comprador **nunca** é persistido — só vive na closure do provision-job.
+## Notes
+- `node_modules`/`.next`/`.env` are gitignored — Railway builds from scratch.
+- `_staging/kits/` (generated zips) is ephemeral in the container; the download is one-time (in-memory). At scale, move to R2/KV.
+- The buyer's Railway token **is never persisted** — it lives only in the provision-job closure.

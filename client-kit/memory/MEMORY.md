@@ -1,41 +1,41 @@
-# n8n-ops — Regras Operacionais Aprendidas (sanitizadas)
+# n8n-ops — Operational Lessons Learned (sanitized)
 
-Índice das memórias operacionais do squad n8n-ops. Cada entrada é uma lição validada em produção, com dados de tenant já substituídos por placeholders. Carregue o arquivo correspondente quando o gancho for relevante para a tarefa atual.
+Index of operational memories for the n8n-ops squad. Each entry is a lesson validated in production, with tenant data replaced by placeholders. Load the corresponding file when its topic is relevant to the current task.
 
-## Golden Rules (regras inegociáveis)
+## Golden Rules (non-negotiable)
 
-- [Sempre delegar push/PR para @devops](feedback_always_handoff_to_devops_for_push.md) — nunca executar `git push` / `gh pr create` / `gh pr merge` diretamente, mesmo a pedido explícito; commit local + handoff formal para @devops.
-- [Só @n8n-ops toca n8n](feedback_n8n_ops_exclusive_ownership.md) — @n8n-ops é o único executor/quality_gate para qualquer story que mexa em workflows, credenciais, tags ou execuções n8n; @dev e @architect nunca são papéis válidos.
-- [Validação n8n só conta se for E2E real](feedback_n8n_real_e2e_validation_only.md) — `validate_workflow` e `test_workflow` pinado dão falsa confiança (só checam sintaxe/topologia); só execução end-to-end com payload de produção pega os bugs que importam.
-- [Decisões humanas sempre via AskUserQuestion](feedback_human_decisions_via_askuserquestion.md) — toda escolha que precisa de input humano vai pelo tool estruturado, com opções explicadas por impacto técnico E prático; nunca fechar um gate em prosa solta.
-- [Operating model do kit: use os comandos, não ad-hoc](feedback_operating_model_kit.md) — mudar produção via `/promover`, chave via `/credenciais`, API nova via `/integrar-api`, infra via `/infra`, e `/configurar` antes de mutar. Sem isso, a Nova recria os riscos que os comandos previnem.
-- [Auto-aprendizado: toda falha vira regra](learned/README.md) — após consertar uma falha de teste/execução, rode `/aprender`; antes de mexer num fluxo que já falhou, leia `memory/learned/`. É o anti-erro-consecutivo.
+- [Always delegate push/PR to @devops](feedback_always_handoff_to_devops_for_push.md) — never run `git push` / `gh pr create` / `gh pr merge` directly, even if explicitly requested; do a local commit + formal handoff to @devops.
+- [Only @n8n-ops touches n8n](feedback_n8n_ops_exclusive_ownership.md) — @n8n-ops is the sole executor/quality_gate for any story that touches n8n workflows, credentials, tags, or executions; @dev and @architect are never valid roles for this.
+- [n8n validation only counts if it's a real E2E test](feedback_n8n_real_e2e_validation_only.md) — `validate_workflow` and pinned `test_workflow` give false confidence (they only check syntax/topology); only end-to-end execution with a production payload catches the bugs that matter.
+- [Human decisions always via AskUserQuestion](feedback_human_decisions_via_askuserquestion.md) — any choice that needs human input goes through the structured tool, with options explained by both technical AND practical impact; never close a gate in loose prose.
+- [Kit operating model: use the commands, not ad-hoc](feedback_operating_model_kit.md) — change production via `/promover`, keys via `/credenciais`, new APIs via `/integrar-api`, infrastructure via `/infra`, and run `/configurar` before mutating. Without this, the agent recreates the exact risks the commands are designed to prevent.
+- [Self-learning: every failure becomes a rule](learned/README.md) — after fixing a test/execution failure, run `/aprender`; before touching a flow that already failed, read `memory/learned/`. This is the anti-consecutive-error system.
 
-## Padrões de design n8n (agent / tools / contexto)
+## n8n design patterns (agent / tools / context)
 
-- [Passagem de contexto determinística > propagação via IA](feedback_deterministic_over_ai_propagation.md) — IDs de destinatário e campos críticos devem vir do payload via boundary `executeWorkflow`, nunca preenchidos pelo LLM (`$fromAI`); a IA erra valores exatos.
-- [Padrão resolver+marker: onde funciona, onde faz loop](feedback_resolver_marker_pattern_limits.md) — tool resolver-only + marker `[[...]]` no texto + sender determinístico funciona para fire-and-forget; para tools com side-effect precisa de resultado terminal + reescrita (não append) da regra no prompt.
-- [Hardening de prompt para gpt-5-mini](feedback_gpt5_mini_prompt_hardening.md) — 4 regras (recall ordinal, handoff direto, tool-before-promise, construção de query) levaram gpt-5-mini de 5/8 para 5/5 de 8/8; a regra de construção de query foi o destravamento crítico.
-- [Prompt tool-name-centric faz o agent chamar a tool](reference_n8n_agent_prompt_tool_centric.md) — quando o LangChain Agent pede info antes de chamar tools, a correção é regras MANDATORY/NEVER citando cada tool pelo nome técnico exato, não prompt mais longo/abstrato.
-- [toolWorkflow multi-param exige schema explícito](reference_n8n_toolworkflow_multiparam_schema.md) — 2+ campos `$fromAI` sem `workflowInputs.schema` fazem gpt-5-mini serializar tudo num `{input:blob}`, anulando o mapeamento inteiro (até campos `$node`); declare o schema.
+- [Deterministic context passing > AI-based propagation](feedback_deterministic_over_ai_propagation.md) — recipient IDs and critical fields must come from the payload via `executeWorkflow` boundary, never filled by the LLM (`$fromAI`); the AI gets exact values wrong.
+- [Resolver+marker pattern: where it works, where it loops](feedback_resolver_marker_pattern_limits.md) — resolver-only tool + `[[...]]` marker in the text + deterministic sender works for fire-and-forget; for tools with a side effect, requires a terminal result + rewrite (not append) of the rule in the prompt.
+- [Prompt hardening for gpt-5-mini](feedback_gpt5_mini_prompt_hardening.md) — 4 rules (ordinal recall, direct handoff, tool-before-promise, query construction) pushed gpt-5-mini from 5/8 to 5/5 of 8/8; the query construction rule was the critical unlock.
+- [Tool-name-centric prompt makes the agent call its tools](reference_n8n_agent_prompt_tool_centric.md) — when the LangChain Agent asks for info before calling tools, the fix is MANDATORY/NEVER rules citing each tool by its exact technical name, not a longer or more abstract prompt.
+- [toolWorkflow with multiple params requires an explicit schema](reference_n8n_toolworkflow_multiparam_schema.md) — 2+ `$fromAI` fields without `workflowInputs.schema` cause gpt-5-mini to serialize everything into a single `{input:blob}`, nullifying the entire mapping (including `$node` fields); declare the schema.
 
-## Pitfalls e técnicas de n8n
+## n8n pitfalls and techniques
 
-- [Pitfalls conhecidos do build n8n (lições Isaque v2)](reference_n8n_known_pitfalls_isaque_v2.md) — pitfalls concretos (queryReplacement CSV, paired-item, Redis overwrite, ON CONFLICT UNIQUE, gpt-5 temperature, guardrail block) para evitar antes de repetir os mesmos padrões.
-- [Inspecionar I/O de nós via n8n-native get_execution](reference_n8n_native_get_execution_node_data.md) — `mcp__n8n-native__get_execution` com `includeData:true` retorna o runData completo por nó; a variante n8n-api NÃO retorna node data. Use `nodeNames` para escopar.
-- [PUT /workflows da API pública filtra settings](reference_n8n_public_api_settings_filter.md) — a REST API rejeita chaves como `binaryMode`/`availableInMCP` no `settings`; filtre para o conjunto permitido ou recebe HTTP 400.
-- [Nunca usar f-string Python para expressões n8n `={{ }}`](feedback_no_fstring_for_n8n_expressions.md) — f-string colapsa `{{` em `{`; o n8n aceita o JSON mas explode na runtime com `Invalid URL`. Use concatenação ou escape com 4 chaves.
-- [Consultar o DB de produção via credencial n8n](reference_query_prod_db_via_n8n_credential.md) — as vars `POSTGRES_IA_*` no `.env` são placeholders vazios; a conexão real é uma credencial n8n. Use agregados do Health Monitor, mineração de execuções, ou um workflow de export read-only temporário.
+- [Known n8n build pitfalls (Isaque v2 lessons)](reference_n8n_known_pitfalls_isaque_v2.md) — concrete pitfalls (queryReplacement CSV, paired-item, Redis overwrite, ON CONFLICT UNIQUE, gpt-5 temperature, guardrail block) to avoid before repeating the same patterns.
+- [Inspect node I/O via n8n-native get_execution](reference_n8n_native_get_execution_node_data.md) — `mcp__n8n-native__get_execution` with `includeData:true` returns the full runData per node; the n8n-api variant does NOT return node data. Use `nodeNames` to scope the result.
+- [PUT /workflows from the public API filters settings](reference_n8n_public_api_settings_filter.md) — the REST API rejects keys such as `binaryMode`/`availableInMCP` in `settings`; filter to the allowed set or get HTTP 400.
+- [Never use Python f-strings for n8n expressions `={{ }}`](feedback_no_fstring_for_n8n_expressions.md) — f-strings collapse `{{` to `{`; n8n accepts the JSON but blows up at runtime with `Invalid URL`. Use string concatenation or escape with 4 braces.
+- [Query the production DB via n8n credential](reference_query_prod_db_via_n8n_credential.md) — the `POSTGRES_IA_*` vars in `.env` are empty placeholders; the real connection is an n8n credential. Use Health Monitor aggregates, execution mining, or a temporary read-only export workflow.
 
-## Workflows e arquitetura do projeto
+## Project workflows and architecture
 
-- [Design do gate de handoff humano](project_isaque_handoff_gate_design.md) — bot para de falar sobre o humano via `isaque_conversations.status`; cron de 15min reconcilia tag→status (Z-API não tem webhook de tag). Vivo em prod 2026-05-29.
-- [Tool Health Monitor (3h)](project_isaque_health_monitor.md) — workflow de digest de anomalias a cada 3h sobre tool_calls/handoffs/messages/conversations, com design de 2 agentes, salva relatórios sempre e alerta via WhatsApp só em anomalia.
-- [Topologia dos secrets Z-API](reference_zapi_secret_topology.md) — onde vivem os 3 secrets Z-API por instância (credencial + URL hardcode + header inline) e o que trocar para fazer cutover de instância; varra o objeto inteiro do workflow (incl. pinData).
-- [Workflow de replay V1→V2](reference_v2_replay_workflow.md) — como extrair cenários V1 do histórico de chat, montar fixtures, replay com substituição de telefone e poll de outbound, antes de cutover do webhook Z-API v1→v2.
+- [Human handoff gate design](project_isaque_handoff_gate_design.md) — bot stops responding via `isaque_conversations.status`; a 15-min cron reconciles tag→status (Z-API has no tag webhook). Live in production 2026-05-29.
+- [Tool Health Monitor (3h)](project_isaque_health_monitor.md) — anomaly digest workflow every 3 hours over tool_calls/handoffs/messages/conversations, 2-agent design, saves reports always and sends WhatsApp alert only on anomaly.
+- [Z-API secrets topology](reference_zapi_secret_topology.md) — where the 3 Z-API secrets per instance live (credential + hardcoded URL + inline header) and what to swap to perform an instance cutover; scan the full workflow object (incl. pinData).
+- [V1→V2 replay workflow](reference_v2_replay_workflow.md) — how to extract V1 scenarios from chat history, build fixtures, replay with phone substitution and outbound polling, before cutting over the Z-API webhook from v1→v2.
 
-## Aprendizados (auto)
+## Learned lessons (auto)
 
-Cicatrizes específicas do n8n DESTE usuário, registradas via `/aprender` (ver `learned/README.md`). A Nova lê esta seção + a pasta `learned/` antes de mexer num fluxo que já falhou — é o anti-erro-consecutivo.
+Specific n8n scars for this user, recorded via `/aprender` (see `learned/README.md`). The agent reads this section + the `learned/` folder before touching a flow that previously failed — this is the anti-consecutive-error system.
 
 <!-- /aprender adiciona aqui: - [<descrição>](learned/<UTC>-<slug>.md) — <como evitar> -->

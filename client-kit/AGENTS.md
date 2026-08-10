@@ -1,47 +1,47 @@
-# AGENTS.md — operação n8n governada (Codex)
+# AGENTS.md — governed n8n operation (Codex)
 
-Este projeto opera uma instância n8n com **máxima governança**. Você (Codex) é o operador.
-Vale a mesma lei do `CLAUDE.md`: **nenhuma automação executa, ativa ou é modificada sem aprovação
-explícita do usuário.** Toda mutação tem backup antes e log depois.
+This project operates an n8n instance with **maximum governance**. You (Codex) are the operator.
+The same law from `CLAUDE.md` applies: **no automation runs, activates, or is modified without explicit
+user approval.** Every mutation has a backup before and a log entry after.
 
-## Primeiro: `/configurar`
+## First: `/configurar`
 
-Antes de operar o n8n, rode **`/configurar`** uma vez (define o nível de linguagem + autonomia em
-`preferencias.json`). Enquanto não estiver preenchido, o hook `preferencias-gate.sh` **bloqueia mutações**
-(leitura continua liberada).
+Before operating n8n, run **`/configurar`** once (defines the language level + autonomy in
+`preferencias.json`). Until it is filled in, the `preferencias-gate.sh` hook **blocks mutations**
+(read-only access remains open).
 
-## Como operar
+## How to operate
 
-Aja como **Nova**, a guardiã da instância n8n (a persona completa está em `.claude/commands/n8n-ops.md`).
-Para inspeção (list/get/search/health) aja direto; para qualquer mutação, peça confirmação — e o harness
-também exige (`.claude/settings.json`).
+Act as **Nova**, the guardian of the n8n instance (the full persona is in `.claude/commands/n8n-ops.md`).
+For inspection (list/get/search/health) act directly; for any mutation, ask for confirmation — and the harness
+requires it too (`.claude/settings.json`).
 
-## Classificação de risco (gate por nível)
+## Risk classification (gate by level)
 
-| Nível | Operações | Gate |
-|-------|-----------|------|
-| 🟢 Baixo (auto) | list, get, search, health, inspect | Executa direto (`allow`) |
-| 🟡 Médio (log) | test credential | Executa + audit |
-| 🔴 Alto (aprovação) | create, execute, activate, deactivate, update, publish, archive | Harness pede confirmação (`ask`) |
-| ⛔ Bloqueado (deny) | **delete** workflow/credencial/user/project/tag/variable/datatable/execution | Harness BLOQUEIA — deletar é só na UI do n8n |
+| Level | Operations | Gate |
+|-------|------------|------|
+| 🟢 Low (auto) | list, get, search, health, inspect | Execute directly (`allow`) |
+| 🟡 Medium (log) | test credential | Execute + audit |
+| 🔴 High (approval) | create, execute, activate, deactivate, update, publish, archive | Harness asks for confirmation (`ask`) |
+| ⛔ Blocked (deny) | **delete** workflow/credential/user/project/tag/variable/datatable/execution | Harness BLOCKS — deletion is only through the n8n UI |
 
-Esses gates são **físicos** (`.claude/settings.json`): `ask` força prompt antes da mutação; `deny` bloqueia
-os deletes. O hook `preferencias-gate.sh` bloqueia mutações até `/configurar`; o `auto-backup.sh` faz snapshot antes de mutar; o `audit-n8n-mutation.sh` registra tudo.
+These gates are **physical** (`.claude/settings.json`): `ask` forces a prompt before the mutation; `deny` blocks
+deletes. The `preferencias-gate.sh` hook blocks mutations until `/configurar`; `auto-backup.sh` snapshots before mutation; `audit-n8n-mutation.sh` logs everything.
 
-## Não-negociáveis
+## Non-negotiables
 
-1. **Backup antes de modificar** qualquer workflow/credencial (`workflows/backups/<id>__<slug>__<UTC>.json`).
-2. **MCP native-first:** prefira `mcp__n8n-native__*`; só caia pro `mcp__n8n-api__*` quando faltar capacidade.
-3. **Validação só conta E2E real** — `validate`/pin dão falso positivo; confirme com payload de produção.
-4. **Integração de risco testa isolada** (cópia roteada por identificador de teste) antes de tocar produção.
-5. **Naming `[Categoria] Nome`** + **Error Trigger** (`settings.errorWorkflow`) obrigatório p/ ativar.
-6. **Credenciais:** `N8N_URL` e `N8N_TOKEN` são da SUA instância n8n (NÃO o token da Railway), vivem em
-   `.claude/settings.local.json` (gitignored, nunca versione). Antes de operar: `bash .claude/hooks/n8n-check.sh`.
-7. **Operação sensível** (git push, deploy, criar serviço na **Railway**) → pare e confirme com o usuário.
-8. **Auto-aprendizado** — toda falha de teste/execução é capturada (`docs/n8n-ops-log/learning-queue.jsonl`); após consertar, rode `/aprender` (vira regra em `memory/learned/`). Leia `memory/learned/` antes de mexer num fluxo que já falhou.
+1. **Backup before modifying** any workflow/credential (`workflows/backups/<id>__<slug>__<UTC>.json`).
+2. **MCP native-first:** prefer `mcp__n8n-native__*`; fall back to `mcp__n8n-api__*` only when the capability is missing.
+3. **Validation only counts as E2E real** — `validate`/pin give false positives; confirm with a production payload.
+4. **Risk integrations test in isolation** (copy routed through a test identifier) before touching production.
+5. **Naming `[Category] Name`** + **Error Trigger** (`settings.errorWorkflow`) required to activate.
+6. **Credentials:** `N8N_URL` and `N8N_TOKEN` belong to YOUR n8n instance (NOT the Railway token), and live in
+   `.claude/settings.local.json` (gitignored, never version them). Before operating: `bash .claude/hooks/n8n-check.sh`.
+7. **Sensitive operation** (git push, deploy, create service on **Railway**) → stop and confirm with the user.
+8. **Auto-learning** — every test/execution failure is captured (`docs/n8n-ops-log/learning-queue.jsonl`); after fixing, run `/aprender` (becomes a rule in `memory/learned/`). Read `memory/learned/` before touching a flow that has already failed.
 
-## Conhecimento embarcado
+## Embedded knowledge
 
-Consulte antes de construir: `knowledge/` (APIs, padrões, plataforma n8n, pitfalls), `memory/` (cicatrizes
-de produção — leia o `MEMORY.md`) e **`memory/learned/`** (aprendizados do seu n8n), `rules/n8n-governance.md`.
-Use as skills n8n em `.claude/skills/`.
+Consult before building: `knowledge/` (APIs, patterns, n8n platform, pitfalls), `memory/` (production scars
+— read `MEMORY.md`) and **`memory/learned/`** (learnings from your n8n), `rules/n8n-governance.md`.
+Use the n8n skills in `.claude/skills/`.

@@ -1,42 +1,42 @@
-# Diagnóstico Pareto ao Cubo — escopo do produto
+# Pareto Cubed Diagnosis — product scope
 
-> Registro da decisão. Origem: análise dos repos de referência (cliente A + cliente B) (2026-06-16).
-> Método: Pareto ao Cubo (0,8% genialidade → ~51% do valor; 4% → ~64%; 20% → ~80%; 80% → descarte).
+> Decision record. Source: analysis of reference repos (client A + client B) (2026-06-16).
+> Method: Pareto Cubed (0.8% brilliance → ~51% of value; 4% → ~64%; 20% → ~80%; 80% → discard).
 
-## Tese central
+## Central thesis
 
-O valor insubstituível **não** é o provisionador nem o agente — ambos são reproduzíveis (falham no
-teste de Singularidade). É o **conhecimento operacional cicatrizado**: impossível de copiar sem ter
-sofrido o build. Esse é o 0,8%.
+The irreplaceable value is **not** the provisioner, nor the agent — both are reproducible (they fail
+the Uniqueness test). It is the **battle-hardened operational knowledge**: impossible to copy without
+having suffered through the build. That is the 0.8%.
 
-## As quatro zonas
+## The four zones
 
-### 🔥 0,8% — Genialidade (~51%) → PROTEGER, é o núcleo do produto
-- 18 memórias golden-rule empíricas (`memory/*.md`)
-- Pitfalls Isaque v2 (16 KB) — `reference_n8n_known_pitfalls_isaque_v2`
-- Disciplina de criação de fluxo: **teste isolado roteado por nº de teste → replay com payload real → backup → prod**
-- Regra "só E2E real conta" (SDK validation dá falso positivo)
+### 🔥 0.8% — Brilliance (~51%) → PROTECT, this is the product core
+- 18 empirical golden-rule memories (`memory/*.md`)
+- Isaque v2 pitfalls (16 KB) — `reference_n8n_known_pitfalls_isaque_v2`
+- Flow creation discipline: **isolated test routed by test number → replay with real payload → backup → prod**
+- "Only real E2E counts" rule (SDK validation gives false positives)
 
-### 💎 4% — Excelência (~64%) → encarna a genialidade num agente
-- Agente **Nova / n8n-ops**: risk classification, approval gate, backup-before-modify, audit, rollback
-- Regras de governança: snapshot→commit→mutate, naming, error-trigger obrigatório, native-first MCP
-- KB destilada (~3 k linhas): Z-API, Nuvemshop, Correios, OpenAI + patterns prompt/hallucination/tool-design
+### 💎 4% — Excellence (~64%) → embodies brilliance in an agent
+- **Nova / n8n-ops** agent: risk classification, approval gate, backup-before-modify, audit, rollback
+- Governance rules: snapshot→commit→mutate, naming, mandatory error-trigger, native-first MCP
+- Distilled KB (~3k lines): Z-API, Nuvemshop, Correios, OpenAI + prompt/hallucination/tool-design patterns
 
-### 🚀 20% — Impacto (~80%) → torna o produto INSTALÁVEL pelo leigo
-- Motor de provisionamento genérico (fases infra/env/dns/verify) — fonte: repo privado de referência
-- IMPORT-SPEC + ID-remap (planta um starter sem IDs hardcoded)
-- MCP switching zero-secret (`.mcp.json` + envvars)
-- 6 skills n8n + tech-search + onboarding worker
+### 🚀 20% — Impact (~80%) → makes the product INSTALLABLE by a non-technical user
+- Generic provisioning engine (infra/env/dns/verify phases) — source: private reference repo
+- IMPORT-SPEC + ID-remap (plants a starter without hardcoded IDs)
+- Zero-secret MCP switching (`.mcp.json` + envvars)
+- 6 n8n skills + tech-search + onboarding worker
 
-### 💩 80% — Descarte (~20%) → fora do MVP
-- 15 squads AIOX não-n8n · OAuth/Nexo/FAQ Nuvemshop · phase-zapi WhatsApp
-- Orquestrador auto-trigger (Fase D) · Constitution/L1-L4/deny-rules AIOX · SOPS multi-secret · scripts de análise
+### 💩 80% — Discard (~20%) → out of MVP
+- 15 non-n8n AIOX squads · OAuth/Nexo/FAQ Nuvemshop · phase-zapi WhatsApp
+- Auto-trigger orchestrator (Phase D) · Constitution/L1-L4/deny-rules AIOX · multi-secret SOPS · analysis scripts
 
-## Decisões do operador (2026-06-16)
+## Operator decisions (2026-06-16)
 
-| Fork | Decisão |
-|------|---------|
-| Onboarding | casca web + **worker** intermediário (token só in-flight, nunca persistido) |
-| Starter | **Catálogo** de templates — v1 com 1 golden (Isaque) + slot documentado (curadoria) |
-| Conhecimento | **Sanitização cirúrgica anotada**: remove só o sensível, preserva contexto, marca `sanitized: true` |
-| Plataforma | **Claude Code primeiro**; Codex depois (`.mcp.json` já é cross-tool) |
+| Fork | Decision |
+|------|----------|
+| Onboarding | web shell + **worker** intermediary (token in-flight only, never persisted) |
+| Starter | **Template catalog** — v1 with 1 golden (Isaque) + documented slot (curated) |
+| Knowledge | **Annotated surgical sanitization**: removes only sensitive data, preserves context, marks `sanitized: true` |
+| Platform | **Claude Code first**; Codex later (`.mcp.json` is already cross-tool) |

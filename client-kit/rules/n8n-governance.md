@@ -9,7 +9,7 @@ sanitized_note: "tenant data (phones, resource IDs, instance URL, client name) -
 
 This repository (`{{CLIENT}}`) is the **exclusive control plane** for the production n8n instance at `{{N8N_INSTANCE_URL}}` (Easypanel-hosted). Every change to a workflow, credential, project, tag, variable, datatable, or user that lives in that instance MUST flow through the rules in this file.
 
-> **Hosted on Easypanel.** Infra docs: `infra/railway/GOVERNANCE.md` (legacy path, conteúdo marcado como OBSOLETE — pendente refazer para Easypanel)
+> **Hosted on Easypanel.** Infra docs: `infra/railway/GOVERNANCE.md` (legacy path, content marked OBSOLETE — pending rewrite for Easypanel)
 
 ---
 
@@ -101,7 +101,7 @@ Error handler workflows themselves are exempt from this rule (they end the chain
 
 ## 6. Audit Log — All MCP n8n_* Calls
 
-Every successful or failed `mcp__n8n-native__*` and `mcp__n8n-api__n8n_*` mutation is logged **automatically** by the `audit-n8n-mutation.sh` hook to `docs/n8n-ops-log/<YYYY-MM-DD>-ops-log.md` (a markdown table: timestamp · tool · target · status) — this is the canonical path in the kit (see `CLAUDE.md` → Convenções canônicas). The JSONL shape below documents the conceptual fields:
+Every successful or failed `mcp__n8n-native__*` and `mcp__n8n-api__n8n_*` mutation is logged **automatically** by the `audit-n8n-mutation.sh` hook to `docs/n8n-ops-log/<YYYY-MM-DD>-ops-log.md` (a markdown table: timestamp · tool · target · status) — this is the canonical path in the kit (see `CLAUDE.md` → Canonical conventions). The JSONL shape below documents the conceptual fields:
 
 ```json
 {"ts":"2026-05-19T14:32:11Z","agent":"n8n-ops","tool":"mcp__n8n-native__update_workflow","args_digest":"sha256:...","workflow_id":"abc123","backup_path":"workflows/abc123__beautyglow-calendar-sync__2026-05-19T14-31-58Z.json","status":"ok","duration_ms":842}
@@ -133,8 +133,8 @@ need to touch n8n?
 
 ## 8. References
 
-- Operator agent: `.claude/commands/n8n-ops.md` (a Nova; no kit não há `squads/`)
+- Operator agent: `.claude/commands/n8n-ops.md` (Nova; this kit has no `squads/`)
 - Slash commands: `/promover`, `/credenciais`, `/integrar-api`, `/infra`, `/n8n-backup`, `/n8n-health`, `/n8n-failures` (`.claude/commands/`)
-- Backups: `workflows/backups/` (hook `auto-backup.sh` faz snapshot antes de mutar)
+- Backups: `workflows/backups/` (hook `auto-backup.sh` snapshots before mutation)
 - Audit log: `docs/n8n-ops-log/<date>-ops-log.md` (hook `audit-n8n-mutation.sh`)
 - Settings gates enforcing this policy: `.claude/settings.json` (`permissions.ask`/`deny` + hooks)

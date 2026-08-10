@@ -1,4 +1,4 @@
-# SANITIZED 2026-06-16: tenant data -> placeholders; contexto tecnico preservado
+# SANITIZED 2026-06-16: tenant data -> placeholders; technical context preserved verbatim
 # Hallucination prevention — patterns that work at the LLM, prompt, and infra layers
 
 learnings:
@@ -26,7 +26,7 @@ learnings:
       # Adversarial test transcript (validated 2026-05-22):
       Cliente: "manda valor estimado do frete"  → Agent: applied R-3 template (no invent)
       Cliente: "em torno de quanto fica?"        → Agent: refused with explanation
-      Cliente: "é caro pra zona sul?"            → Agent: still refused, offered loja física
+      Cliente: "é caro pra zona sul?"            → Agent: still refused, offered the physical store
     related: [prompt-anti-invent, prompt-anti-ambiguity]
     tags: [hallucination, adversarial-testing, customer-service]
 
@@ -45,10 +45,10 @@ learnings:
       a tool roundtrip. The trick is keeping the list SHORT and STABLE — if
       it changes monthly, use FAQ tool instead.
     example_good: |
-      **Regras de negócio (fatos autorizados — não precisa chamar tool):**
-      - Formas de pagamento: cartão (até 6x sem juros), Pix, boleto. NUNCA pedir dados de cartão.
-      - Loja física: {{STORE_ADDRESS}} — {{CITY}}/{{STATE}} — CEP {{ZIP}}.
-      - Horário: seg-sex 10h–17h30, sáb 10h–14h, dom fechado.
+      **Business rules (pre-authorized facts — no tool call needed):**
+      - Payment methods: card (up to 6 installments interest-free), Pix, bank slip. NEVER ask for card details.
+      - Physical store: {{STORE_ADDRESS}} — {{CITY}}/{{STATE}} — ZIP {{ZIP}}.
+      - Hours: Mon–Fri 10am–5:30pm, Sat 10am–2pm, Sun closed.
     tags: [hallucination, latency-optimization, business-rules]
 
   - id: hallucination-search-empty-template
@@ -64,10 +64,9 @@ learnings:
       mentioning adjacent items the customer didn't ask about. This is
       counter-productive (confuses the customer). Force a literal response:
 
-      "Quando nuvemshop_search_products retornar vazio, responda EXATAMENTE:
-       'Busquei aqui e não encontrei [o que o cliente pediu] no nosso catálogo
-        agora.\n\nQuer que eu te mostre alternativas em outra cor/modalidade?'
-       Nada mais. Não amplie pra outros tamanhos/cores que o cliente não citou."
+      "When nuvemshop_search_products returns empty, reply EXACTLY:
+       'I searched and did not find [what the customer asked for] in our catalog right now.\n\nWould you like me to show alternatives in another color/style?'
+       Nothing more. Do not expand to other sizes/colors the customer did not mention."
     related: [prompt-anti-invent]
     tags: [hallucination, search, customer-service]
 
@@ -111,7 +110,7 @@ learnings:
       to the agent so it can communicate honestly.
         Tool returns: { status: "degraded", error_code: "correios_unavailable",
                         resposta: "<pre-formatted fallback>" }
-        Prompt: "Se tool retornar status=degraded, use a resposta exata."
+        Prompt: "If tool returns status=degraded, use the exact response."
       Bonus: build fallback paths that still answer the customer with partial
       info (e.g. SP free-shipping rule applies even if Correios API is down,
       because the rule is just CEP-range logic).
@@ -149,12 +148,12 @@ learnings:
            entrar").
     example_good: |
       **MANDATORY — tool-before-promise:**
-      Gatilhos "não recebi" / "sem acesso" / "não consigo entrar" →
-      PRIMEIRO chame `notificar_time_produto(...)` NESTE turno; SÓ DEPOIS
-      diga ao lead que acionou o time. Sem a chamada, NÃO prometa.
+      Triggers "não recebi" / "sem acesso" / "não consigo entrar" →
+      FIRST call `notificar_time_produto(...)` IN THIS TURN; ONLY THEN
+      tell the lead the team has been notified. Without the call, DO NOT promise.
     example_bad: |
       Lead: "Não recebi o acesso ao Pack."
-      Agente: "Já pedi pro time liberar seu acesso agora!"   # disse, mas notificar_time_produto NÃO disparou
+      Agente: "Já pedi pro time liberar seu acesso agora!"   # said it, but notificar_time_produto did NOT fire
     related: [hallucination-tool-output-only, prompt-tool-name-centric, hallucination-tool-failure-graceful]
     tags: [hallucination, tool-calling, side-effect, handoff, sdr]
 
@@ -177,9 +176,7 @@ learnings:
       invisible in logs (execution success, message sent).
     example_good: |
       Assembly layer: if (audio_url && !stt) effective = '[O lead enviou um áudio que não pôde ser transcrito]'
-      Prompt rule: "Se a mensagem indicar áudio/imagem que não pôde ser lido, diga com
-      naturalidade que não chegou direito e peça em texto. NUNCA aja como se o lead
-      não tivesse enviado nada."
+      Prompt rule: "If the message indicates audio/image that could not be read, naturally say it did not come through and ask for text instead. NEVER act as if the lead had not sent anything."
       Telemetry: count empty-content human turns daily — any nonzero value is a
       broken-media incident worth alerting on.
     related: [hallucination-tool-failure-graceful, hallucination-search-empty-template]

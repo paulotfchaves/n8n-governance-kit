@@ -1,5 +1,5 @@
-// identity.mjs — id do comprador (ULID) + update_token derivado (HKDF-SHA256).
-// update_token NAO e guardado no banco: o server revalida derivando do MASTER_SECRET.
+// identity.mjs — buyer id (ULID) + update_token derived via HKDF-SHA256.
+// update_token is NOT stored in the database: the server re-derives it from MASTER_SECRET.
 import { hkdfSync, timingSafeEqual } from 'node:crypto';
 import { ulid } from 'ulid';
 

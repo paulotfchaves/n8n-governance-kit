@@ -1,6 +1,6 @@
 ---
 name: no-fstring-for-n8n-expressions
-description: "Nunca usar Python f-strings para montar expressões n8n com `={{ }}` — as chaves duplas colapsam em chaves simples e o n8n rejeita silenciosamente até a runtime."
+description: "Never use Python f-strings to build n8n expressions with `={{ }}` — double braces collapse to single braces and n8n silently rejects it until runtime."
 metadata: 
   node_type: memory
   type: feedback
@@ -10,13 +10,13 @@ sanitized_at: "2026-06-16"
 sanitized_note: "tenant data (phones, resource IDs, instance URL, client name) -> placeholders; contexto tecnico preservado verbatim"
 ---
 
-Quando estiver patcheando workflows n8n via Python (gerar JSON pra `n8n_update_workflow` ou PUT direto), **nunca** use f-string pra montar valores de campo que contenham expressões `={{ ... }}`.
+When patching n8n workflows via Python (generating JSON for `n8n_update_workflow` or a direct PUT), **never** use f-strings to build field values that contain `={{ ... }}` expressions.
 
-**Why:** Python f-string interpreta `{{` como literal `{` e `}}` como `}`. Resultado: `={{ "url" + $json.x }}` vira `={ "url" + $json.x }`. O n8n aceita o JSON (passa schema validation), grava no banco, e só explode na execução com `Invalid URL: { ... }. URL must start with "http"`. Aconteceu em 2026-05-25 no V2 Inbound (Remove Tag Suporte) — chain de reset parou no 3º passo após já ter limpado chat memory e Redis, gerando estado parcial sem mensagem de confirmação.
+**Why:** Python f-strings interpret `{{` as literal `{` and `}}` as `}`. Result: `={{ "url" + $json.x }}` becomes `={ "url" + $json.x }`. n8n accepts the JSON (passes schema validation), writes it to the database, and only blows up at execution time with `Invalid URL: { ... }. URL must start with "http"`. This happened on 2026-05-25 in V2 Inbound (Remove Tag Suporte) — the reset chain stopped at step 3 after having already cleared chat memory and Redis, leaving a partial state with no confirmation message.
 
 **How to apply:**
-- Use concatenação normal de strings (`+`) ou `.format()` ao montar URLs/expressões com `={{ }}` no Python.
-- Se precisar f-string, escape com 4 chaves: `f"={{{{ \"{url}\" + $node[...]... }}}}"` → produz `={{ "url" + ... }}`. Mas a concatenação simples é mais legível.
-- Pré-validação: depois de gerar o JSON, grep por `"={ ` (espaço após uma chave) — se aparecer, expression quebrada. Expressões corretas começam com `"={{ `.
+- Use normal string concatenation (`+`) or `.format()` when building URLs/expressions with `={{ }}` in Python.
+- If you must use f-strings, escape with 4 braces: `f"={{{{ \"{url}\" + $node[...]... }}}}"` → produces `={{ "url" + ... }}`. But simple concatenation is more readable.
+- Pre-validation: after generating the JSON, grep for `"={ ` (space after a single brace) — if found, the expression is broken. Correct expressions start with `"={{ `.
 
-Relacionado: [[feedback-n8n-real-e2e-validation-only]] — SDK validation não pega isso; só E2E real exposta o bug.
+Related: [[feedback-n8n-real-e2e-validation-only]] — SDK validation does not catch this; only a real E2E test exposes the bug.

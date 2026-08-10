@@ -1,17 +1,17 @@
-// purge.mjs — retenção declarada de PII (a coleta em provision_requests FICA, com propósito; ver
-// README/Task 10). Duas superfícies distintas: purga imediata da credencial do owner quando ela não
-// tem mais função (swap completo → password NULL), e retenção por idade para o que precisa sobreviver
-// um tempo (senha show-once, trilha de requests). download_token e n8n_url NUNCA são purgados — o
-// download continua funcionando.
-// Envs lidas POR CHAMADA (padrão da Task 2), nunca no topo do módulo.
+// purge.mjs — declared PII retention (the collection in provision_requests STAYS, with purpose; see
+// README/Task 10). Two distinct surfaces: immediate purge of the owner credential when it no longer
+// serves a purpose (full swap → password NULL), and age-based retention for data that must survive
+// for a period (show-once password, request trail). download_token and n8n_url are NEVER purged —
+// the download keeps working after the credential expires.
+// Env vars are read PER CALL (Task 2 convention), never at module top-level.
 
 const requestRetentionDays = () => Number(process.env.REQUEST_RETENTION_DAYS) || 30;
 const credRetentionHours = () => Number(process.env.CRED_RETENTION_HOURS) || 72;
 
-// Purga imediata da credencial do owner, condicional a password NULL (swap completo: o e-mail escolhido
-// virou o login do n8n e não tem mais função pós-provisionamento). O `AND n8n_owner_password IS NULL`
-// faz a linha show-once (senha gerada ainda por entregar) NÃO ser tocada. Zera também o request_ip
-// legado. download_token intacto.
+// Immediate purge of the owner credential, conditional on password being NULL (full swap: the chosen
+// email has become the n8n login and no longer serves a purpose after provisioning). The
+// `AND n8n_owner_password IS NULL` guard ensures the show-once row (generated password not yet
+// delivered) is NOT touched. Also nulls the legacy request_ip. download_token is left intact.
 export async function purgeProvisionPii(pool, provisionId) {
   const r = await pool.query(
     `UPDATE provisions
@@ -22,7 +22,7 @@ export async function purgeProvisionPii(pool, provisionId) {
   return { purged: r.rowCount > 0 };
 }
 
-// Retenção da trilha de solicitações: apaga requests mais velhas que REQUEST_RETENTION_DAYS.
+// Request trail retention: deletes requests older than REQUEST_RETENTION_DAYS.
 export async function purgeOldRequests(pool, days = requestRetentionDays()) {
   const r = await pool.query(
     `DELETE FROM provision_requests WHERE created_at < now() - ($1 || ' days')::interval`,
@@ -31,9 +31,9 @@ export async function purgeOldRequests(pool, days = requestRetentionDays()) {
   return { deleted: r.rowCount };
 }
 
-// Retenção da credencial show-once: zera n8n_owner_email/n8n_owner_password de linhas cuja updated_at
-// é mais velha que CRED_RETENTION_HOURS (o leigo já teve tempo de anotar a senha exibida uma vez).
-// download_token e n8n_url NUNCA saem — o download segue funcionando após a credencial expirar.
+// Show-once credential retention: nulls n8n_owner_email/n8n_owner_password for rows whose updated_at
+// is older than CRED_RETENTION_HOURS (the user has had time to record the password shown once).
+// download_token and n8n_url are NEVER removed — the download keeps working after the credential expires.
 export async function purgeStaleCredentials(pool, hours = credRetentionHours()) {
   const r = await pool.query(
     `UPDATE provisions
@@ -45,15 +45,15 @@ export async function purgeStaleCredentials(pool, hours = credRetentionHours()) 
   return { purged: r.rowCount };
 }
 
-// Agendamento lazy-idempotente: o control-service é um app Next.js sem server próprio, então não há
-// "boot" único onde armar um timer. O primeiro handler que precisar arma o intervalo (24h) e roda as
-// duas purgas uma vez na subida; chamadas seguintes são no-op (guard de módulo). `.unref()` para não
-// segurar o processo vivo.
+// Lazy-idempotent scheduling: the control-service is a Next.js app with no dedicated server process,
+// so there is no single boot moment to arm a timer. The first handler that needs it arms the interval
+// (24 h) and runs both purges once at startup; subsequent calls are no-ops (module-level guard).
+// `.unref()` prevents the interval from keeping the process alive.
 let _armed = false;
 export function ensureRetentionTimer(pool) {
   if (_armed) return;
   _armed = true;
   const sweep = () => Promise.allSettled([purgeOldRequests(pool), purgeStaleCredentials(pool)]);
-  void sweep(); // "na subida"
+  void sweep(); // "on startup"
   setInterval(sweep, 24 * 60 * 60 * 1000).unref();
 }

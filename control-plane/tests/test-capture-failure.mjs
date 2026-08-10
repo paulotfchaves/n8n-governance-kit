@@ -1,4 +1,4 @@
-// test-capture-failure.mjs — valida que o hook enfileira execucoes com ERRO e ignora as OK.
+// test-capture-failure.mjs — validates that the hook queues executions with ERROR and ignores successful ones.
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync, readFileSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -23,14 +23,14 @@ function run(payload) {
 }
 
 const err = run('{"tool_name":"mcp__n8n-api__n8n_get_execution","tool_input":{"id":"wf_1"},"tool_response":{"status":"error","data":{"resultData":{"error":{"message":"ECONNREFUSED at node Buscar Pedido"}}}}}');
-t('execucao com erro → entrada open na fila', /"status":"open"/.test(err) && err.includes('wf_1'));
-t('captura o digest do erro', /ECONNREFUSED/.test(err));
+t('execution with error → open entry in queue', /"status":"open"/.test(err) && err.includes('wf_1'));
+t('captures the error digest', /ECONNREFUSED/.test(err));
 
 const ok = run('{"tool_name":"mcp__n8n-api__n8n_execute_workflow","tool_input":{"id":"wf_2"},"tool_response":{"status":"success","finished":true}}');
-t('execucao OK → nada na fila', ok === '');
+t('successful execution → nothing in queue', ok === '');
 
 const benign = run('{"tool_name":"mcp__n8n-api__n8n_get_execution","tool_input":{"id":"wf_3"},"tool_response":{"status":"success","error":"","finished":true}}');
-t('sucesso com error:"" → nada na fila (sem falso-positivo)', benign === '');
+t('success with error:"" → nothing in queue (no false positive)', benign === '');
 
-console.log(`\n${fails === 0 ? '🎉 TODOS PASSARAM' : `💥 ${fails} FALHA(S)`} (capture-failure)`);
+console.log(`\n${fails === 0 ? '🎉 ALL PASSED' : `💥 ${fails} FAILURE(S)`} (capture-failure)`);
 process.exit(fails === 0 ? 0 : 1);

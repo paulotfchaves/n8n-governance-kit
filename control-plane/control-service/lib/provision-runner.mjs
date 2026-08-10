@@ -1,6 +1,7 @@
-// provision-runner.mjs — orquestra o provision FASEADO: liga railway-provision a maquina de fases,
-// persiste o estado, e baka a identidade do comprador no kit. As deps (provision, buildKitZip,
-// persistProvision) sao injetaveis → testavel sem Railway/DB. Token Railway NUNCA e persistido.
+// provision-runner.mjs — orchestrates PHASED provisioning: connects railway-provision to the
+// phase state machine, persists state, and bakes the buyer's identity into the kit. Dependencies
+// (provision, buildKitZip, persistProvision) are injectable → testable without Railway/DB.
+// The Railway token is NEVER persisted.
 import { newState, markPhase } from './provision-state.mjs';
 import { newProvisioningId, deriveUpdateToken } from './identity.mjs';
 
@@ -14,9 +15,9 @@ export async function runProvision(args, deps) {
   const {
     provision, buildKitZip, persistProvision = async () => {},
     clientKitDir, buildRoot,
-    // DOIS ids distintos de proposito:
-    //   provisioningId = id do COMPRADOR (vai no identity.json, base do update_token HKDF)
-    //   provisionId    = id do JOB/provisao (chave da tabela provisions, nome do zip)
+    // TWO distinct ids on purpose:
+    //   provisioningId = BUYER id (goes into identity.json, base of the HKDF update_token)
+    //   provisionId    = JOB/provision id (primary key of the provisions table, zip file name)
     provisioningId = newProvisioningId(),
     provisionId = newProvisioningId(),
   } = deps;
@@ -32,14 +33,14 @@ export async function runProvision(args, deps) {
   markPhase(state, 'solicitacao', 'done');
   await persist();
 
-  // onPhase liga os passos internos do provision() a maquina de fases (persiste best-effort)
+  // onPhase connects provision()'s internal steps to the phase state machine (persists best-effort)
   const onPhase = (name, status, err) => { markPhase(state, name, status, err); void persist(); };
 
   let r;
   try {
-    // log real (nao no-op): e por aqui que a falha da troca de identidade do owner chega no log da
-    // plataforma. Com `() => {}` a linha so existia rodando o provisionador pela CLI, e em producao
-    // o usuario recebia alias+senha gerada sem explicacao e o operador nunca ficava sabendo.
+    // real log (not a no-op): this is how identity-swap failures reach the platform log.
+    // With `() => {}` the line only existed when running the provisioner via CLI, and in production
+    // the user received the generated alias+password with no explanation, and the operator never knew.
     r = await provision({ token: railwayToken, name: projectName, workspaceId, dryRun, smokeTested, ownerEmail, ownerPassword, onPhase, log: (m) => console.log(`[provision ${provisionId}] ${m}`) });
   } catch (err) {
     markPhase(state, state.current_phase || 'infra', 'error', err.message);
@@ -49,7 +50,7 @@ export async function runProvision(args, deps) {
 
   if (dryRun) { await persist(); return { dryRun: true, provisionId, state }; }
 
-  // fase kit: deriva o update_token, baka a identidade e zipa
+  // kit phase: derive the update_token, bake the identity and zip
   markPhase(state, 'kit', 'running');
   await persist();
   const identity = {

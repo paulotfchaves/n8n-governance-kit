@@ -1,25 +1,24 @@
-# Control Service — Fundação: Dados + Identidade + Ingestão hub.la (Plano 1)
+# Control Service — Foundation: Data + Identity + hub.la Ingestion (Plan 1)
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Construir a camada de persistência (Postgres) + identidade do comprador (`provisioning_id` + `update_token` HKDF) + ingestão de webhooks da hub.la + máquina de fases — toda testável headless, sem Railway/Next.js/UI.
+**Goal:** Build the persistence layer (Postgres) + buyer identity (`provisioning_id` + `update_token` HKDF) + hub.la webhook ingestion + phase machine — all testable headless, without Railway/Next.js/UI.
 
-**Architecture:** Módulos `.mjs` puros e de DB em `control-plane/control-service/`, rodáveis e testáveis com `node` direto (sem build, sem framework de teste), espelhando o estilo já validado de `subscriber-gate.mjs`/`test-gate.mjs`. Todas as funções de banco recebem o `pool` como primeiro argumento (testáveis com qualquer Postgres). As rotas Next.js, o engine de provisão faseada e o painel são **planos posteriores** que consomem esta fundação.
+**Architecture:** Pure `.mjs` and DB modules in `control-plane/control-service/`, runnable and testable with `node` directly (no build, no test framework), mirroring the already-validated style of `subscriber-gate.mjs`/`test-gate.mjs`. All DB functions receive the `pool` as their first argument (testable with any Postgres). The Next.js routes, the phased provision engine, and the panel are **subsequent plans** that consume this foundation.
 
-**Tech Stack:** Node 20 (ESM), Postgres via `pg`, IDs via `ulid`, `node:crypto` (HKDF/timingSafeEqual), `node:assert`. Sem TypeScript, sem jest/vitest, sem build step.
+**Tech Stack:** Node 20 (ESM), Postgres via `pg`, IDs via `ulid`, `node:crypto` (HKDF/timingSafeEqual), `node:assert`. No TypeScript, no jest/vitest, no build step.
 
 ## Global Constraints
 
-- **Runtime:** Node 20+, ESM puro. Todo arquivo novo é `.mjs`; o pacote tem `"type": "module"`.
-- **Dependências:** apenas `pg` e `ulid`. Não adicionar ORM, framework de teste, nem outras libs.
-- **Testes:** plano roda via `node <arquivo>`; sem jest/vitest. Usar o harness compartilhado `test/harness.mjs` (Task 1). Testes que tocam o banco fazem **SKIP limpo** (exit 0) se `TEST_DATABASE_URL` não estiver setado.
-- **Segredos NUNCA persistidos:** token Railway / n8n API / n8n MCP do comprador jamais entram em banco, log ou disco fora da closure in-flight. (Este plano não toca em tokens de provisão — mas a regra vale.)
-- **Segredos via env:** `DATABASE_URL`, `TEST_DATABASE_URL`, `MASTER_SECRET`, `HUBLA_WEBHOOK_TOKEN`. `.env.example` só com placeholders; `.env` é gitignored.
-- **Funções de DB recebem `pool` como 1º argumento** (injeção explícita; testável com pool de teste).
-- **Email normalizado:** sempre `String(x).trim().toLowerCase()` (igual ao `subscriber-gate.mjs`).
-- **Copy em pt-BR.**
-- **Validação E2E é lei para provisão real;** para lógica pura (parsing, derivação de token, fases, queries) testes unitários/integração contam.
-- **`update_token` ≠ `x-hubla-token`:** o primeiro é derivado por comprador (HKDF do `MASTER_SECRET`); o segundo é o shared secret de entrada da hub.la (`HUBLA_WEBHOOK_TOKEN`). Não confundir.
+- **Runtime:** Node 20+, pure ESM. Every new file is `.mjs`; the package has `"type": "module"`.
+- **Dependencies:** only `pg` and `ulid`. Do not add ORM, test framework, or other libs.
+- **Tests:** plan runs via `node <file>`; no jest/vitest. Use the shared harness `test/harness.mjs` (Task 1). Tests that touch the DB do a **clean SKIP** (exit 0) if `TEST_DATABASE_URL` is not set.
+- **Secrets NEVER persisted:** buyer's Railway / n8n API / n8n MCP token never enters the DB, log, or disk outside the in-flight closure. (This plan does not touch provision tokens — but the rule applies.)
+- **Secrets via env:** `DATABASE_URL`, `TEST_DATABASE_URL`, `MASTER_SECRET`, `HUBLA_WEBHOOK_TOKEN`. `.env.example` with placeholders only; `.env` is gitignored.
+- **DB functions receive `pool` as 1st argument** (explicit injection; testable with test pool).
+- **Email normalized:** always `String(x).trim().toLowerCase()` (same as `subscriber-gate.mjs`).
+- **E2E validation is law for real provisioning;** for pure logic (parsing, token derivation, phases, queries) unit/integration tests count.
+- **`update_token` ≠ `x-hubla-token`:** the first is derived per buyer (HKDF of `MASTER_SECRET`); the second is the hub.la entry shared secret (`HUBLA_WEBHOOK_TOKEN`). Do not confuse them.
 
 ---
 
@@ -27,7 +26,7 @@
 
 ```
 control-plane/control-service/
-├── package.json                 # type:module, deps pg+ulid, scripts de teste
+├── package.json                 # type:module, deps pg+ulid, test scripts
 ├── .env.example                 # placeholders (DATABASE_URL, MASTER_SECRET, HUBLA_WEBHOOK_TOKEN)
 ├── .gitignore                   # .env, node_modules
 ├── migrations/
@@ -42,17 +41,17 @@ control-plane/control-service/
 │   └── limits.mjs               # PLAN_LIMITS, monthlyProvisionCount, checkProvisionLimit
 └── test/
     ├── harness.mjs              # makeRunner(suite) → { t, done, skip }
-    ├── test-identity.mjs        # puro
-    ├── test-hubla-webhook.mjs   # puro
-    ├── test-provision-state.mjs # puro
-    ├── test-db.mjs              # integração (SKIP sem TEST_DATABASE_URL)
-    ├── test-buyers.mjs          # integração
-    └── test-limits.mjs          # integração
+    ├── test-identity.mjs        # pure
+    ├── test-hubla-webhook.mjs   # pure
+    ├── test-provision-state.mjs # pure
+    ├── test-db.mjs              # integration (SKIP without TEST_DATABASE_URL)
+    ├── test-buyers.mjs          # integration
+    └── test-limits.mjs          # integration
 ```
 
 ---
 
-## Task 1: Scaffold do pacote control-service + harness de teste
+## Task 1: control-service package scaffold + test harness
 
 **Files:**
 - Create: `control-plane/control-service/package.json`
@@ -62,10 +61,10 @@ control-plane/control-service/
 - Create: `control-plane/control-service/test/test-smoke.mjs`
 
 **Interfaces:**
-- Consumes: nada.
-- Produces: `makeRunner(suite: string)` → `{ t(name, cond), done(), skip(reason) }`. `t` registra pass/fail; `done()` imprime resumo e `process.exit(0|1)`; `skip(reason)` imprime e `process.exit(0)`.
+- Consumes: nothing.
+- Produces: `makeRunner(suite: string)` → `{ t(name, cond), done(), skip(reason) }`. `t` registers pass/fail; `done()` prints summary and `process.exit(0|1)`; `skip(reason)` prints and `process.exit(0)`.
 
-- [ ] **Step 1: Criar o `package.json`**
+- [ ] **Step 1: Create `package.json`**
 
 ```json
 {
@@ -85,7 +84,7 @@ control-plane/control-service/
 }
 ```
 
-- [ ] **Step 2: Criar `.gitignore` e `.env.example`**
+- [ ] **Step 2: Create `.gitignore` and `.env.example`**
 
 `.gitignore`:
 ```
@@ -97,20 +96,20 @@ node_modules/
 
 `.env.example`:
 ```
-# Postgres do control-service (Railway). NUNCA commitar o .env real.
+# Postgres for control-service (Railway). NEVER commit the real .env.
 DATABASE_URL=postgres://user:pass@host:5432/dbname
-# Postgres de TESTE (throwaway). Sem isto, os testes de integracao fazem SKIP.
+# Test Postgres (throwaway). Without this, integration tests SKIP.
 TEST_DATABASE_URL=postgres://user:pass@localhost:5432/equipe_test
-# Master secret para derivar o update_token por comprador (HKDF). >= 32 bytes aleatorios.
-MASTER_SECRET=troque-por-32-bytes-aleatorios-em-base64
-# Shared secret que a hub.la envia no header x-hubla-token (gerado ao ativar a integracao).
-HUBLA_WEBHOOK_TOKEN=cole-o-hubla-token-do-painel
+# Master secret for deriving the update_token per buyer (HKDF). >= 32 random bytes.
+MASTER_SECRET=replace-with-32-random-bytes-in-base64
+# Shared secret that hub.la sends in the x-hubla-token header (generated when activating the integration).
+HUBLA_WEBHOOK_TOKEN=paste-the-hubla-token-from-the-panel
 ```
 
-- [ ] **Step 3: Criar o harness `test/harness.mjs`**
+- [ ] **Step 3: Create the harness `test/harness.mjs`**
 
 ```javascript
-// harness.mjs — runner minimo (sem framework). Espelha o estilo de test-gate.mjs.
+// harness.mjs — minimal runner (no framework). Mirrors the test-gate.mjs style.
 export function makeRunner(suite) {
   let fails = 0;
   const t = (name, cond) => {
@@ -119,7 +118,7 @@ export function makeRunner(suite) {
     console.log(`${ok ? '✅ PASS' : '❌ FAIL'}  ${name}`);
   };
   const done = () => {
-    console.log(`\n${fails === 0 ? '🎉 TODOS PASSARAM' : `💥 ${fails} FALHA(S)`} (${suite})`);
+    console.log(`\n${fails === 0 ? '🎉 ALL PASSED' : `💥 ${fails} FAILURE(S)`} (${suite})`);
     process.exit(fails === 0 ? 0 : 1);
   };
   const skip = (reason) => {
@@ -130,34 +129,34 @@ export function makeRunner(suite) {
 }
 ```
 
-- [ ] **Step 4: Criar o smoke test `test/test-smoke.mjs`**
+- [ ] **Step 4: Create the smoke test `test/test-smoke.mjs`**
 
 ```javascript
 import { makeRunner } from './harness.mjs';
 const { t, done } = makeRunner('smoke');
-t('harness carrega e t() funciona', true);
+t('harness loads and t() works', true);
 t('2+2=4', 2 + 2 === 4);
 done();
 ```
 
-- [ ] **Step 5: Instalar deps e rodar o smoke**
+- [ ] **Step 5: Install deps and run the smoke test**
 
 Run:
 ```bash
 cd control-plane/control-service && npm install && node test/test-smoke.mjs
 ```
-Expected: instala `pg`+`ulid`; imprime `✅ PASS` x2 e `🎉 TODOS PASSARAM (smoke)`; exit 0.
+Expected: installs `pg`+`ulid`; prints `✅ PASS` ×2 and `🎉 ALL PASSED (smoke)`; exit 0.
 
 - [ ] **Step 6: Commit**
 
 ```bash
 git add control-plane/control-service/package.json control-plane/control-service/package-lock.json control-plane/control-service/.gitignore control-plane/control-service/.env.example control-plane/control-service/test/harness.mjs control-plane/control-service/test/test-smoke.mjs
-git commit -m "feat(control-service): scaffold do pacote + harness de teste"
+git commit -m "feat(control-service): package scaffold + test harness"
 ```
 
 ---
 
-## Task 2: Camada de banco (migrations + db.mjs)
+## Task 2: Database layer (migrations + db.mjs)
 
 **Files:**
 - Create: `control-plane/control-service/migrations/001_init.sql`
@@ -167,12 +166,12 @@ git commit -m "feat(control-service): scaffold do pacote + harness de teste"
 **Interfaces:**
 - Consumes: `pg.Pool`, `TEST_DATABASE_URL` (env).
 - Produces:
-  - `getPool()` → `pg.Pool` singleton (de `DATABASE_URL`).
+  - `getPool()` → `pg.Pool` singleton (from `DATABASE_URL`).
   - `query(text, params?)` → `Promise<pg.Result>`.
-  - `runMigrations(pool, migrationsDir?)` → `Promise<string[]>` (filenames aplicados nesta chamada).
+  - `runMigrations(pool, migrationsDir?)` → `Promise<string[]>` (filenames applied in this call).
   - `closePool()` → `Promise<void>`.
 
-- [ ] **Step 1: Escrever o teste que falha `test/test-db.mjs`**
+- [ ] **Step 1: Write the failing test `test/test-db.mjs`**
 
 ```javascript
 import pg from 'pg';
@@ -181,41 +180,41 @@ import { makeRunner } from './harness.mjs';
 
 const { t, done, skip } = makeRunner('db');
 const url = process.env.TEST_DATABASE_URL;
-if (!url) skip('defina TEST_DATABASE_URL para rodar os testes de banco');
+if (!url) skip('set TEST_DATABASE_URL to run DB tests');
 
 const pool = new pg.Pool({ connectionString: url });
 try {
-  // limpa estado de uma run anterior
+  // clean up state from a previous run
   await pool.query('DROP TABLE IF EXISTS schema_migrations, buyers, provision_requests, provisions, hubla_events, updates_registry CASCADE');
 
   const applied = await runMigrations(pool);
-  t('001_init.sql foi aplicada', applied.includes('001_init.sql'));
+  t('001_init.sql was applied', applied.includes('001_init.sql'));
 
   const tables = await pool.query(
     `SELECT table_name FROM information_schema.tables WHERE table_schema='public'`,
   );
   const names = tables.rows.map((r) => r.table_name);
   for (const name of ['buyers', 'provision_requests', 'provisions', 'hubla_events', 'updates_registry']) {
-    t(`tabela ${name} existe`, names.includes(name));
+    t(`table ${name} exists`, names.includes(name));
   }
 
   const again = await runMigrations(pool);
-  t('migration e idempotente (2a run nao reaplica)', again.length === 0);
+  t('migration is idempotent (2nd run does not reapply)', again.length === 0);
 } finally {
   await pool.end();
 }
 done();
 ```
 
-- [ ] **Step 2: Rodar e ver falhar**
+- [ ] **Step 2: Run and see it fail**
 
 Run: `cd control-plane/control-service && node test/test-db.mjs`
-Expected (com `TEST_DATABASE_URL` setado): FAIL — `Cannot find module '../lib/db.mjs'` (ou erro de import). Sem `TEST_DATABASE_URL`: imprime `⏭️ SKIP` e exit 0 (aceitável, mas configure um Postgres de teste para validar de verdade).
+Expected (with `TEST_DATABASE_URL` set): FAIL — `Cannot find module '../lib/db.mjs'` (or import error). Without `TEST_DATABASE_URL`: prints `⏭️ SKIP` and exit 0 (acceptable, but configure a test Postgres to actually validate).
 
-- [ ] **Step 3: Criar a migration `migrations/001_init.sql`**
+- [ ] **Step 3: Create the migration `migrations/001_init.sql`**
 
 ```sql
--- 001_init.sql — schema fundacional do control-service.
+-- 001_init.sql — foundational control-service schema.
 
 CREATE TABLE IF NOT EXISTS buyers (
   provisioning_id        TEXT PRIMARY KEY,
@@ -268,10 +267,10 @@ CREATE TABLE IF NOT EXISTS updates_registry (
 );
 ```
 
-- [ ] **Step 4: Criar `lib/db.mjs`**
+- [ ] **Step 4: Create `lib/db.mjs`**
 
 ```javascript
-// db.mjs — pool singleton + runner de migrations (sem ORM).
+// db.mjs — pool singleton + migration runner (no ORM).
 import pg from 'pg';
 import { readdir, readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -291,7 +290,7 @@ export async function closePool() {
   if (_pool) { await _pool.end(); _pool = undefined; }
 }
 
-// Aplica todos os .sql ainda nao aplicados, em ordem, cada um numa transacao.
+// Applies all .sql files not yet applied, in order, each in its own transaction.
 export async function runMigrations(pool, dir = MIGRATIONS_DIR) {
   await pool.query(
     `CREATE TABLE IF NOT EXISTS schema_migrations (
@@ -322,21 +321,21 @@ export async function runMigrations(pool, dir = MIGRATIONS_DIR) {
 }
 ```
 
-- [ ] **Step 5: Rodar e ver passar**
+- [ ] **Step 5: Run and see it pass**
 
 Run: `cd control-plane/control-service && node test/test-db.mjs`
-Expected (com `TEST_DATABASE_URL`): `✅ PASS` para migration aplicada, 5 tabelas existem, idempotência; `🎉 TODOS PASSARAM (db)`; exit 0.
+Expected (with `TEST_DATABASE_URL`): `✅ PASS` for migration applied, 5 tables exist, idempotency; `🎉 ALL PASSED (db)`; exit 0.
 
 - [ ] **Step 6: Commit**
 
 ```bash
 git add control-plane/control-service/migrations/001_init.sql control-plane/control-service/lib/db.mjs control-plane/control-service/test/test-db.mjs
-git commit -m "feat(control-service): schema Postgres + runner de migrations idempotente"
+git commit -m "feat(control-service): Postgres schema + idempotent migration runner"
 ```
 
 ---
 
-## Task 3: Identidade — `provisioning_id` + `update_token` (HKDF)
+## Task 3: Identity — `provisioning_id` + `update_token` (HKDF)
 
 **Files:**
 - Create: `control-plane/control-service/lib/identity.mjs`
@@ -347,9 +346,9 @@ git commit -m "feat(control-service): schema Postgres + runner de migrations ide
 - Produces:
   - `newProvisioningId()` → `string` (ULID, 26 chars Crockford base32).
   - `deriveUpdateToken(masterSecret: string, provisioningId: string)` → `string` (base64url, 43 chars; HKDF-SHA256, 32 bytes).
-  - `verifyUpdateToken(masterSecret: string, provisioningId: string, token: string)` → `boolean` (comparação em tempo constante).
+  - `verifyUpdateToken(masterSecret: string, provisioningId: string, token: string)` → `boolean` (constant-time comparison).
 
-- [ ] **Step 1: Escrever o teste que falha `test/test-identity.mjs`**
+- [ ] **Step 1: Write the failing test `test/test-identity.mjs`**
 
 ```javascript
 import { newProvisioningId, deriveUpdateToken, verifyUpdateToken } from '../lib/identity.mjs';
@@ -360,33 +359,33 @@ const SECRET = 'master-secret-de-teste-com-tamanho-suficiente-32b';
 
 const id1 = newProvisioningId();
 const id2 = newProvisioningId();
-t('provisioning_id tem 26 chars (ULID)', id1.length === 26);
-t('provisioning_id e unico', id1 !== id2);
+t('provisioning_id is 26 chars (ULID)', id1.length === 26);
+t('provisioning_id is unique', id1 !== id2);
 
 const tok = deriveUpdateToken(SECRET, id1);
-t('update_token e string nao-vazia', typeof tok === 'string' && tok.length > 0);
-t('update_token e deterministico (mesmo id+secret)', deriveUpdateToken(SECRET, id1) === tok);
-t('update_token muda com o provisioning_id', deriveUpdateToken(SECRET, id2) !== tok);
-t('update_token muda com o master secret', deriveUpdateToken('outro-secret', id1) !== tok);
-t('update_token e base64url (sem +/=)', !/[+/=]/.test(tok));
+t('update_token is a non-empty string', typeof tok === 'string' && tok.length > 0);
+t('update_token is deterministic (same id+secret)', deriveUpdateToken(SECRET, id1) === tok);
+t('update_token changes with provisioning_id', deriveUpdateToken(SECRET, id2) !== tok);
+t('update_token changes with master secret', deriveUpdateToken('outro-secret', id1) !== tok);
+t('update_token is base64url (no +/=)', !/[+/=]/.test(tok));
 
-t('verify aceita token correto', verifyUpdateToken(SECRET, id1, tok) === true);
-t('verify rejeita token errado', verifyUpdateToken(SECRET, id1, tok + 'x') === false);
-t('verify rejeita id errado', verifyUpdateToken(SECRET, id2, tok) === false);
-t('verify rejeita token vazio', verifyUpdateToken(SECRET, id1, '') === false);
+t('verify accepts correct token', verifyUpdateToken(SECRET, id1, tok) === true);
+t('verify rejects wrong token', verifyUpdateToken(SECRET, id1, tok + 'x') === false);
+t('verify rejects wrong id', verifyUpdateToken(SECRET, id2, tok) === false);
+t('verify rejects empty token', verifyUpdateToken(SECRET, id1, '') === false);
 done();
 ```
 
-- [ ] **Step 2: Rodar e ver falhar**
+- [ ] **Step 2: Run and see it fail**
 
 Run: `cd control-plane/control-service && node test/test-identity.mjs`
 Expected: FAIL — `Cannot find module '../lib/identity.mjs'`.
 
-- [ ] **Step 3: Criar `lib/identity.mjs`**
+- [ ] **Step 3: Create `lib/identity.mjs`**
 
 ```javascript
-// identity.mjs — id do comprador (ULID) + update_token derivado (HKDF-SHA256).
-// update_token NAO e guardado no banco: o server revalida derivando do MASTER_SECRET.
+// identity.mjs — buyer ID (ULID) + derived update_token (HKDF-SHA256).
+// update_token is NOT stored in the DB: the server revalidates by deriving from MASTER_SECRET.
 import { hkdfSync, timingSafeEqual } from 'node:crypto';
 import { ulid } from 'ulid';
 
@@ -397,8 +396,8 @@ export function newProvisioningId() {
 }
 
 export function deriveUpdateToken(masterSecret, provisioningId) {
-  if (!masterSecret) throw new Error('masterSecret obrigatorio');
-  if (!provisioningId) throw new Error('provisioningId obrigatorio');
+  if (!masterSecret) throw new Error('masterSecret required');
+  if (!provisioningId) throw new Error('provisioningId required');
   const ab = hkdfSync('sha256', Buffer.from(masterSecret), Buffer.from(provisioningId), Buffer.from(INFO), 32);
   return Buffer.from(ab).toString('base64url');
 }
@@ -418,21 +417,21 @@ export function verifyUpdateToken(masterSecret, provisioningId, token) {
 }
 ```
 
-- [ ] **Step 4: Rodar e ver passar**
+- [ ] **Step 4: Run and see it pass**
 
 Run: `cd control-plane/control-service && node test/test-identity.mjs`
-Expected: todos `✅ PASS`; `🎉 TODOS PASSARAM (identity)`; exit 0.
+Expected: all `✅ PASS`; `🎉 ALL PASSED (identity)`; exit 0.
 
 - [ ] **Step 5: Commit**
 
 ```bash
 git add control-plane/control-service/lib/identity.mjs control-plane/control-service/test/test-identity.mjs
-git commit -m "feat(control-service): provisioning_id (ULID) + update_token derivado por HKDF"
+git commit -m "feat(control-service): provisioning_id (ULID) + HKDF-derived update_token"
 ```
 
 ---
 
-## Task 4: Webhook hub.la — verificação de token + parsing de evento
+## Task 4: hub.la webhook — token verification + event parsing
 
 **Files:**
 - Create: `control-plane/control-service/lib/hubla-webhook.mjs`
@@ -442,10 +441,10 @@ git commit -m "feat(control-service): provisioning_id (ULID) + update_token deri
 - Consumes: `node:crypto`.
 - Produces:
   - `ADD_EVENTS: Set<string>`, `REMOVE_EVENTS: Set<string>`.
-  - `verifyHublaToken(received, expected)` → `boolean` (tempo constante; false se algum vazio ou tamanhos diferentes).
-  - `parseHublaEvent(body)` → `{ type: string|null, version: string|null, action: 'add'|'remove'|'ignore', buyer: { email, nome, hubla_user_id, hubla_subscription_id } | null }`. `buyer.email` normalizado (trim+lowercase). `buyer` é `null` se não houver email.
+  - `verifyHublaToken(received, expected)` → `boolean` (constant time; false if either is empty or lengths differ).
+  - `parseHublaEvent(body)` → `{ type: string|null, version: string|null, action: 'add'|'remove'|'ignore', buyer: { email, nome, hubla_user_id, hubla_subscription_id } | null }`. `buyer.email` normalized (trim+lowercase). `buyer` is `null` if there is no email.
 
-- [ ] **Step 1: Escrever o teste que falha `test/test-hubla-webhook.mjs`**
+- [ ] **Step 1: Write the failing test `test/test-hubla-webhook.mjs`**
 
 ```javascript
 import { verifyHublaToken, parseHublaEvent } from '../lib/hubla-webhook.mjs';
@@ -454,64 +453,64 @@ import { makeRunner } from './harness.mjs';
 const { t, done } = makeRunner('hubla-webhook');
 
 // --- verifyHublaToken ---
-t('token igual → ok', verifyHublaToken('abc123', 'abc123') === true);
-t('token diferente → falha', verifyHublaToken('abc123', 'xyz789') === false);
-t('tamanhos diferentes → falha', verifyHublaToken('abc', 'abcd') === false);
-t('recebido vazio → falha', verifyHublaToken('', 'abc') === false);
-t('esperado undefined → falha', verifyHublaToken('abc', undefined) === false);
+t('equal token → ok', verifyHublaToken('abc123', 'abc123') === true);
+t('different token → fail', verifyHublaToken('abc123', 'xyz789') === false);
+t('different lengths → fail', verifyHublaToken('abc', 'abcd') === false);
+t('received empty → fail', verifyHublaToken('', 'abc') === false);
+t('expected undefined → fail', verifyHublaToken('abc', undefined) === false);
 
-// --- parseHublaEvent: member_added (entra) ---
+// --- parseHublaEvent: member_added (joins) ---
 const added = {
   type: 'customer.member_added',
   version: '2.0.0',
   event: {
-    product: { id: 'prod_1', name: 'Equipe Invisivel' },
+    product: { id: 'prod_1', name: 'n8n-governance-kit' },
     subscription: { id: 'sub_9', status: 'active' },
     user: { id: 'usr_7', firstName: 'Fulano', lastName: 'Silva', email: 'Comprador@Email.com', document: '00000000000', phone: '+5511999999999' },
   },
 };
 const a = parseHublaEvent(added);
 t('member_added → action add', a.action === 'add');
-t('email normalizado (lowercase/trim)', a.buyer.email === 'comprador@email.com');
-t('nome juntado', a.buyer.nome === 'Fulano Silva');
-t('hubla_user_id extraido', a.buyer.hubla_user_id === 'usr_7');
-t('hubla_subscription_id extraido', a.buyer.hubla_subscription_id === 'sub_9');
-t('version preservada', a.version === '2.0.0');
+t('email normalized (lowercase/trim)', a.buyer.email === 'comprador@email.com');
+t('nome joined', a.buyer.nome === 'Fulano Silva');
+t('hubla_user_id extracted', a.buyer.hubla_user_id === 'usr_7');
+t('hubla_subscription_id extracted', a.buyer.hubla_subscription_id === 'sub_9');
+t('version preserved', a.version === '2.0.0');
 
-// --- member_removed (sai) ---
+// --- member_removed (leaves) ---
 const removed = { type: 'customer.member_removed', version: '2.0.0', event: { subscription: { id: 'sub_9', status: 'inactive' }, user: { email: 'comprador@email.com' } } };
 t('member_removed → action remove', parseHublaEvent(removed).action === 'remove');
 
-// --- outros eventos de saida ---
+// --- other exit events ---
 t('subscription.deactivated → remove', parseHublaEvent({ type: 'subscription.deactivated', event: { user: { email: 'x@y.com' } } }).action === 'remove');
 t('invoice.refunded → remove', parseHublaEvent({ type: 'invoice.refunded', event: { user: { email: 'x@y.com' } } }).action === 'remove');
 
-// --- payment_succeeded com payer (sem event.user) ---
+// --- payment_succeeded with payer (no event.user) ---
 const paid = { type: 'invoice.payment_succeeded', version: '2.0.0', event: { invoice: { subscriptionId: 'sub_3', payer: { id: 'usr_2', firstName: 'Ana', email: 'ana@loja.com' } } } };
 const p = parseHublaEvent(paid);
 t('payment_succeeded → action add', p.action === 'add');
-t('payer usado quando nao ha event.user', p.buyer.email === 'ana@loja.com');
-t('subscriptionId da invoice vira hubla_subscription_id', p.buyer.hubla_subscription_id === 'sub_3');
+t('payer used when no event.user', p.buyer.email === 'ana@loja.com');
+t('invoice subscriptionId becomes hubla_subscription_id', p.buyer.hubla_subscription_id === 'sub_3');
 
-// --- evento ignorado ---
+// --- ignored event ---
 const ignored = parseHublaEvent({ type: 'subscription.renewal_enabled', event: { user: { email: 'x@y.com' } } });
-t('evento nao mapeado → action ignore', ignored.action === 'ignore');
+t('unmapped event → action ignore', ignored.action === 'ignore');
 
-// --- sem email → buyer null ---
-t('sem email → buyer null', parseHublaEvent({ type: 'customer.member_added', event: {} }).buyer === null);
+// --- no email → buyer null ---
+t('no email → buyer null', parseHublaEvent({ type: 'customer.member_added', event: {} }).buyer === null);
 done();
 ```
 
-- [ ] **Step 2: Rodar e ver falhar**
+- [ ] **Step 2: Run and see it fail**
 
 Run: `cd control-plane/control-service && node test/test-hubla-webhook.mjs`
 Expected: FAIL — `Cannot find module '../lib/hubla-webhook.mjs'`.
 
-- [ ] **Step 3: Criar `lib/hubla-webhook.mjs`**
+- [ ] **Step 3: Create `lib/hubla-webhook.mjs`**
 
 ```javascript
-// hubla-webhook.mjs — verificacao do x-hubla-token + parsing do envelope v2.
-// Contrato confirmado nas docs v2 (hubla.gitbook.io). Eventos enumerados abaixo.
+// hubla-webhook.mjs — x-hubla-token verification + v2 envelope parsing.
+// Contract confirmed in v2 docs (hubla.gitbook.io). Events enumerated below.
 import { timingSafeEqual } from 'node:crypto';
 
 export const ADD_EVENTS = new Set(['customer.member_added', 'invoice.payment_succeeded']);
@@ -554,34 +553,34 @@ export function parseHublaEvent(body) {
 }
 ```
 
-- [ ] **Step 4: Rodar e ver passar**
+- [ ] **Step 4: Run and see it pass**
 
 Run: `cd control-plane/control-service && node test/test-hubla-webhook.mjs`
-Expected: todos `✅ PASS`; `🎉 TODOS PASSARAM (hubla-webhook)`; exit 0.
+Expected: all `✅ PASS`; `🎉 ALL PASSED (hubla-webhook)`; exit 0.
 
 - [ ] **Step 5: Commit**
 
 ```bash
 git add control-plane/control-service/lib/hubla-webhook.mjs control-plane/control-service/test/test-hubla-webhook.mjs
-git commit -m "feat(control-service): verificacao x-hubla-token + parsing do webhook v2"
+git commit -m "feat(control-service): x-hubla-token verification + v2 webhook parsing"
 ```
 
 ---
 
-## Task 5: Máquina de fases (`provision-state.mjs`)
+## Task 5: Phase machine (`provision-state.mjs`)
 
 **Files:**
 - Create: `control-plane/control-service/lib/provision-state.mjs`
 - Test: `control-plane/control-service/test/test-provision-state.mjs`
 
 **Interfaces:**
-- Consumes: nada (puro).
+- Consumes: nothing (pure).
 - Produces:
   - `PHASES: string[]` = `['solicitacao','infra','dominio','setup','licenca','kit','pronto']`.
-  - `newState()` → `{ state: string, current_phase: string|null, phases: Array<{name,status,started_at,ended_at,error}> }` (todas as fases começam `pending`).
-  - `markPhase(state, name, status, error?)` → mesmo objeto mutado. `status ∈ 'pending'|'running'|'done'|'error'`. Em `error`, grava `state = 'error.<name>'`; senão usa o mapa de estados. Lança se `name` não é uma fase conhecida.
+  - `newState()` → `{ state: string, current_phase: string|null, phases: Array<{name,status,started_at,ended_at,error}> }` (all phases start as `pending`).
+  - `markPhase(state, name, status, error?)` → same object mutated. `status ∈ 'pending'|'running'|'done'|'error'`. On `error`, sets `state = 'error.<name>'`; otherwise uses the state map. Throws if `name` is not a known phase.
 
-- [ ] **Step 1: Escrever o teste que falha `test/test-provision-state.mjs`**
+- [ ] **Step 1: Write the failing test `test/test-provision-state.mjs`**
 
 ```javascript
 import { PHASES, newState, markPhase } from '../lib/provision-state.mjs';
@@ -589,43 +588,43 @@ import { makeRunner } from './harness.mjs';
 
 const { t, done } = makeRunner('provision-state');
 
-t('PHASES na ordem esperada', PHASES.join(',') === 'solicitacao,infra,dominio,setup,licenca,kit,pronto');
+t('PHASES in expected order', PHASES.join(',') === 'solicitacao,infra,dominio,setup,licenca,kit,pronto');
 
 const s = newState();
-t('todas as fases comecam pending', s.phases.every((p) => p.status === 'pending'));
-t('state inicial', s.state === 'requested');
-t('uma fase por PHASE', s.phases.length === PHASES.length);
+t('all phases start pending', s.phases.every((p) => p.status === 'pending'));
+t('initial state', s.state === 'requested');
+t('one phase per PHASE', s.phases.length === PHASES.length);
 
 markPhase(s, 'infra', 'running');
 const infra = s.phases.find((p) => p.name === 'infra');
-t('infra running tem started_at', typeof infra.started_at === 'string');
+t('infra running has started_at', typeof infra.started_at === 'string');
 t('current_phase = infra', s.current_phase === 'infra');
-t('state mapeado em running', s.state === 'infra.creating');
+t('state mapped on running', s.state === 'infra.creating');
 
 markPhase(s, 'infra', 'done');
-t('infra done tem ended_at', typeof infra.ended_at === 'string');
+t('infra done has ended_at', typeof infra.ended_at === 'string');
 
-markPhase(s, 'setup', 'error', 'owner-setup falhou');
+markPhase(s, 'setup', 'error', 'owner-setup failed');
 const setup = s.phases.find((p) => p.name === 'setup');
-t('setup error guarda mensagem', setup.error === 'owner-setup falhou');
-t('state vira error.setup', s.state === 'error.setup');
+t('setup error stores message', setup.error === 'owner-setup failed');
+t('state becomes error.setup', s.state === 'error.setup');
 
 let threw = false;
-try { markPhase(s, 'inexistente', 'running'); } catch { threw = true; }
-t('fase desconhecida lanca', threw === true);
+try { markPhase(s, 'unknown', 'running'); } catch { threw = true; }
+t('unknown phase throws', threw === true);
 done();
 ```
 
-- [ ] **Step 2: Rodar e ver falhar**
+- [ ] **Step 2: Run and see it fail**
 
 Run: `cd control-plane/control-service && node test/test-provision-state.mjs`
 Expected: FAIL — `Cannot find module '../lib/provision-state.mjs'`.
 
-- [ ] **Step 3: Criar `lib/provision-state.mjs`**
+- [ ] **Step 3: Create `lib/provision-state.mjs`**
 
 ```javascript
-// provision-state.mjs — maquina de fases do provisionamento (espelha o padrao do genio).
-// Persistida em provisions.phases (jsonb). NUNCA guardar token aqui.
+// provision-state.mjs — provisioning phase machine (mirrors genio pattern).
+// Persisted in provisions.phases (jsonb). NEVER store tokens here.
 export const PHASES = ['solicitacao', 'infra', 'dominio', 'setup', 'licenca', 'kit', 'pronto'];
 
 const STATE_BY_PHASE = {
@@ -648,45 +647,45 @@ export function newState() {
 
 export function markPhase(state, name, status, error = null) {
   const p = state.phases.find((x) => x.name === name);
-  if (!p) throw new Error(`fase desconhecida: ${name}`);
+  if (!p) throw new Error(`unknown phase: ${name}`);
   p.status = status;
   const now = new Date().toISOString();
   if (status === 'running') { p.started_at = now; p.error = null; state.current_phase = name; }
   if (status === 'done' || status === 'error') p.ended_at = now;
-  if (status === 'error') p.error = error ? String(error).slice(0, 500) : 'erro';
+  if (status === 'error') p.error = error ? String(error).slice(0, 500) : 'error';
   state.state = status === 'error' ? `error.${name}` : (STATE_BY_PHASE[name] || state.state);
   return state;
 }
 ```
 
-- [ ] **Step 4: Rodar e ver passar**
+- [ ] **Step 4: Run and see it pass**
 
 Run: `cd control-plane/control-service && node test/test-provision-state.mjs`
-Expected: todos `✅ PASS`; `🎉 TODOS PASSARAM (provision-state)`; exit 0.
+Expected: all `✅ PASS`; `🎉 ALL PASSED (provision-state)`; exit 0.
 
 - [ ] **Step 5: Commit**
 
 ```bash
 git add control-plane/control-service/lib/provision-state.mjs control-plane/control-service/test/test-provision-state.mjs
-git commit -m "feat(control-service): maquina de fases do provisionamento"
+git commit -m "feat(control-service): provisioning phase machine"
 ```
 
 ---
 
-## Task 6: Buyers — idempotência + upsert por evento
+## Task 6: Buyers — idempotency + upsert by event
 
 **Files:**
 - Create: `control-plane/control-service/lib/buyers.mjs`
 - Test: `control-plane/control-service/test/test-buyers.mjs`
 
 **Interfaces:**
-- Consumes: `pg.Pool`; `newProvisioningId` (de `identity.mjs`); `parseHublaEvent` (de `hubla-webhook.mjs`); `runMigrations` (de `db.mjs`).
+- Consumes: `pg.Pool`; `newProvisioningId` (from `identity.mjs`); `parseHublaEvent` (from `hubla-webhook.mjs`); `runMigrations` (from `db.mjs`).
 - Produces:
-  - `recordHublaEvent(pool, idempotencyKey, type)` → `Promise<boolean>` (true = novo/processar; false = duplicado). Se `idempotencyKey` for vazio, retorna `true` (sem dedupe).
-  - `upsertBuyerFromEvent(pool, parsed)` → `Promise<object|null>` — linha de `buyers` ou `null` (action `ignore` / sem buyer). `add` → status `whitelisted` (cria com novo `provisioning_id` se não existe; preserva o id existente em conflito). `remove` → status `canceled` (ou `null` se email desconhecido).
+  - `recordHublaEvent(pool, idempotencyKey, type)` → `Promise<boolean>` (true = new/process; false = duplicate). If `idempotencyKey` is empty, returns `true` (no dedup).
+  - `upsertBuyerFromEvent(pool, parsed)` → `Promise<object|null>` — `buyers` row or `null` (`ignore` action / no buyer). `add` → status `whitelisted` (creates with new `provisioning_id` if not exists; preserves existing id on conflict). `remove` → status `canceled` (or `null` if email unknown).
   - `getBuyerByEmail(pool, email)` → `Promise<object|null>`.
 
-- [ ] **Step 1: Escrever o teste que falha `test/test-buyers.mjs`**
+- [ ] **Step 1: Write the failing test `test/test-buyers.mjs`**
 
 ```javascript
 import pg from 'pg';
@@ -697,70 +696,70 @@ import { makeRunner } from './harness.mjs';
 
 const { t, done, skip } = makeRunner('buyers');
 const url = process.env.TEST_DATABASE_URL;
-if (!url) skip('defina TEST_DATABASE_URL para rodar os testes de banco');
+if (!url) skip('set TEST_DATABASE_URL to run DB tests');
 
 const pool = new pg.Pool({ connectionString: url });
 try {
   await runMigrations(pool);
   await pool.query('TRUNCATE buyers, hubla_events CASCADE');
 
-  // idempotencia
-  t('1o evento e novo', (await recordHublaEvent(pool, 'idem-1', 'customer.member_added')) === true);
-  t('mesmo idempotency-key e duplicado', (await recordHublaEvent(pool, 'idem-1', 'customer.member_added')) === false);
-  t('sem key → processa (true)', (await recordHublaEvent(pool, '', 'x')) === true);
+  // idempotency
+  t('1st event is new', (await recordHublaEvent(pool, 'idem-1', 'customer.member_added')) === true);
+  t('same idempotency-key is duplicate', (await recordHublaEvent(pool, 'idem-1', 'customer.member_added')) === false);
+  t('no key → process (true)', (await recordHublaEvent(pool, '', 'x')) === true);
 
-  // add cria buyer whitelisted com provisioning_id
+  // add creates whitelisted buyer with provisioning_id
   const added = parseHublaEvent({
     type: 'customer.member_added', version: '2.0.0',
     event: { subscription: { id: 'sub_1', status: 'active' }, user: { firstName: 'Ana', email: 'ANA@Loja.com', id: 'u1' } },
   });
   const b1 = await upsertBuyerFromEvent(pool, added);
-  t('add cria buyer', b1 && b1.email === 'ana@loja.com');
+  t('add creates buyer', b1 && b1.email === 'ana@loja.com');
   t('add → status whitelisted', b1.status === 'whitelisted');
-  t('add gera provisioning_id', typeof b1.provisioning_id === 'string' && b1.provisioning_id.length === 26);
-  t('plano default', b1.plano === 'default');
+  t('add generates provisioning_id', typeof b1.provisioning_id === 'string' && b1.provisioning_id.length === 26);
+  t('default plan', b1.plano === 'default');
 
-  // re-add (conflito) preserva provisioning_id
+  // re-add (conflict) preserves provisioning_id
   const b1b = await upsertBuyerFromEvent(pool, added);
-  t('re-add preserva provisioning_id', b1b.provisioning_id === b1.provisioning_id);
+  t('re-add preserves provisioning_id', b1b.provisioning_id === b1.provisioning_id);
 
   // remove → canceled
   const removed = parseHublaEvent({ type: 'customer.member_removed', event: { user: { email: 'ana@loja.com' } } });
   const b2 = await upsertBuyerFromEvent(pool, removed);
   t('remove → status canceled', b2.status === 'canceled');
-  t('remove preserva provisioning_id', b2.provisioning_id === b1.provisioning_id);
+  t('remove preserves provisioning_id', b2.provisioning_id === b1.provisioning_id);
 
-  // remove de email desconhecido → null
-  const unknown = parseHublaEvent({ type: 'customer.member_removed', event: { user: { email: 'naoexiste@x.com' } } });
-  t('remove de desconhecido → null', (await upsertBuyerFromEvent(pool, unknown)) === null);
+  // remove of unknown email → null
+  const unknown = parseHublaEvent({ type: 'customer.member_removed', event: { user: { email: 'doesnotexist@x.com' } } });
+  t('remove of unknown → null', (await upsertBuyerFromEvent(pool, unknown)) === null);
 
   // ignore → null
   t('action ignore → null', (await upsertBuyerFromEvent(pool, parseHublaEvent({ type: 'subscription.renewal_enabled', event: { user: { email: 'ana@loja.com' } } }))) === null);
 
   // getByEmail
-  t('getBuyerByEmail acha', (await getBuyerByEmail(pool, 'ana@loja.com')).email === 'ana@loja.com');
-  t('getBuyerByEmail normaliza', (await getBuyerByEmail(pool, '  ANA@LOJA.COM ')) !== null);
-  t('getBuyerByEmail inexistente → null', (await getBuyerByEmail(pool, 'nope@x.com')) === null);
+  t('getBuyerByEmail finds', (await getBuyerByEmail(pool, 'ana@loja.com')).email === 'ana@loja.com');
+  t('getBuyerByEmail normalizes', (await getBuyerByEmail(pool, '  ANA@LOJA.COM ')) !== null);
+  t('getBuyerByEmail not found → null', (await getBuyerByEmail(pool, 'nope@x.com')) === null);
 } finally {
   await pool.end();
 }
 done();
 ```
 
-- [ ] **Step 2: Rodar e ver falhar**
+- [ ] **Step 2: Run and see it fail**
 
 Run: `cd control-plane/control-service && node test/test-buyers.mjs`
-Expected (com `TEST_DATABASE_URL`): FAIL — `Cannot find module '../lib/buyers.mjs'`.
+Expected (with `TEST_DATABASE_URL`): FAIL — `Cannot find module '../lib/buyers.mjs'`.
 
-- [ ] **Step 3: Criar `lib/buyers.mjs`**
+- [ ] **Step 3: Create `lib/buyers.mjs`**
 
 ```javascript
-// buyers.mjs — fonte de verdade dos compradores, alimentada SO por webhook hub.la.
+// buyers.mjs — source of truth for buyers, fed ONLY by hub.la webhook.
 import { newProvisioningId } from './identity.mjs';
 
 const norm = (s) => String(s ?? '').trim().toLowerCase();
 
-// true = evento novo (processar); false = duplicado. Sem key → processa.
+// true = new event (process); false = duplicate. No key → process.
 export async function recordHublaEvent(pool, idempotencyKey, type) {
   if (!idempotencyKey) return true;
   const r = await pool.query(
@@ -804,21 +803,21 @@ export async function getBuyerByEmail(pool, email) {
 }
 ```
 
-- [ ] **Step 4: Rodar e ver passar**
+- [ ] **Step 4: Run and see it pass**
 
 Run: `cd control-plane/control-service && node test/test-buyers.mjs`
-Expected: todos `✅ PASS`; `🎉 TODOS PASSARAM (buyers)`; exit 0.
+Expected: all `✅ PASS`; `🎉 ALL PASSED (buyers)`; exit 0.
 
 - [ ] **Step 5: Commit**
 
 ```bash
 git add control-plane/control-service/lib/buyers.mjs control-plane/control-service/test/test-buyers.mjs
-git commit -m "feat(control-service): ingestao hub.la → buyers (idempotencia + upsert por evento)"
+git commit -m "feat(control-service): hub.la ingestion → buyers (idempotency + event-driven upsert)"
 ```
 
 ---
 
-## Task 7: Solicitações + Limites por plano
+## Task 7: Requests + Plan limits
 
 **Files:**
 - Create: `control-plane/control-service/lib/provision-requests.mjs`
@@ -828,12 +827,12 @@ git commit -m "feat(control-service): ingestao hub.la → buyers (idempotencia +
 **Interfaces:**
 - Consumes: `pg.Pool`; `runMigrations`, `upsertBuyerFromEvent`, `parseHublaEvent`.
 - Produces:
-  - `recordRequest(pool, { request_ip, email, project_name, user_agent, gate_result })` → `Promise<number>` (id da linha).
-  - `PLAN_LIMITS: Record<string, number|null>` = `{ default: null }` (null = ilimitado).
-  - `monthlyProvisionCount(pool, buyerId, now?)` → `Promise<number>` (provisões do mês corrente de `now`).
+  - `recordRequest(pool, { request_ip, email, project_name, user_agent, gate_result })` → `Promise<number>` (row id).
+  - `PLAN_LIMITS: Record<string, number|null>` = `{ default: null }` (null = unlimited).
+  - `monthlyProvisionCount(pool, buyerId, now?)` → `Promise<number>` (provisions in the current month of `now`).
   - `checkProvisionLimit(pool, buyer, now?)` → `Promise<{ allowed: boolean, reason: string, count: number|null, limit: number|null }>`.
 
-- [ ] **Step 1: Escrever o teste que falha `test/test-limits.mjs`**
+- [ ] **Step 1: Write the failing test `test/test-limits.mjs`**
 
 ```javascript
 import pg from 'pg';
@@ -846,53 +845,53 @@ import { makeRunner } from './harness.mjs';
 
 const { t, done, skip } = makeRunner('limits');
 const url = process.env.TEST_DATABASE_URL;
-if (!url) skip('defina TEST_DATABASE_URL para rodar os testes de banco');
+if (!url) skip('set TEST_DATABASE_URL to run DB tests');
 
 const pool = new pg.Pool({ connectionString: url });
 try {
   await runMigrations(pool);
   await pool.query('TRUNCATE buyers, provisions, provision_requests, hubla_events CASCADE');
 
-  // recordRequest grava e devolve id
+  // recordRequest writes and returns id
   const id = await recordRequest(pool, { request_ip: '1.2.3.4', email: 'a@b.com', project_name: 'Loja X', user_agent: 'jest', gate_result: 'authorized' });
-  t('recordRequest devolve id numerico', Number.isInteger(id) && id > 0);
+  t('recordRequest returns numeric id', Number.isInteger(id) && id > 0);
   const row = (await pool.query('SELECT * FROM provision_requests WHERE id=$1', [id])).rows[0];
-  t('request_ip gravado', row.request_ip === '1.2.3.4');
-  t('gate_result gravado', row.gate_result === 'authorized');
+  t('request_ip written', row.request_ip === '1.2.3.4');
+  t('gate_result written', row.gate_result === 'authorized');
 
-  // buyer + limites
+  // buyer + limits
   const buyer = await upsertBuyerFromEvent(pool, parseHublaEvent({ type: 'customer.member_added', event: { user: { email: 'lim@x.com' } } }));
-  t('PLAN_LIMITS.default e ilimitado (null)', PLAN_LIMITS.default === null);
+  t('PLAN_LIMITS.default is unlimited (null)', PLAN_LIMITS.default === null);
 
   const chk0 = await checkProvisionLimit(pool, buyer);
-  t('plano default → allowed (ilimitado)', chk0.allowed === true && chk0.reason === 'ilimitado');
+  t('default plan → allowed (unlimited)', chk0.allowed === true && chk0.reason === 'ilimitado');
 
-  t('contagem inicial = 0', (await monthlyProvisionCount(pool, buyer.provisioning_id)) === 0);
+  t('initial count = 0', (await monthlyProvisionCount(pool, buyer.provisioning_id)) === 0);
   await pool.query("INSERT INTO provisions(id, buyer_id, phases, state) VALUES('p1',$1,'[]'::jsonb,'ready')", [buyer.provisioning_id]);
-  t('contagem apos 1 provisao = 1', (await monthlyProvisionCount(pool, buyer.provisioning_id)) === 1);
+  t('count after 1 provision = 1', (await monthlyProvisionCount(pool, buyer.provisioning_id)) === 1);
 
-  // plano com limite finito
+  // plan with finite limit
   await pool.query("UPDATE buyers SET plano='lite' WHERE provisioning_id=$1", [buyer.provisioning_id]);
-  PLAN_LIMITS.lite = 1; // simula um plano limitado
+  PLAN_LIMITS.lite = 1; // simulates a limited plan
   const buyerLite = (await pool.query('SELECT * FROM buyers WHERE provisioning_id=$1', [buyer.provisioning_id])).rows[0];
   const chk1 = await checkProvisionLimit(pool, buyerLite);
-  t('plano lite no limite → bloqueado', chk1.allowed === false && chk1.reason === 'limite_excedido');
-  t('chk reporta count e limit', chk1.count === 1 && chk1.limit === 1);
+  t('lite plan at limit → blocked', chk1.allowed === false && chk1.reason === 'limite_excedido');
+  t('chk reports count and limit', chk1.count === 1 && chk1.limit === 1);
 } finally {
   await pool.end();
 }
 done();
 ```
 
-- [ ] **Step 2: Rodar e ver falhar**
+- [ ] **Step 2: Run and see it fail**
 
 Run: `cd control-plane/control-service && node test/test-limits.mjs`
-Expected (com `TEST_DATABASE_URL`): FAIL — `Cannot find module '../lib/provision-requests.mjs'`.
+Expected (with `TEST_DATABASE_URL`): FAIL — `Cannot find module '../lib/provision-requests.mjs'`.
 
-- [ ] **Step 3: Criar `lib/provision-requests.mjs`**
+- [ ] **Step 3: Create `lib/provision-requests.mjs`**
 
 ```javascript
-// provision-requests.mjs — registra TODA tentativa de provisao (com IP), mesmo gate negado.
+// provision-requests.mjs — records EVERY provision attempt (with IP), even gate-denied ones.
 export async function recordRequest(pool, { request_ip, email, project_name, user_agent, gate_result }) {
   const r = await pool.query(
     `INSERT INTO provision_requests (request_ip, email, project_name, user_agent, gate_result)
@@ -903,10 +902,10 @@ export async function recordRequest(pool, { request_ip, email, project_name, use
 }
 ```
 
-- [ ] **Step 4: Criar `lib/limits.mjs`**
+- [ ] **Step 4: Create `lib/limits.mjs`**
 
 ```javascript
-// limits.mjs — limite de provisionamento de kit por mes, por plano. null = ilimitado (default de todos).
+// limits.mjs — kit provisioning limit per month, per plan. null = unlimited (default for all).
 export const PLAN_LIMITS = { default: null };
 
 export async function monthlyProvisionCount(pool, buyerId, now = new Date()) {
@@ -930,52 +929,52 @@ export async function checkProvisionLimit(pool, buyer, now = new Date()) {
 }
 ```
 
-- [ ] **Step 5: Rodar e ver passar**
+- [ ] **Step 5: Run and see it pass**
 
 Run: `cd control-plane/control-service && node test/test-limits.mjs`
-Expected: todos `✅ PASS`; `🎉 TODOS PASSARAM (limits)`; exit 0.
+Expected: all `✅ PASS`; `🎉 ALL PASSED (limits)`; exit 0.
 
-- [ ] **Step 6: Rodar a suíte inteira**
+- [ ] **Step 6: Run the full suite**
 
 Run: `cd control-plane/control-service && npm test`
-Expected: todas as suítes passam (integração faz SKIP se `TEST_DATABASE_URL` ausente — para validar de verdade, setar um Postgres de teste).
+Expected: all suites pass (integration does SKIP if `TEST_DATABASE_URL` is absent — set a test Postgres to validate properly).
 
 - [ ] **Step 7: Commit**
 
 ```bash
 git add control-plane/control-service/lib/provision-requests.mjs control-plane/control-service/lib/limits.mjs control-plane/control-service/test/test-limits.mjs
-git commit -m "feat(control-service): registro de solicitacoes (IP) + limite mensal por plano"
+git commit -m "feat(control-service): request logging (with IP) + monthly limit per plan"
 ```
 
 ---
 
-## Self-Review (preenchido)
+## Self-Review (filled)
 
-**1. Cobertura do spec (Plano 1 = Fase 0 + ingestão da Fase 1):**
+**1. Spec coverage (Plan 1 = Phase 0 + Phase 1 ingestion):**
 
-| Requisito do spec | Task |
+| Spec requirement | Task |
 |---|---|
-| Postgres: `buyers`, `provision_requests`, `provisions` (phases jsonb), `updates_registry`, idempotência (`hubla_events`) | Task 2 |
-| `provisioning_id` (ULID) + `update_token` HKDF (banco não guarda segredo reversível) | Task 3 |
-| Webhook hub.la `x-hubla-token` + parsing v2 + `member_added/removed` + dedupe `x-hubla-idempotency` | Tasks 4, 6 |
-| Máquina de fases `['solicitacao','infra','dominio','setup','licenca','kit','pronto']` | Task 5 |
-| Ingestão event-driven → buyers como fonte de verdade | Task 6 |
-| Registro de IP/solicitação antes do provision | Task 7 |
-| Limite mensal por plano (default ilimitado) | Task 7 |
+| Postgres: `buyers`, `provision_requests`, `provisions` (phases jsonb), `updates_registry`, idempotency (`hubla_events`) | Task 2 |
+| `provisioning_id` (ULID) + `update_token` HKDF (DB does not store reversible secret) | Task 3 |
+| hub.la webhook `x-hubla-token` + v2 parsing + `member_added/removed` + `x-hubla-idempotency` dedup | Tasks 4, 6 |
+| Phase machine `['solicitacao','infra','dominio','setup','licenca','kit','pronto']` | Task 5 |
+| Event-driven ingestion → buyers as source of truth | Task 6 |
+| IP/request logging before provision | Task 7 |
+| Monthly limit per plan (default unlimited) | Task 7 |
 
-**Fora deste plano (planos seguintes, explícito):** engine de provisão faseada (`provision-runner` + `onPhase` em `railway-provision.mjs` + identity baking no `kit-builder`); rotas Next.js (`/webhook/hubla`, `/solicitar`, `/provision`, `/status`, `/atualizar`, `/download`); painel Next.js (form→stepper→download); governança do kit (`preferencias.json`, `/credenciais`, `/promover`, `/integrar-api`, `/atualizar-equipe`); distribuição mensal (`updates_registry` + manifesto).
+**Out of scope for this plan (subsequent plans, explicit):** phased provision engine (`provision-runner` + `onPhase` in `railway-provision.mjs` + identity baking in `kit-builder`); Next.js routes (`/webhook/hubla`, `/solicitar`, `/provision`, `/status`, `/atualizar`, `/download`); Next.js panel (form→stepper→download); kit governance (`preferencias.json`, `/credenciais`, `/promover`, `/integrar-api`, `/atualizar-equipe`); monthly distribution (`updates_registry` + manifest).
 
-**2. Placeholder scan:** sem TBD/TODO/"add error handling". Todo passo tem código completo.
+**2. Placeholder scan:** no TBD/TODO/"add error handling". Every step has complete code.
 
-**3. Consistência de tipos:** `pool` 1º arg em todas as funções de DB; `parseHublaEvent` retorna `{type,version,action,buyer}` consumido igual em Tasks 6/7; `newProvisioningId`/`deriveUpdateToken` nomes idênticos em Task 3 e consumidores; `PHASES`/`markPhase` consistentes; `buyer.provisioning_id`/`buyer.plano`/`buyer.email` usados de forma consistente.
+**3. Type consistency:** `pool` as 1st arg in all DB functions; `parseHublaEvent` returns `{type,version,action,buyer}` consumed identically in Tasks 6/7; `newProvisioningId`/`deriveUpdateToken` identical names in Task 3 and consumers; `PHASES`/`markPhase` consistent; `buyer.provisioning_id`/`buyer.plano`/`buyer.email` used consistently.
 
 ---
 
-## Próximos planos (ordem)
+## Next plans (in order)
 
-1. **Plano 2 — Engine de provisão faseada:** `onPhase` aditivo em `railway-provision.mjs` + identity baking em `kit-builder.mjs` + `provision-runner.mjs` (orquestra fases → persiste em `provisions`).
-2. **Plano 3 — App Next.js + rotas:** scaffold Next.js no `control-service`, route handlers consumindo as libs (`/api/webhook/hubla`, `/api/solicitar`, `/api/provision`, `/api/status/:id`, `/api/download/:token`), deploy Railway em `<SEU-DOMINIO>`.
-3. **Plano 4 — Painel:** UI Next.js (form → stepper faseado → download `equipe_invisivel_{slug}.zip`), visual do mockup.
-4. **Plano 5 — Governança do kit (Fase 2):** `preferencias.json` + gate duplo + `/configurar` · `credenciais/` · `/promover` · `/integrar-api` · portar `/n8n-backup|health|failures`.
-5. **Plano 6 — Update mensal (Fase 3):** `/api/atualizar` + `updates_registry` + `/atualizar-equipe`.
-6. **Plano 7 — Limites (Fase 4):** enforcement nas rotas + planos finitos.
+1. **Plan 2 — Phased provision engine:** additive `onPhase` in `railway-provision.mjs` + identity baking in `kit-builder.mjs` + `provision-runner.mjs` (orchestrates phases → persists in `provisions`).
+2. **Plan 3 — Next.js app + routes:** Next.js scaffold in `control-service`, route handlers consuming the libs (`/api/webhook/hubla`, `/api/solicitar`, `/api/provision`, `/api/status/:id`, `/api/download/:token`), Railway deploy at `<YOUR-DOMAIN>`.
+3. **Plan 4 — Panel:** Next.js UI (form → phased stepper → download `equipe_invisivel_{slug}.zip`), mockup visual.
+4. **Plan 5 — Kit governance (Phase 2):** `preferencias.json` + dual gate + `/configurar` · `credenciais/` · `/promover` · `/integrar-api` · port `/n8n-backup|health|failures`.
+5. **Plan 6 — Monthly update (Phase 3):** `/api/atualizar` + `updates_registry` + `/atualizar-equipe`.
+6. **Plan 7 — Limits (Phase 4):** enforcement in routes + finite plans.

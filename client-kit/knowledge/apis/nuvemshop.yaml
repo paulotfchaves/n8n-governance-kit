@@ -1,4 +1,4 @@
-# SANITIZED 2026-06-16: tenant data -> placeholders; contexto tecnico preservado
+# SANITIZED 2026-06-16: tenant data -> placeholders; technical context preserved verbatim
 # Nuvemshop / Tiendanube API — learnings
 # Validated against store {{NUVEMSHOP_STORE_ID}} ({{CLIENT}})
 
@@ -225,7 +225,7 @@ learnings:
       So a WhatsApp assistant should NOT build a payment-methods tool on these endpoints.
     workaround: |
       Capture payment methods at onboarding into your own config (e.g. app_config
-      store.payment_methods = "Pix, boleto e cartão em até 12x") and have the agent answer
+      store.payment_methods = "Pix, bank slip, and card in up to 12 installments") and have the agent answer
       from that string (inject into the system prompt). No API tool needed. Order-level
       payment facts (paid? method? installments?) DO come from the Order (read_orders):
       payment_status, gateway, payment_details, paid_at.
@@ -243,7 +243,7 @@ learnings:
       When creating an order via POST /orders (write_orders), put contact info in a
       nested `customer: {name, email, phone}` object. Top-level contact_name /
       contact_lastname / contact_email / contact_phone in the request body are SILENTLY
-      IGNORED (the created order shows "Não informado" for contact and contact_phone=null).
+      IGNORED (the created order shows "Não informado" (Not provided) for contact and contact_phone=null).
       The GET /orders then returns contact_phone/contact_email populated from the customer
       object. (POST /draft_orders differs: it expects contact_name + contact_lastname at
       the body root.) Created orders land in status "open" and appear in GET /orders.

@@ -27,7 +27,7 @@ jobs:
       TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/equipe_test
 
     steps:
-      - name: Checkout (histórico completo — necessário para o gate de segredo)
+      - name: Checkout (full history — required by the secret gate)
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
@@ -37,22 +37,22 @@ jobs:
         with:
           node-version: '20'
 
-      - name: Instalar dependências (control-service)
+      - name: Install dependencies (control-service)
         working-directory: control-plane/control-service
         run: npm install
 
-      - name: Migrar banco de teste
+      - name: Migrate test database
         working-directory: control-plane/control-service
         run: npm run migrate
         env:
           DATABASE_URL: ${{ env.TEST_DATABASE_URL }}
 
-      - name: Rodar suíte de testes (FORBID_DB_SKIPS — banco obrigatório no CI)
+      - name: Run test suite (FORBID_DB_SKIPS — database required in CI)
         run: FORBID_DB_SKIPS=1 npm test
 
-      - name: Prova de atomicidade (proof:claim)
+      - name: Atomicity proof (proof:claim)
         working-directory: control-plane/control-service
         run: npm run proof:claim
 
-      - name: Gate de segredo (arquivos + marcas + histórico)
+      - name: Secret gate (files + brands + history)
         run: bash scripts/secret-gate.sh

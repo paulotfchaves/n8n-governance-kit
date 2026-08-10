@@ -1,4 +1,4 @@
--- 002_n8n_owner_creds.sql — credenciais do owner n8n (login da UI) p/ exibir na tela final.
--- O leigo precisa logar no n8n caso queira; recomendamos trocar a senha depois.
+-- 002_n8n_owner_creds.sql — n8n owner credentials (UI login) to display on the final screen.
+-- The end user needs to log into n8n if they wish; we recommend changing the password afterwards.
 ALTER TABLE provisions ADD COLUMN IF NOT EXISTS n8n_owner_email    TEXT;
 ALTER TABLE provisions ADD COLUMN IF NOT EXISTS n8n_owner_password TEXT;

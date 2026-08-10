@@ -1,28 +1,28 @@
 ---
-description: Pede as chaves/tokens de uma integração via .txt, você preenche, e a Nova cria a credencial no n8n.
-argument-hint: "[serviço, ex: zapi | openai | nuvemshop]"
+description: Requests an integration's keys/tokens via a .txt file you fill in, then Nova creates the credential in n8n.
+argument-hint: "[service, e.g.: zapi | openai | nuvemshop]"
 ---
 
-# 🔑 /credenciais — intake seguro de chaves
+# 🔑 /credenciais — secure key intake
 
-Para integrar um serviço (Z-API, OpenAI, etc.) o n8n precisa das chaves dele. Você **nunca** cola chave no chat — você preenche um arquivo `.txt` local, e a Nova cria a credencial no n8n por você.
+To integrate a service (Z-API, OpenAI, etc.) n8n needs its keys. You **never** paste a key in the chat — you fill in a local `.txt` file, and Nova creates the credential in n8n for you.
 
-## Fluxo (a Nova segue isto)
+## Flow (Nova follows this)
 
-1. **Gerar o template.** Para o serviço pedido (`$ARGUMENTS`), descubra os campos da credencial via `mcp__n8n-api__n8n_get_credential_schema` e grave `credenciais/<serviço>.txt` com:
-   - uma linha `CAMPO: ` por campo (vazia, pro usuário preencher);
-   - um bloco `# Como obter:` com o passo-a-passo **no nível de linguagem do `preferencias.json`**.
+1. **Generate the template.** For the requested service (`$ARGUMENTS`), discover the credential fields via `mcp__n8n-api__n8n_get_credential_schema` and write `credenciais/<service>.txt` with:
+   - one `FIELD: ` line per field (blank, for the user to fill in);
+   - a `# How to obtain:` block with step-by-step instructions **at the language level from `preferencias.json`**.
    ```
-   # Credencial: <serviço>  — preencha à direita de cada CAMPO e me avise "pronto".
+   # Credential: <service>  — fill in the value to the right of each FIELD and tell me "ready".
    API_KEY:
    BASE_URL:
-   # Como obter: ...
+   # How to obtain: ...
    ```
-2. **Pedir o preenchimento.** Diga: *"Abra `credenciais/<serviço>.txt`, cole os valores depois dos `:` e me diga **pronto**."* Aguarde.
-3. **Ler + criar.** Quando a pessoa disser pronto, leia o `.txt`, monte os dados conforme o schema e crie via `mcp__n8n-api__n8n_create_credential` (gate `ask` — mostre o que vai criar). 
-4. **Zerar o segredo.** Apague os **valores** do `.txt` (deixe os rótulos) ou mova pra `credenciais/_done/<serviço>.txt`. Confirme: *"Credencial `<serviço>` criada no n8n; apaguei o valor do arquivo."*
+2. **Ask for the fill-in.** Say: *"Open `credenciais/<service>.txt`, paste the values after the `:` and tell me **ready**."* Wait.
+3. **Read + create.** When the user says ready, read the `.txt`, build the data according to the schema, and create via `mcp__n8n-api__n8n_create_credential` (gate `ask` — show what will be created).
+4. **Clear the secret.** Erase the **values** from the `.txt` (keep the labels) or move it to `credenciais/_done/<service>.txt`. Confirm: *"Credential `<service>` created in n8n; I erased the value from the file."*
 
-## Regras
-- `credenciais/` é **gitignored** — nunca commita, nunca sai da máquina do usuário.
-- Nunca peça pra colar a chave no chat. Nunca logue o valor.
-- Se faltar um campo, peça só o que falta (não recomece do zero).
+## Rules
+- `credenciais/` is **gitignored** — never commit, never leaves the user's machine.
+- Never ask the user to paste the key in the chat. Never log the value.
+- If a field is missing, ask only for the missing field (do not start over).

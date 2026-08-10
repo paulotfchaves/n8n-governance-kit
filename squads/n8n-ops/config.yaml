@@ -1,12 +1,12 @@
-# SANITIZED 2026-06-16: tenant data -> placeholders; contexto tecnico preservado
+# SANITIZED 2026-06-16: tenant data -> placeholders; technical context preserved
 # n8n-ops Squad Configuration
 # Governance agent for n8n self-hosted operations
 
 name: n8n-ops
 version: "1.0.0"
-description: "Único agente autorizado a executar, ativar e modificar workflows no n8n self-hosted. Máxima governança: gates de aprovação, audit trail, backup/restore automático."
+description: "The only agent authorized to run, activate, and modify workflows on self-hosted n8n. Maximum governance: approval gates, audit trail, automatic backup/restore."
 entry_agent: n8n-ops
-author: "AIOS DevOps"
+author: "Paulo Chaves"
 created_at: "2026-05-18"
 tested: true
 
@@ -14,8 +14,8 @@ pack:
   name: n8n-ops
   title: "n8n Operations Guardian"
   version: "1.0.0"
-  author: "AIOS DevOps"
-  description: "Governance agent para instância n8n self-hosted. Controla execução, ativação, auditoria e rollback com máxima governança."
+  author: "Paulo Chaves"
+  description: "Governance agent for a self-hosted n8n instance. Controls execution, activation, auditing, and rollback with maximum governance."
   icon: "🔒"
   slash_prefix: "n8n-ops"
 

@@ -1,22 +1,22 @@
 ---
-description: Integra qualquer API nova com segurança — pesquisa a doc, cria workflow de teste por rota, testa com pinned data.
-argument-hint: "[serviço/API e o que você quer fazer]"
+description: Integrates any new API safely — researches the docs, creates a per-route test workflow, tests with pinned data.
+argument-hint: "[service/API and what you want to do]"
 ---
 
-# 🔌 /integrar-api — conectar uma API nova (sem abrir o n8n)
+# 🔌 /integrar-api — connect a new API (without opening n8n)
 
-Framework pra ligar a operação a **qualquer** API, testando cada rota isolada antes de produção.
+Framework for connecting the operation to **any** API, testing each route in isolation before production.
 
-## Fluxo (a Nova segue isto)
+## Flow (Nova follows this)
 
-1. **Pesquisar a doc.** Use a skill **`tech-search`** pra achar a doc oficial da API: autenticação, base URL, e as **rotas** que a operação vai usar (ex: criar pedido, consultar status).
-2. **Mapear as rotas.** Liste as rotas necessárias + método + campos de entrada/saída. Confirme com o usuário o que ele quer fazer.
-3. **Credenciais.** Rode **`/credenciais <serviço>`** pra receber as chaves e criar a credencial no n8n.
-4. **Workflow de teste por rota.** Para cada rota, crie um workflow **inativo** `[Teste] <serviço> <rota>` (gate `ask`) com um HTTP Request node configurado. Nada toca produção.
-5. **Pinned data + E2E real.** Pine um payload de exemplo (`prepare_test_pin_data`), rode (`test_workflow`), e confirme com **uma chamada real** à API (validação só conta E2E real — SDK/pin dão falso positivo). Trate timeout e resposta vazia.
-6. **Backup + relatório.** Faça backup dos workflows de teste e entregue um resumo: rotas validadas, o que cada uma faz, e o que falta pra entrar em produção (aí é `/promover`).
+1. **Research the docs.** Use the **`tech-search`** skill to find the API's official documentation: authentication, base URL, and the **routes** the operation will use (e.g. create order, check status).
+2. **Map the routes.** List the required routes + method + input/output fields. Confirm with the user what they want to do.
+3. **Credentials.** Run **`/credenciais <service>`** to receive the keys and create the credential in n8n.
+4. **Per-route test workflow.** For each route, create an **inactive** workflow `[Test] <service> <route>` (gate `ask`) with a configured HTTP Request node. Nothing touches production.
+5. **Pinned data + real E2E.** Pin an example payload (`prepare_test_pin_data`), run it (`test_workflow`), and confirm with **a real API call** (validation only counts as real E2E — SDK/pin give false positives). Handle timeout and empty response.
+6. **Backup + report.** Back up the test workflows and deliver a summary: validated routes, what each does, and what is still needed to go to production (that is `/promover`).
 
-## Regras
-- Consulte `knowledge/apis/` antes — pode já existir mapa da API (Z-API, Nuvemshop, Correios, OpenAI).
-- Use as skills n8n (`n8n-mcp-tools-expert`, `n8n-node-configuration`, `n8n-workflow-patterns`).
-- Nunca ative em produção daqui — promoção é só via `/promover`.
+## Rules
+- Check `knowledge/apis/` first — an API map may already exist (Z-API, Nuvemshop, Correios, OpenAI).
+- Use the n8n skills (`n8n-mcp-tools-expert`, `n8n-node-configuration`, `n8n-workflow-patterns`).
+- Never activate in production from here — promotion is only via `/promover`.

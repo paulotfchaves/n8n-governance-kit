@@ -1,7 +1,8 @@
-// provision-requests.mjs — registra TODA tentativa de provisao, mesmo gate negado.
-// request_ip NÃO é mais gravado: sem gate nem limite por IP (Task 5), ele não serve a nenhum dos dois
-// propósitos declarados da coleta (ver README/Task 10). A coluna fica no schema por compatibilidade; o
-// INSERT grava NULL fixo, mesmo que o chamador passe um IP. Vale para modo grátis E pago.
+// provision-requests.mjs — records EVERY provision attempt, even when the gate denies it.
+// request_ip is NO LONGER stored: without an IP-based gate or IP-based limit (Task 5), it serves
+// neither of the two declared purposes of collection (see README/Task 10). The column remains in
+// the schema for compatibility; the INSERT stores NULL unconditionally, even if the caller passes
+// an IP. Applies to both free mode and paid mode.
 export async function recordRequest(pool, { email, project_name, user_agent, gate_result }) {
   const r = await pool.query(
     `INSERT INTO provision_requests (request_ip, email, project_name, user_agent, gate_result)

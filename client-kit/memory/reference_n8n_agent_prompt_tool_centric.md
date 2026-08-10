@@ -18,12 +18,12 @@ The fix is **tool-name-centric MANDATORY/NEVER rules**:
 
 ```
 **MANDATORY:**
-1. SEMPRE chame `nuvemshop_search_products` ANTES de fazer qualquer pergunta de qualificação quando o cliente mencionar produto, modelo, cor, tamanho...
-2. SEMPRE chame `faq_lookup` ANTES de responder qualquer pergunta sobre horário, endereço, formas de pagamento...
+1. ALWAYS call `nuvemshop_search_products` BEFORE asking any qualifying question when the customer mentions product, model, color, size...
+2. ALWAYS call `faq_lookup` BEFORE answering any question about store hours, address, payment methods...
 ...
 **NEVER:**
-1. NUNCA invente fato sobre produto, preço, estoque...
-2. NUNCA peça informação que pode ser inferida ou buscada com tool antes de tentar a tool. Pedido de "manda 3 opções de kimono branco" → chame `nuvemshop_search_products(query="kimono branco")` IMEDIATAMENTE.
+1. NEVER invent facts about product, price, stock...
+2. NEVER ask for information that can be inferred or fetched with a tool before trying the tool. Request for "send 3 options of white kimono" → call `nuvemshop_search_products(query="kimono branco")` IMMEDIATELY.
 ...
 ```
 
@@ -32,14 +32,14 @@ The fix is **tool-name-centric MANDATORY/NEVER rules**:
 - **Cite the tool by its exact technical identifier** (`nuvemshop_search_products`, not "search tool" or "the search").
 - **MANDATORY/NEVER**, no soft modal verbs ("you should", "you could").
 - **Concrete trigger phrases** in the rule: "quando o cliente mencionar produto, modelo, cor, tamanho, modalidade, faixa, estoque, 'tem', 'manda opções', 'quero ver', 'quero comparar', 'modelos diferentes'". Don't leave the agent to interpret intent — list the words.
-- **Output Format section** with literal templates the agent should copy: "Quando `nuvemshop_search_products` retornar vazio, responda EXATAMENTE: 'Busquei aqui e não encontrei [produto] no nosso catálogo agora.\n\nQuer que eu te mostre alternativas em outra cor/modalidade?'"
-- **Few-shot exemplos** of correct flow at the bottom.
+- **Output Format section** with literal templates the agent should copy: "When `nuvemshop_search_products` returns empty, reply EXACTLY: 'I searched and did not find [product] in our catalog right now.\n\nWould you like me to show alternatives in another color/style?'"
+- **Few-shot examples** of correct flow at the bottom.
 
 ## What did NOT work
 
-- Long philosophical sections (9 sections, "Hierarquia Sagrada de Decisão", "Vetos Absolutos", "Auto-checklist antes de mandar"). 16KB prompt. gpt-5 still asked qualifying questions instead of calling tools.
+- Long philosophical sections (9 sections, "Sacred Hierarchy of Decision", "Absolute Vetoes", "Self-checklist before sending"). 16KB prompt. gpt-5 still asked qualifying questions instead of calling tools.
 - Sections like "GATE 1, GATE 2, GATE 3" — agent doesn't follow numbered abstract gates.
-- "REGRA DE OURO" or similar named meta-rules — no effect.
+- "GOLDEN RULE" or similar named meta-rules — no effect.
 - Generic "use tools when needed" — agent over-interprets "when needed".
 
 ## Size sweet spot

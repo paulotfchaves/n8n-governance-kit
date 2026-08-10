@@ -1,44 +1,44 @@
-# Protocolo de Sanitização
+# Sanitization Protocol
 
-> Regra do operador: **remover SOMENTE o dado sensível, sem quebrar o contexto, e anotar que foi
-> sanitizado.** Substituir por placeholder (não deletar) preserva a lição que o dado ensinava.
+> Operator rule: **remove ONLY sensitive data, without breaking context, and annotate what was
+> sanitized.** Replacing with a placeholder (not deleting) preserves the lesson the data taught.
 
-## Tabela de substituição (calibrada nas fontes reais)
+## Substitution table (calibrated against real sources)
 
-| Categoria | Valores reais detectados | Vira | Ação |
-|-----------|--------------------------|------|------|
-| Telefone do tenant | números reais de WhatsApp (DDI 55/44) detectados nas fontes | `{{TENANT_PHONE}}` | substituir |
-| Placeholder já-genérico | `5511999999999`, `5511955550000`, `you@example.com`, `hello@info.n8n.io` | — | **manter** |
-| Instância privada | host específico da instância (ex: `<slug>.easypanel.host`) | `{{N8N_INSTANCE_URL}}` | substituir |
-| IDs de recurso n8n (16-20 alnum) | ids de workflow/credencial/execução (strings alfanuméricas mistas) | `{{WORKFLOW_ID}}` / `{{CREDENTIAL_ID}}` / `{{EXECUTION_ID}}` (pelo contexto) | substituir |
-| Nome do cliente | nome/slug do cliente original e sua tabela de chat | `{{CLIENT}}` / `{{CLIENT_CHAT_TABLE}}` | substituir |
-| Tokens / JWT / API keys | qualquer segredo literal | `{{REDACTED}}` | remover valor |
+| Category | Real values detected | Becomes | Action |
+|----------|---------------------|---------|--------|
+| Tenant phone | real WhatsApp numbers (DDI 55/44) detected in sources | `{{TENANT_PHONE}}` | replace |
+| Already-generic placeholder | `5511999999999`, `5511955550000`, `you@example.com`, `hello@info.n8n.io` | — | **keep** |
+| Private instance | specific instance host (e.g.: `<slug>.easypanel.host`) | `{{N8N_INSTANCE_URL}}` | replace |
+| n8n resource IDs (16-20 alnum) | workflow/credential/execution IDs (mixed alphanumeric strings) | `{{WORKFLOW_ID}}` / `{{CREDENTIAL_ID}}` / `{{EXECUTION_ID}}` (by context) | replace |
+| Client name | original client name/slug and their chat table | `{{CLIENT}}` / `{{CLIENT_CHAT_TABLE}}` | replace |
+| Tokens / JWT / API keys | any literal secret | `{{REDACTED}}` | remove value |
 
-## O que NÃO tocar (é contexto técnico, não dado sensível)
+## What NOT to touch (technical context, not sensitive data)
 
-- Nomes do produto/exemplo: **`Isaque`** (template canônico), **`Nova`** (nome do agente)
-- Tecnologias e libs: `gpt-5`, `gpt-5-mini`, `Z-API`, `Nuvemshop`, `Correios`, `OpenAI`, `Redis`, `Postgres`, nomes de nós n8n
-- O fato genérico "self-hosted Community no Easypanel" (a palavra Easypanel como plataforma, sem o host)
-- Números, datas e métricas das lições (11 bugs, 12/12, contextWindowLength=25, etc.)
+- Product/example names: **`Isaque`** (canonical template), **`Nova`** (agent name)
+- Technologies and libs: `gpt-5`, `gpt-5-mini`, `Z-API`, `Nuvemshop`, `Correios`, `OpenAI`, `Redis`, `Postgres`, n8n node names
+- The generic fact "self-hosted Community on Easypanel" (the word Easypanel as a platform, without the host)
+- Numbers, dates, and metrics from lessons (11 bugs, 12/12, contextWindowLength=25, etc.)
 
-## Anotação obrigatória
+## Mandatory annotation
 
-**Arquivos `.md`** — frontmatter (criar ou mesclar):
+**`.md` files** — frontmatter (create or merge):
 ```yaml
 ---
 sanitized: true
 sanitized_at: "2026-06-16"
-sanitized_note: "tenant data (phones, resource IDs, instance URL, client name) → placeholders; contexto técnico preservado verbatim"
+sanitized_note: "tenant data (phones, resource IDs, instance URL, client name) → placeholders; technical context preserved verbatim"
 ---
 ```
 
-**Arquivos `.yaml`** — comentário na primeira linha:
+**`.yaml` files** — comment on the first line:
 ```yaml
-# SANITIZED 2026-06-16: tenant data → placeholders; contexto técnico preservado
+# SANITIZED 2026-06-16: tenant data → placeholders; technical context preserved
 ```
 
-## Verificação adversarial (gate de handoff)
+## Adversarial verification (handoff gate)
 
-Cada arquivo passa por um verificador cuja única missão é **encontrar vazamento remanescente**
-(default = sujo se houver dúvida). Zero vazamentos não-marcados é condição para o handoff (regra AN005).
-Relatório completo em `sanitization-report.md`.
+Each file goes through a verifier whose sole mission is to **find remaining leaks**
+(default = dirty if in doubt). Zero unmarked leaks is the condition for handoff (rule AN005).
+Full report in `sanitization-report.md`.

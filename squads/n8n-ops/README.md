@@ -1,15 +1,15 @@
-# squads/n8n-ops — fonte AIOX (referência)
+# squads/n8n-ops — AIOX source (reference)
 
-Estes são os arquivos do Nova no **formato squad AIOX** (`config.yaml` + `agents/n8n-ops.md`) — a forma
-original/rica de onde o `/n8n-ops` nativo foi destilado.
+These are Nova's files in the **AIOX squad format** (`config.yaml` + `agents/n8n-ops.md`) — the
+original/rich form from which the native `/n8n-ops` was distilled.
 
-**Para DEV no equipe-invisivel você NÃO precisa disto nem do AIOX.** O agente ativo é nativo:
+**For DEV on equipe-invisivel you do NOT need this or AIOX.** The active agent is native:
 
-- `.claude/commands/n8n-ops.md` (raiz do repo) — `/n8n-ops` roda direto no Claude Code, **sem AIOX**.
+- `.claude/commands/n8n-ops.md` (repo root) — `/n8n-ops` runs directly in Claude Code, **no AIOX**.
 - `.claude/settings.json` — gates (ask/deny).
 - `.mcp.json` — n8n MCP (env `N8N_URL`/`N8N_TOKEN`/`N8N_MCP_TOKEN`).
 
-Mantemos estes arquivos só como **referência** (e para quem rodar o runtime AIOX em outro contexto —
-n8n-ops **não pertence ao AIOX**, mas é compatível com ele). O acoplamento AIOX aqui (`activation-instructions`,
-`pack`/`squad_type`/`entry_agent`, `knowledge_skills`, handoffs `@dev`/`@architect`/`@devops`) **não é
-exigido** pelo agente nativo.
+We keep these files only as **reference** (and for anyone running the AIOX runtime in another context —
+n8n-ops **does not belong to AIOX**, but is compatible with it). The AIOX coupling here (`activation-instructions`,
+`pack`/`squad_type`/`entry_agent`, `knowledge_skills`, handoffs `@dev`/`@architect`/`@devops`) **is not
+required** by the native agent.

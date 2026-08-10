@@ -1,31 +1,31 @@
 ---
 allowed-tools: Bash, Read
-description: Saúde das execuções — taxa de falha + top 5 workflows que mais falham. Só leitura.
+description: Execution health — failure rate + top 5 most-failing workflows. Read-only.
 ---
 
-# /n8n-health — raio-x das execuções
+# /n8n-health — execution health check
 
-Pega as últimas 200 execuções, agrupa por `workflowId`, calcula taxa de falha e ranqueia os 5 que mais falham. Read-only.
+Fetches the last 200 executions, groups by `workflowId`, calculates failure rate, and ranks the top 5 that fail the most. Read-only.
 
-## Passos
+## Steps
 
-1. Carregue credenciais (env ou `.claude/settings.local.json`):
+1. Load credentials (env or `.claude/settings.local.json`):
    ```bash
    ROOT="${CLAUDE_PROJECT_DIR:-.}"; LOCAL="$ROOT/.claude/settings.local.json"
    rd(){ grep -oE "\"$1\"[[:space:]]*:[[:space:]]*\"[^\"]*\"" "$LOCAL" 2>/dev/null | head -1 | sed -E 's/.*"([^"]*)"$/\1/'; }
    URL="${N8N_URL:-$(rd N8N_URL)}"; TOKEN="${N8N_TOKEN:-$(rd N8N_TOKEN)}"; URL="${URL%/}"
    ```
-   Aborte se vazio/placeholder.
+   Abort if empty/placeholder.
 
-2. Saída idempotente: `OUT="$ROOT/docs/n8n-ops-log/health-$(date -u +%Y-%m-%d).md"; mkdir -p "$(dirname "$OUT")"`.
+2. Idempotent output: `OUT="$ROOT/docs/n8n-ops-log/health-$(date -u +%Y-%m-%d).md"; mkdir -p "$(dirname "$OUT")"`.
 
 3. `curl -sS --fail-with-body -H "X-N8N-API-KEY: $TOKEN" "$URL/api/v1/executions?limit=200&includeData=false" > /tmp/n8n-exec.json`.
 
-4. Resolva nomes via uma chamada a `$URL/api/v1/workflows?limit=250` → mapa id→name (jq).
+4. Resolve names via a single call to `$URL/api/v1/workflows?limit=250` → id→name map (jq).
 
-5. Com jq, agrupe `.data[]` por `workflowId`; compute `total`, `failed` (sinal primário: `(.status // "") == "error"`), `failure_rate = failed/total`.
+5. Using jq, group `.data[]` by `workflowId`; compute `total`, `failed` (primary signal: `(.status // "") == "error"`), `failure_rate = failed/total`.
 
-6. Renderize uma tabela markdown no stdout E grave em `$OUT` (sobrescreve). Colunas: `Workflow | Total | Falhas | Taxa`. Ordene por falhas desc, top 5. Cabeçalho com timestamp + taxa de falha geral. Traduza no nível de linguagem do `preferencias.json`.
+6. Render a markdown table to stdout AND write to `$OUT` (overwrites). Columns: `Workflow | Total | Failures | Rate`. Sort by failures desc, top 5. Header with timestamp + overall failure rate. Translate at the language level from `preferencias.json`.
 
-## Regras
-- Puro curl + jq + bash. Nunca mutação. Re-rodar no dia sobrescreve. Se 0 execuções, grave o arquivo com "_sem dados na janela_".
+## Rules
+- Pure curl + jq + bash. No mutations. Re-running on the same day overwrites. If 0 executions, write the file with "_no data in window_".

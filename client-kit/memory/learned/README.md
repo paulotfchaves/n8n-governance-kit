@@ -1,28 +1,26 @@
-# memory/learned/ — aprendizados auto-registrados
+# memory/learned/ — auto-recorded lessons
 
-Cada arquivo aqui é uma **cicatriz** do n8n DESTE usuário: uma falha que aconteceu, foi corrigida, e
-virou regra pra não repetir. A Nova grava via **`/aprender`** e **consulta esta pasta antes de
-construir/consertar** — é o anti-erro-consecutivo.
+Each file here is a **scar** from this user's n8n work: a failure that occurred, was fixed, and became a rule to prevent repetition. The agent records via **`/aprender`** and **consults this folder before building or fixing** — this is the anti-consecutive-error system.
 
-## Formato (um arquivo por aprendizado)
+## Format (one file per lesson)
 
 ```markdown
 ---
 name: <slug>
-description: "<sintoma + correção, 1 linha>"
+description: "<symptom + fix, 1 line>"
 metadata: { type: learned, workflow_id: "<id>", date: "<UTC>" }
 ---
-**Sintoma:** o erro real.
-**Causa:** por que aconteceu.
-**Correção:** o que resolveu (confirmado E2E real).
-**Como evitar:** a regra acionável (o que checar ANTES da próxima vez).
+**Symptom:** the actual error.
+**Cause:** why it happened.
+**Fix:** what resolved it (confirmed by real E2E).
+**How to avoid:** the actionable rule (what to check BEFORE next time).
 ```
 
-## Como o loop funciona
+## How the loop works
 
-1. `capture-failure.sh` (hook) registra **toda** execução/teste com erro em `docs/n8n-ops-log/learning-queue.jsonl`.
-2. `/aprender` destila as falhas abertas em arquivos aqui + indexa no `MEMORY.md`.
-3. `learn-gate.sh` (Stop hook) lembra de rodar `/aprender` se sobraram falhas abertas.
-4. A Nova lê esta pasta antes de mexer num fluxo → não repete o erro.
+1. `capture-failure.sh` (hook) records **every** execution/test with an error in `docs/n8n-ops-log/learning-queue.jsonl`.
+2. `/aprender` distills open failures into files here + indexes them in `MEMORY.md`.
+3. `learn-gate.sh` (Stop hook) reminds you to run `/aprender` if there are open failures remaining.
+4. The agent reads this folder before touching a flow → does not repeat the error.
 
-> Versionável de propósito (não é segredo) — é a memória de produção da sua operação.
+> Versioned on purpose (not a secret) — it is the production memory of your operation.

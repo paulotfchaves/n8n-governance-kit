@@ -14,7 +14,7 @@ sanitized_note: "tenant data (phones, resource IDs, instance URL, client name) -
 
 When the recipient/identifier of a side-effect (e.g. WhatsApp `whatsapp_id`) must be correct, the user wants it sourced **deterministically from the initial payload**, NOT filled by the LLM. The AI can err on exact values (a 12-digit phone), and a wrong recipient is unacceptable.
 
-**Why:** stated explicitly 2026-05-28 after the M1 incident where a hardcoded fallback number leaked real customers' product photos to the user's own number. "garantia de que a IA não erre."
+**Why:** stated explicitly 2026-05-28 after the M1 incident where a hardcoded fallback number leaked real customers' product photos to the user's own number. "ensuring the AI cannot get it wrong."
 
 **How to apply:**
 - The security-critical field (recipient) must travel on a path that propagates deterministically. In n8n that is the regular `executeWorkflow` boundary (inbound→orchestrator→formatter), which carries `workflowInputs` reliably — NOT the langchain `toolWorkflow` boundary (see [[reference-n8n-known-pitfalls-isaque-v2]] / n8n KB `n8n-toolworkflow-boundary-bidirectional-block`).

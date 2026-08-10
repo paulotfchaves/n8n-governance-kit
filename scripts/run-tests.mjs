@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// run-tests.mjs — entrypoint único de testes. Descobre arquivos por padrão (git ls-files),
-// roda cada um em subprocesso, conta asserções numericamente (✅ PASS / ❌ FAIL por linha),
-// reporta SKIPPED com motivo. Sai 1 se qualquer arquivo falhar.
+// run-tests.mjs — single test entrypoint. Discovers files by pattern (git ls-files),
+// runs each in a subprocess, counts assertions numerically (✅ PASS / ❌ FAIL per line),
+// reports SKIPPED with a reason. Exits 1 if any file fails.
 
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -11,18 +11,18 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = join(fileURLToPath(import.meta.url), '..', '..');
 
-// Descobre arquivos de teste via git ls-files (fonte da verdade — lista fixa é como 19 se perderam).
+// Discovers test files via git ls-files (source of truth — a fixed list is how 19 got lost).
 function discoverTests() {
   const result = spawnSync('git', ['ls-files'], { cwd: ROOT, encoding: 'utf8' });
-  if (result.status !== 0) throw new Error('git ls-files falhou: ' + result.stderr);
+  if (result.status !== 0) throw new Error('git ls-files failed: ' + result.stderr);
   return result.stdout
     .split('\n')
     .filter((f) => /test-.*\.(mjs|js)$/.test(f) && !f.includes('node_modules'))
     .sort();
 }
 
-// Argumentos necessários por arquivo (derivados da classificação do Step 2).
-// test-wire.mjs exige um tmpdir como argv[2].
+// Arguments required per file (derived from the Step 2 classification).
+// test-wire.mjs requires a tmpdir as argv[2].
 function argsFor(file, tmpDir) {
   if (file.endsWith('test-wire.mjs')) return [tmpDir];
   return [];
@@ -34,37 +34,37 @@ function runFile(file, extraArgs) {
   const result = spawnSync(process.execPath, [absPath, ...extraArgs], {
     cwd: ROOT,
     encoding: 'utf8',
-    // captura stdout+stderr combinados para preservar a ordem real de saída
+    // capture stdout+stderr combined to preserve the real output order
     stdio: ['ignore', 'pipe', 'pipe'],
     timeout: timeoutMs,
   });
   const output = (result.stdout || '') + (result.stderr || '');
-  // Detecta timeout via signal SIGTERM ou error code ETIMEDOUT
+  // Detect timeout via SIGTERM signal or ETIMEDOUT error code
   const timedOut = result.signal === 'SIGTERM' || result.error?.code === 'ETIMEDOUT';
   return { output, status: result.status ?? 1, timedOut };
 }
 
-// Conta asserções linha a linha (nunca assume que toda linha é asserção —
-// há saída intercalada como [provision <id>] ... em test-provision-runner).
+// Counts assertions line by line (never assumes every line is an assertion —
+// there is interleaved output like [provision <id>] ... in test-provision-runner).
 //
-// Dois padrões de saída coexistem no repo:
-//   Padrão A (harness.mjs):   "✅ PASS  <nome>" / "❌ FAIL  <nome>"
-//   Padrão B (scripts legados): "✅ <nome>" / "❌ <nome>"  (sem a palavra PASS/FAIL)
+// Two output patterns coexist in the repo:
+//   Pattern A (harness.mjs):   "✅ PASS  <name>" / "❌ FAIL  <name>"
+//   Pattern B (legacy scripts): "✅ <name>" / "❌ <name>"  (without the word PASS/FAIL)
 //
-// Para distinguir o ✅ de asserção do 🎉 de resumo (que também pode conter ✅),
-// contamos apenas linhas que começam com ✅ ou ❌ (após trim), excluindo linhas
-// de resumo finais (🎉 / 💥).
+// To distinguish the assertion ✅ from the summary 🎉 (which may also contain ✅),
+// we count only lines that start with ✅ or ❌ (after trim), excluding the final
+// summary lines (🎉 / 💥).
 function countAssertions(output) {
   let passed = 0;
   let failed = 0;
   const skipLines = [];
   for (const line of output.split('\n')) {
     const t = line.trim();
-    // Linhas de resumo final — não contar como asserção.
+    // Final summary lines — do not count as an assertion.
     if (t.startsWith('🎉') || t.startsWith('💥')) continue;
     if (t.startsWith('✅')) passed++;
     else if (t.startsWith('❌')) failed++;
-    // Detecta skip declarado pelo harness (⏭️) ou por testes que imprimem ⏭️ sem prefixo fixo.
+    // Detect a skip declared by the harness (⏭️) or by tests that print ⏭️ without a fixed prefix.
     else if (t.startsWith('⏭️')) skipLines.push(t);
   }
   return { passed, failed, skipLines };
@@ -75,15 +75,15 @@ function countAssertions(output) {
 const FORBID_DB_SKIPS = process.env.FORBID_DB_SKIPS === '1';
 
 const files = discoverTests();
-console.log(`\n⚙️  Equipe Invisível — suíte de testes`);
+console.log(`\n⚙️  n8n-governance-kit — test suite`);
 if (FORBID_DB_SKIPS) {
-  console.log(`   ⚠️  FORBID_DB_SKIPS=1 — skips por falta de banco viram falha`);
+  console.log(`   ⚠️  FORBID_DB_SKIPS=1 — skips due to a missing database become failures`);
 }
-console.log(`   ${files.length} arquivo(s) encontrado(s) via git ls-files\n`);
+console.log(`   ${files.length} file(s) found via git ls-files\n`);
 console.log('─'.repeat(72));
 
 let tmpDir;
-// Cria tmpdir uma vez só para test-wire (reutilizado — o teste sobrescreve o que precisa).
+// Create the tmpdir only once for test-wire (reused — the test overwrites what it needs).
 if (files.some((f) => f.endsWith('test-wire.mjs'))) {
   tmpDir = mkdtempSync(join(tmpdir(), 'run-tests-wire-'));
 }
@@ -101,17 +101,17 @@ for (const file of files) {
   const isSkippedEntirely =
     status === 0 && passed === 0 && failed === 0 && skipLines.length > 0;
 
-  // Detecta se o skip é por falta de banco (TEST_DATABASE_URL ausente).
+  // Detect whether the skip is due to a missing database (TEST_DATABASE_URL absent).
   const isDbSkip =
     isSkippedEntirely &&
     skipLines.some((l) => /TEST_DATABASE_URL|banco|database/i.test(l));
 
-  // Detecta skip parcial por banco (arquivo rodou mas alguns casos foram pulados por banco).
+  // Detect a partial DB skip (the file ran but some cases were skipped due to the database).
   const hasPartialDbSkip =
     !isSkippedEntirely &&
     skipLines.some((l) => /TEST_DATABASE_URL|banco|database/i.test(l));
 
-  // Saída vazia (0 asserções executadas) é FAIL, não PASS.
+  // Empty output (0 assertions executed) is a FAIL, not a PASS.
   const zeroAssertions = passed === 0 && failed === 0 && skipLines.length === 0;
 
   let statusLabel;
@@ -142,15 +142,15 @@ for (const file of files) {
 
   let countStr = '';
   if (failReason === 'db-skip-forbidden') {
-    countStr = ' (FORBID_DB_SKIPS=1 — skip por falta de banco é falha obrigatória)';
+    countStr = ' (FORBID_DB_SKIPS=1 — a skip due to a missing database is a mandatory failure)';
   } else if (isSkippedEntirely) {
     countStr = '';
   } else if (zeroAssertions) {
-    countStr = ' (0 asserções executadas — teste não imprimiu nada)';
+    countStr = ' (0 assertions executed — the test printed nothing)';
   } else if (timedOut) {
-    countStr = ` (timeout após ${process.env.TEST_FILE_TIMEOUT_MS || 120000}ms)`;
+    countStr = ` (timeout after ${process.env.TEST_FILE_TIMEOUT_MS || 120000}ms)`;
   } else {
-    countStr = ` (${passed}/${passed + failed} asserções)`;
+    countStr = ` (${passed}/${passed + failed} assertions)`;
   }
 
   console.log(`\n${statusLabel}  ${file}${countStr}`);
@@ -161,7 +161,7 @@ for (const file of files) {
     }
   }
 
-  // Em falha: mostra a saída completa para diagnóstico.
+  // On failure: show the full output for diagnosis.
   if (failed > 0 || (status !== 0 && !isSkippedEntirely) || timedOut || zeroAssertions || failReason === 'db-skip-forbidden') {
     const indent = output.split('\n').map((l) => '    ' + l).join('\n');
     console.log(indent);
@@ -170,25 +170,25 @@ for (const file of files) {
   results.push({ file, statusLabel, passed, failed, skipLines, isSkippedEntirely, failReason });
 }
 
-// Limpa tmpdir do wire.
+// Clean up the wire tmpdir.
 if (tmpDir) {
   try { rmSync(tmpDir, { recursive: true, force: true }); } catch {}
 }
 
-// ─── resumo final ─────────────────────────────────────────────────────────────
+// ─── final summary ─────────────────────────────────────────────────────────────
 console.log('\n' + '─'.repeat(72));
-console.log(`\n📋 RESUMO — ${files.length} arquivo(s)\n`);
+console.log(`\n📋 SUMMARY — ${files.length} file(s)\n`);
 
 for (const r of results) {
   const countStr = r.isSkippedEntirely && r.failReason !== 'db-skip-forbidden'
     ? ''
-    : ` — ${r.passed}/${r.passed + r.failed} asserções`;
+    : ` — ${r.passed}/${r.passed + r.failed} assertions`;
   console.log(`  ${r.statusLabel}  ${r.file}${countStr}`);
   if (r.skipLines.length > 0) {
     for (const sl of r.skipLines) console.log(`           ${sl}`);
   }
   if (r.failReason === 'db-skip-forbidden') {
-    console.log(`           ❌ FORBID_DB_SKIPS=1 — skip por banco proibido no CI`);
+    console.log(`           ❌ FORBID_DB_SKIPS=1 — DB skip forbidden in CI`);
   }
 }
 
@@ -196,17 +196,17 @@ const skippedCount = results.filter((r) => r.isSkippedEntirely && r.failReason !
 const partialSkips = results.filter((r) => !r.isSkippedEntirely && r.skipLines.length > 0 && r.failReason !== 'db-skip-forbidden');
 const dbSkipFails = results.filter((r) => r.failReason === 'db-skip-forbidden');
 
-console.log(`\n  Asserções executadas : ${totalPassed + totalFailed}`);
-console.log(`  Passaram             : ${totalPassed}`);
-console.log(`  Falharam             : ${totalFailed}`);
+console.log(`\n  Assertions executed  : ${totalPassed + totalFailed}`);
+console.log(`  Passed               : ${totalPassed}`);
+console.log(`  Failed               : ${totalFailed}`);
 if (skippedCount > 0) {
-  console.log(`  Arquivos skipped     : ${skippedCount} (recurso externo indisponível)`);
+  console.log(`  Files skipped        : ${skippedCount} (external resource unavailable)`);
 }
 if (partialSkips.length > 0) {
-  console.log(`  Skips parciais       : ${partialSkips.length} arquivo(s) com casos pulados`);
+  console.log(`  Partial skips        : ${partialSkips.length} file(s) with skipped cases`);
 }
 if (dbSkipFails.length > 0) {
-  console.log(`  Falhas por skip-banco : ${dbSkipFails.length} arquivo(s) (FORBID_DB_SKIPS=1)`);
+  console.log(`  DB-skip failures     : ${dbSkipFails.length} file(s) (FORBID_DB_SKIPS=1)`);
   for (const r of dbSkipFails) {
     console.log(`    ❌ ${r.file}`);
     for (const sl of r.skipLines) console.log(`       ${sl}`);
@@ -214,9 +214,9 @@ if (dbSkipFails.length > 0) {
 }
 
 if (anyFailure) {
-  console.log('\n💥 FALHA — um ou mais testes não passaram.\n');
+  console.log('\n💥 FAILURE — one or more tests did not pass.\n');
   process.exit(1);
 } else {
-  console.log('\n🎉 TUDO PASSOU\n');
+  console.log('\n🎉 ALL PASSED\n');
   process.exit(0);
 }

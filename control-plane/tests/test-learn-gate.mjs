@@ -1,4 +1,4 @@
-// test-learn-gate.mjs — valida que o Stop hook AVISA (sem bloquear) quando ha falhas abertas.
+// test-learn-gate.mjs — validates that the Stop hook WARNS (without blocking) when there are open failures.
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync, mkdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -11,7 +11,7 @@ const HOOK = join(HERE, '..', '..', 'client-kit', '.claude', 'hooks', 'learn-gat
 let fails = 0;
 const t = (name, cond) => { const ok = !!cond; if (!ok) fails++; console.log(`${ok ? '✅ PASS' : '❌ FAIL'}  ${name}`); };
 
-// learn-gate sempre sai 0 (nunca bloqueia); devolve o stdout
+// learn-gate always exits 0 (never blocks); returns stdout
 function run(queueContent) {
   const dir = mkdtempSync(join(tmpdir(), 'learn-'));
   try {
@@ -26,14 +26,14 @@ function run(queueContent) {
 }
 
 const open = run('{"status":"open","workflow_id":"wf_1"}\n{"status":"resolved","workflow_id":"wf_0"}\n');
-t('fila com 1 open → avisa (/aprender)', /aprender/.test(open) && open.includes('💡'));
-t('conta certo (1 falha)', /Há 1 falha/.test(open));
+t('queue with 1 open → warns (/aprender)', /aprender/.test(open) && open.includes('💡'));
+t('counts correctly (1 failure)', /1 n8n failure/.test(open));
 
 const clean = run('{"status":"resolved","workflow_id":"wf_0"}\n');
-t('so resolved → nao avisa', clean.trim() === '');
+t('only resolved → no warning', clean.trim() === '');
 
 const none = run(null);
-t('sem fila → nao avisa', none.trim() === '');
+t('no queue → no warning', none.trim() === '');
 
-console.log(`\n${fails === 0 ? '🎉 TODOS PASSARAM' : `💥 ${fails} FALHA(S)`} (learn-gate)`);
+console.log(`\n${fails === 0 ? '🎉 ALL PASSED' : `💥 ${fails} FAILURE(S)`} (learn-gate)`);
 process.exit(fails === 0 ? 0 : 1);

@@ -1,4 +1,4 @@
-# SANITIZED 2026-06-16: tenant data -> placeholders; contexto tecnico preservado
+# SANITIZED 2026-06-16: tenant data -> placeholders; technical context preserved verbatim
 # AI Agent system prompt patterns — what actually works in production
 
 learnings:
@@ -20,23 +20,23 @@ learnings:
       pattern-matches on tool names, not abstract gates.
     example_good: |
       **MANDATORY:**
-      1. SEMPRE chame `nuvemshop_search_products` ANTES de fazer perguntas
-         quando o cliente mencionar produto, modelo, cor, tamanho, "manda
-         opções", "quero comparar", "modelos diferentes". Use a query mais
-         específica que conseguir; refine DEPOIS de ver o resultado.
-      2. SEMPRE chame `faq_lookup` ANTES de responder qualquer pergunta sobre
-         horário, endereço, formas de pagamento, prazos, política de troca.
+      1. ALWAYS call `nuvemshop_search_products` BEFORE asking questions
+         when the customer mentions product, model, color, size, "send options",
+         "I want to compare", "different models". Use the most specific query you can;
+         refine AFTER seeing the result.
+      2. ALWAYS call `faq_lookup` BEFORE answering any question about
+         store hours, address, payment methods, delivery times, return policy.
 
       **NEVER:**
-      1. NUNCA invente fato sobre produto/preço/estoque/prazo. Se a tool
-         retornar vazio, diga "não encontrei X agora" e ofereça alternativa.
-      2. NUNCA peça informação que pode ser inferida ou buscada com tool
-         antes de tentar a tool.
+      1. NEVER invent facts about product/price/stock/delivery time. If the tool
+         returns empty, say "I could not find X right now" and offer an alternative.
+      2. NEVER ask for information that can be inferred or fetched with a tool
+         before trying the tool.
     example_bad: |
-      ## GATE 1: TENTAR TOOL
-      Existe ferramenta que responde isso?
-        → SIM: chame a ferramenta primeiro
-        → NÃO: vai pro GATE 3
+      ## GATE 1: TRY TOOL
+      Is there a tool that can answer this?
+        → YES: call the tool first
+        → NO: go to GATE 3
       # → gpt-5 reads this as "consider tools" and asks anyway
     related: [prompt-positive-and-negative-examples, prompt-6kb-sweet-spot]
     tags: [prompt-engineering, tool-calling, gpt-5, ai-agent]
@@ -50,7 +50,7 @@ learnings:
     source_codebase: {{CLIENT}}
     validated_date: 2026-05-22
     description: |
-      Empirically (gpt-5 + LangChain agent, BR-PT customer support):
+      Empirically (gpt-5 + LangChain agent, PT-BR customer support):
         - 6KB tool-name-centric prompt: 11/12 turns OK
         - 12KB with selective formatting/UX rules: 12/12 turns OK
         - 16KB philosophical "GATEs / hierarchies / vetos": 7/12 (worse than no prompt for some turns)
@@ -72,8 +72,8 @@ learnings:
     description: |
       LLMs follow examples better than abstract rules. For each non-trivial
       formatting/behavior rule, include BOTH:
-        Exemplo CORRETO: <copyable text the agent should emit>
-        Exemplo ERRADO (NÃO faça assim): <the failure mode you observed>
+        CORRECT example: <copyable text the agent should emit>
+        WRONG example (DO NOT do this): <the failure mode you observed>
       The negative example is critical — it gives the model a counter-anchor
       to compare its draft against.
     example_good: |
@@ -127,9 +127,9 @@ learnings:
       LLMs love being helpful — when a customer message is ambiguous, the agent
       tends to address ALL interpretations in one reply (e.g. "if you meant A,
       here's A; if you meant B, here's B"). This clutters chat UX.
-      Rule that works: "Se a mensagem do cliente puder ser interpretada de 2+
-      formas, PERGUNTE PRIMEIRO o que ele quis dizer. NÃO cubra todas as
-      hipóteses." Plus a positive example showing the question pattern.
+      Rule that works: "If the customer's message can be interpreted in 2+ ways,
+      ASK FIRST what they meant. DO NOT cover all hypotheses."
+      Plus a positive example showing the question pattern.
     example_good: |
       Cliente: "seis tem ?"  # ambíguo: "vocês têm?" ou "tamanho 6"?
       Agent: "Só confirmando: você quis dizer 'vocês têm?' ou estava
@@ -150,8 +150,8 @@ learnings:
       for X", and the agent ADDS unsolicited info trying to be helpful — citing
       sizes the customer never asked for ("não trabalhamos com A6"). Customer
       didn't ask about A6. This generates negative reactions ("eu não pedi a6").
-      Rule that works: "NUNCA cite tamanhos, modelos, cores que o cliente NÃO
-      mencionou. Se a tool não retornou aquele item, NÃO traga ele à conversa."
+      Rule that works: "NEVER mention sizes, models, colors the customer did NOT
+      reference. If the tool did not return that item, do NOT bring it into the conversation."
     related: [prompt-anti-ambiguity, hallucination-tool-output-only]
     tags: [prompt-engineering, anti-hallucination]
 
@@ -166,9 +166,9 @@ learnings:
     description: |
       Without explicit instruction, the agent may "re-search" or generalize when
       the customer follow-ups after picking a specific product. Rule:
-        "Quando o cliente confirmar interesse em UM produto específico (palavras:
-         'quero esse', 'gostei do X', 'o segundo'), GRUDE nesse produto pelo
-         resto da conversa: use o image_url e permalink desse produto específico."
+        "When the customer confirms interest in ONE specific product (trigger words:
+         'I want this one', 'I liked X', 'the second one'), STICK to that product
+         for the rest of the conversation: use the image_url and permalink of that specific product."
       Pair with chat memory subnode (without memory, "the second" reference fails).
     related: [memory-pg-subnode]
     tags: [prompt-engineering, conversational-flow]
@@ -191,13 +191,13 @@ learnings:
       In prompt, write this as a numbered procedure and include the literal
       confirmation text the agent should emit.
     example_good: |
-      **FLUXO DE HANDOFF (rígido, 2 turnos):**
-      1. Quando identificar necessidade de humano, NÃO chame handoff_human ainda.
-      2. PRIMEIRO mande: "Vou te conectar com nosso time, tudo bem?\n\nAntes disso,
+      **HANDOFF FLOW (rigid, 2 turns):**
+      1. When you identify the need for a human, do NOT call handoff_human yet.
+      2. FIRST send: "Vou te conectar com nosso time, tudo bem?\n\nAntes disso,
          posso resolver mais alguma coisa por aqui?"
-      3. Aguarde resposta do cliente no PRÓXIMO turno.
-         - Se cliente disser sim/pode/só isso → chame handoff_human(reason=..., customer_message="Combinado!...")
-         - Se cliente trouxer outro tema → resolva o tema; só transfira depois
+      3. Wait for the customer's reply in the NEXT turn.
+         - If the customer says yes/go ahead/that's all → call handoff_human(reason=..., customer_message="Combinado!...")
+         - If the customer brings up another topic → resolve it first; transfer only after
     tags: [prompt-engineering, handoff, customer-service]
 
   - id: prompt-soft-exit-disengaged-lead
@@ -206,7 +206,7 @@ learnings:
     subcategory: prompt-engineering
     severity: high
     status: validated
-    source_codebase: automacoes-n8n (projeto interno da agência) + {{CLIENT}}
+    source_codebase: automacoes-n8n (internal agency project) + {{CLIENT}}
     validated_date: 2026-06-04
     description: |
       A qualification/outbound agent will keep pushing its script onto a lead
@@ -217,30 +217,30 @@ learnings:
       WhatsApp number BAN. Real audit (SDR Nina): 2 of 3 real leads were hostile
       and the agent kept qualifying.
       Fix: enumerate LITERAL refusal triggers → branch to a cordial close that
-      leaves the door open. Model with a CORRETO/ERRADO pair (the negative
+      leaves the door open. Model with a CORRECT/WRONG pair (the negative
       example is the counter-anchor). Soft-exit is NOT giving up the lead — it's
       protecting deliverability and brand.
     example_good: |
-      **RECUO (soft-exit) — gatilhos literais:** "não me inscrevi", "não lembro
+      **SOFT-EXIT — literal triggers:** "não me inscrevi", "não lembro
       de me inscrever", "estou com outro projeto", "agora não", "não tenho
       interesse", "para de me mandar".
-      → Encerrar cordial, sem nova pergunta de qualificação:
+      → Close cordially, with no new qualifying question:
         "Sem problema, <nome>! Vou te deixar à vontade. Se um dia fizer sentido
          falar sobre <tema>, é só me chamar por aqui. 🙌"
     example_bad: |
       Lead: "Estou com outro projeto agora, não posso pensar nisso, obrigada."
       Agente: "Entendo! Mas antes de te liberar, o que te fez se inscrever?"
-      # → empurra qualificação sobre quem pediu pra sair → irritação + risco de ban
+      # → pushes qualification on someone who asked to leave → irritation + ban risk
     related: [prompt-anti-robotic-ack, ux-greet-only-first-turn, prompt-positive-and-negative-examples]
     tags: [prompt-engineering, sdr, outbound, de-escalation, whatsapp-ban-risk]
 
   - id: prompt-anti-robotic-ack
-    title: Anti-repetition needs explicit ERRADO/CORRETO anchors — "varie" alone is ignored
+    title: Anti-repetition needs explicit WRONG/CORRECT anchors — "vary" alone is ignored
     category: pattern
     subcategory: prompt-engineering
     severity: medium
     status: validated
-    source_codebase: automacoes-n8n (projeto interno da agência) + {{CLIENT}}
+    source_codebase: automacoes-n8n (internal agency project) + {{CLIENT}}
     validated_date: 2026-06-04
     description: |
       Telling an agent "varie, não comece sempre com ack" philosophically is
@@ -248,21 +248,21 @@ learnings:
       turn with "Perfeito, <nome>!" + "a gente vê na Sessão" and ignored the
       lead's concrete repeated question ~8x in a row. Robotic repetition is a
       violation as serious as hallucination — it reads as a script, not a person.
-      Fix: (a) FORBID the ack-as-opening with an explicit ERRADO example of the
-      repeated phrase + a CORRETO alternative; (b) add a rule to ACKNOWLEDGE a
+      Fix: (a) FORBID the ack-as-opening with an explicit WRONG example of the
+      repeated phrase + a CORRECT alternative; (b) add a rule to ACKNOWLEDGE a
       concrete repeated question before deflecting — if the lead asked the same
       thing 2x, the agent must name that it will address it, not deflect on
       autopilot.
     example_good: |
-      **NUNCA abra 2 turnos seguidos com o mesmo ack.** Se já usou "Perfeito!",
-      varie: entre direto no ponto, ou reconheça o que o lead disse.
-      **Se o lead repetir a MESMA pergunta concreta (preço, método):** reconheça
-      explicitamente ("Boa, isso é exatamente o que o especialista destrincha
-      na Sessão — anotei tua dúvida sobre X") antes de avançar a coleta.
+      **NEVER open 2 consecutive turns with the same acknowledgment.** If you already used "Perfeito!",
+      vary: get straight to the point, or acknowledge what the lead said.
+      **If the lead repeats the SAME concrete question (price, method):** explicitly acknowledge it
+      ("Good point, that's exactly what the specialist breaks down
+      in the Session — I noted your question about X") before advancing the collection.
     example_bad: |
       Turno 3: "Perfeito, Carol! A gente vê na Sessão..."
       Turno 4: "Perfeito, Carol! A gente vê na Sessão..."
-      Turno 5: "Perfeito, Carol! A gente vê na Sessão..."   # mesmo ack, ignora a pergunta repetida do lead
+      Turno 5: "Perfeito, Carol! A gente vê na Sessão..."   # same ack, ignores the lead's repeated question
     related: [prompt-soft-exit-disengaged-lead, prompt-positive-and-negative-examples, ux-greet-only-first-turn]
     tags: [prompt-engineering, sdr, repetition, conversational-quality]
 
@@ -272,7 +272,7 @@ learnings:
     subcategory: prompt-engineering
     severity: medium
     status: validated
-    source_codebase: automacoes-n8n (projeto interno da agência) + {{CLIENT}}
+    source_codebase: automacoes-n8n (internal agency project) + {{CLIENT}}
     validated_date: 2026-06-04
     description: |
       A node that concatenates CRM/CDP notes or prior research without

@@ -1,4 +1,4 @@
-# SANITIZED 2026-06-16: tenant data -> placeholders; contexto tecnico preservado
+# SANITIZED 2026-06-16: tenant data -> placeholders; technical context preserved verbatim
 # n8n platform — non-obvious behaviors and pitfalls
 # Validated against n8n self-hosted (community) on Easypanel, queue mode
 
@@ -785,7 +785,7 @@ learnings:
       update?") sent the no-fields branch straight to the decision router, bypassing the
       whole send chain (redis-get -> stale-guard -> store -> format/chunk -> send). So
       whenever the agent produced a reply WITHOUT also filling a field — typical for short
-      user turns like "sim", "ainda não", "ok", "?" — the reply was generated and logged as
+      user turns like "yes", "not yet", "ok", "?" — the reply was generated and logged as
       the agent's output but NEVER sent. Measured 49 of 118 client turns (42%) lost this way
       over 4 days, across 12 leads, silently (runs still ended "success"). The router only
       handled decisions like qualify/discard/nurture and had no branch for "continue".
