@@ -36,7 +36,7 @@ sofrido o build. Esse é o 0,8%.
 
 | Fork | Decisão |
 |------|---------|
-| Onboarding | index.html + **worker** intermediário (token só in-flight, nunca persistido) |
+| Onboarding | casca web + **worker** intermediário (token só in-flight, nunca persistido) |
 | Starter | **Catálogo** de templates — v1 com 1 golden (Isaque) + slot documentado (curadoria) |
 | Conhecimento | **Sanitização cirúrgica anotada**: remove só o sensível, preserva contexto, marca `sanitized: true` |
 | Plataforma | **Claude Code primeiro**; Codex depois (`.mcp.json` já é cross-tool) |

@@ -16,7 +16,8 @@ sozinho. Ver `docs/pareto-ao-cubo.md` para o diagnóstico que define o escopo.
 ```
 control-plane/   → o que VOCÊ (operador) roda para provisionar o cliente
   provisioner/       motor genérico Railway (n8n + postgres + redis)  — base: cliente-b
-  onboarding/        index.html + worker que coleta token e dispara o provision
+  onboarding/        kit-builder (monta o client-kit) + email-worker (captura license key); o
+                     provision roda via control-service
   templates-catalog/ catálogo de starters; v1 = 1 golden (Isaque) + slot documentado
 
 client-kit/      → o que o LEIGO recebe no ambiente n8n provisionado dele

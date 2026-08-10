@@ -44,7 +44,7 @@ handoff:
   # CONSTRAINTS (decisões do operador — invioláveis)
   # ---------------------------------------------------------------
   constraints:
-    onboarding: "index.html + worker intermediário; token Railway só in-flight, NUNCA persistido"
+    onboarding: "casca web + worker intermediário; token Railway só in-flight, NUNCA persistido"
     starter: "catálogo com 1 golden (Isaque) + slot documentado — não 5 templates (curadoria)"
     knowledge: "sanitização cirúrgica anotada — FEITO e verificado"
     platform: "Claude Code primeiro; Codex depois (.mcp.json já é cross-tool)"
@@ -61,7 +61,7 @@ handoff:
       task: "Generalizar provisioner: clonar motor genio, CORTAR phase-zapi + Nuvemshop + Fase D; deixar provision <client> --railway-token"
       source: "cliente-b/plataforma/genio/phase-{infra,env,dns,verify,import}.mjs"
     - id: B3
-      task: "Casca de onboarding: index.html (nome + Railway token) + worker (status=requested → provisioner → poll)"
+      task: "Casca de onboarding: formulário web (nome + Railway token) + worker (status=requested → provisioner → poll)"
       source: "cliente-b/genio/nuvemshop-app/ (só o PADRÃO de contrato, descartar Nuvemshop)"
     - id: B4
       task: "Template golden isaque-v1 via IMPORT-SPEC sanitizado (zero ID hardcoded, ID-remap, smoke E2E real)"
@@ -74,7 +74,7 @@ handoff:
       source: "skill tech-search existente"
 
   acceptance_criteria:
-    - "Leigo provisiona um n8n próprio na Railway com 1 token, via index.html"
+    - "Leigo provisiona um n8n próprio na Railway com 1 token, via formulário web"
     - "client-kit instalado no ambiente dele com MCP n8n-native + n8n-api funcionando"
     - "n8n-ops (Nova) opera com gates: backup-before-modify, approval, audit, rollback"
     - "Template Isaque sobe e passa smoke E2E REAL (SDK validation não conta)"

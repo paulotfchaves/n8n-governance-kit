@@ -5,7 +5,7 @@
 ```
                         ┌─────────────────────────── VOCÊ (operador) ──────────────────────────┐
   Leigo abre            │                                                                       │
-  index.html  ──token──▶│  onboarding/worker  ──▶  provisioner (motor Railway)                  │
+  o painel    ──token──▶│  onboarding/worker  ──▶  provisioner (motor Railway)                  │
   + nome cliente        │      (token in-flight,        │  fase infra:  n8n + postgres + redis  │
                         │       nunca persistido)       │  fase env:    N8N_URL, WEBHOOK_URL    │
                         │                               │  fase dns:    CNAME + propagação      │

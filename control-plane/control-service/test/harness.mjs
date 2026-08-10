@@ -1,4 +1,5 @@
-// harness.mjs — runner minimo (sem framework). Espelha o estilo de test-gate.mjs.
+// harness.mjs — runner minimo (sem framework). Mesmo estilo direto (node puro, sem lib de teste)
+// já validado nos scripts test-*.mjs do onboarding legado (removido; ver git af2100a).
 export function makeRunner(suite) {
   let fails = 0;
   const t = (name, cond) => {
