@@ -99,4 +99,4 @@ This project — the kit assembly, the governed memories and gates, and the auto
 It builds on two third-party works, credited in full in [`NOTICE`](NOTICE):
 
 - **[n8n-skills](https://github.com/czlonkowski/n8n-skills) by Romuald Członkowski** (MIT) — the six bundled `n8n-*` skills, optimized and extended here.
-- **Synkra AIOS / AIOX framework** (BMad Code LLC / SynkraAI Inc., MIT) — used to build and optimize the kit; the squad format under `squads/n8n-ops/` and the `tech-search` skill derive from it. AIOS / AIOX and any "AIOS …" naming belong to Synkra, not to this project.
+- **Synkra AIOS / AIOX framework** (BMad Code LLC / SynkraAI Inc., MIT) — the framework the kit is built on. The squad **format** under `squads/n8n-ops/` and the `tech-search` skill derive from it; the n8n-ops agent written in that format — its rules, gates, and governance design — is this project's own work. AIOS / AIOX and any "AIOS …" naming belong to Synkra, not to this project.

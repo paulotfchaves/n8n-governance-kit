@@ -67,8 +67,11 @@ SOFTWARE.
 The Synkra AIOS / AIOX framework (BMad Code LLC / SynkraAI Inc., MIT License)
 was used to build and optimize this kit. Specifically:
 
-  - the squad definition under squads/n8n-ops/ follows the AIOX squad format
-    (config.yaml + agents/), which is Synkra's — its `author` field reflects that;
+  - the squad FORMAT (config.yaml + agents/) that squads/n8n-ops/ is written in
+    is Synkra's. The n8n-ops agent expressed in that format — its rules, gates,
+    and governance design — is this project's original work (author: Paulo
+    Chaves); Synkra AIOS/AIOX is the framework it is built on, not the author of
+    the agent;
   - the tech-search skill in client-kit/.claude/skills/tech-search/ was adapted
     from material developed under the framework.
 
