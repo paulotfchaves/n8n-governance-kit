@@ -35,13 +35,19 @@ NÃO modificar nenhum deles.**
 ## Testes (rodar antes de commitar)
 
 ```
-node control-plane/provisioner/test-wire.mjs <tmp>   # wire-kit (8)
-node control-plane/templates-catalog/import-template.mjs --self-test   # ID-remap
-node control-plane/onboarding/email-worker/test-extract.mjs            # extração da license key (6)
+npm test
 ```
+
+O runner (`scripts/run-tests.mjs`) descobre automaticamente todos os arquivos de teste via `git ls-files`
+(padrão `test-*.mjs`). Não há lista fixa — qualquer novo arquivo de teste rastreado pelo git entra na
+suíte sem edição do runner. Testes que precisam de recurso externo indisponível (ex.: `TEST_DATABASE_URL`
+para os casos de banco) aparecem como **SKIPPED** com o motivo no resumo; nunca são silenciados nem
+contados como sucesso. O resumo imprime contagem numérica de asserções por arquivo e total final.
 
 ## Estado
 
-Pipeline inteiro construído e validado E2E (2026-06-17) contra Railway/n8n/Cloudflare reais. Pendente:
-smoke funcional (chaves reais do cliente); deletar instância Railway de teste "Smoke Teste"; topologia CF em escala.
+Pipeline inteiro construído e validado E2E (2026-06-17) contra Railway/n8n/Cloudflare reais. Re-validado
+E2E completo 2026-08-10 incluindo owner-swap, MCP token pós-swap e fronteira de senha 64/65 (ver
+`.superpowers/sdd/progress.md`). Instância "Smoke Teste": já não existe em nenhum workspace (verificado
+2026-08-10 via account token — resolvida). Pendente: smoke funcional (chaves reais do cliente); topologia CF em escala.
 Pitfalls n8n public API (owner-setup, credential allOf schemas) no KB global `~/.claude/knowledge-base/platforms/n8n.yaml`.

@@ -16,14 +16,14 @@ const t = (name, cond) => { const ok = !!cond; if (!ok) fails++; console.log(`${
 const tmp = mkdtempSync(join(tmpdir(), 'kit-id-'));
 const out = mkdtempSync(join(tmpdir(), 'kit-id-out-'));
 try {
-  const identity = { provisioning_id: 'P1', email: 'a@b.com', plano: 'default', control_url: 'https://<control>.<SEU-DOMINIO>', update_token: 'tok123', kit_version: 'v1' };
+  const identity = { provisioning_id: 'P1', email: 'a@b.com', plano: 'default', control_url: 'https://control.example.com', update_token: 'tok123', kit_version: 'v1' };
   const { zipPath } = buildKitZip(CLIENT_KIT, tmp, 'idtest', {}, identity);
   execFileSync('unzip', ['-o', '-q', zipPath, '-d', out]);
 
   const id = JSON.parse(readFileSync(join(out, '.equipe', 'identity.json'), 'utf8'));
   t('identity.json bakeado (provisioning_id+email)', id.provisioning_id === 'P1' && id.email === 'a@b.com');
   t('update_token presente', id.update_token === 'tok123');
-  t('control_url presente', id.control_url === 'https://<control>.<SEU-DOMINIO>');
+  t('control_url presente', id.control_url === 'https://control.example.com');
 
   const ver = JSON.parse(readFileSync(join(out, '.equipe', 'version.json'), 'utf8'));
   t('version.json bakeado', ver.kit_version === 'v1' && Array.isArray(ver.applied_updates) && ver.applied_updates.length === 0);

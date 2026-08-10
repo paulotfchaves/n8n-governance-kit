@@ -1,8 +1,8 @@
-// test-license-phase.mjs — fase licenca + troca de identidade do owner.
+// test-setup-n8n-instance.mjs — fase licenca + troca de identidade do owner.
 // A fase licenca precisa refletir licenseActivated, não ser verde fixa. E os três desfechos da troca de
 // identidade (mais o caminho de throw do fetch) precisam ser exercitados: `n8nRest` não é injetável, mas
 // chama o `fetch` GLOBAL — stubar `globalThis.fetch` cobre tudo sem mudar nenhuma assinatura de produção.
-// Roda: node control-plane/provisioner/test-license-phase.mjs
+// Roda: node control-plane/provisioner/test-setup-n8n-instance.mjs
 import { licensePhaseStatus, setupN8nInstance } from './railway-provision.mjs';
 
 let fails = 0;

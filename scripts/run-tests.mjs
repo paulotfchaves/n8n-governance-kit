@@ -1,0 +1,170 @@
+#!/usr/bin/env node
+// run-tests.mjs — entrypoint único de testes. Descobre arquivos por padrão (git ls-files),
+// roda cada um em subprocesso, conta asserções numericamente (✅ PASS / ❌ FAIL por linha),
+// reporta SKIPPED com motivo. Sai 1 se qualquer arquivo falhar.
+
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, relative } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = join(fileURLToPath(import.meta.url), '..', '..');
+
+// Descobre arquivos de teste via git ls-files (fonte da verdade — lista fixa é como 19 se perderam).
+function discoverTests() {
+  const result = spawnSync('git', ['ls-files'], { cwd: ROOT, encoding: 'utf8' });
+  if (result.status !== 0) throw new Error('git ls-files falhou: ' + result.stderr);
+  return result.stdout
+    .split('\n')
+    .filter((f) => /test-.*\.(mjs|js)$/.test(f) && !f.includes('node_modules'))
+    .sort();
+}
+
+// Argumentos necessários por arquivo (derivados da classificação do Step 2).
+// test-wire.mjs exige um tmpdir como argv[2].
+function argsFor(file, tmpDir) {
+  if (file.endsWith('test-wire.mjs')) return [tmpDir];
+  return [];
+}
+
+function runFile(file, extraArgs) {
+  const absPath = join(ROOT, file);
+  const result = spawnSync(process.execPath, [absPath, ...extraArgs], {
+    cwd: ROOT,
+    encoding: 'utf8',
+    // captura stdout+stderr combinados para preservar a ordem real de saída
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  const output = (result.stdout || '') + (result.stderr || '');
+  return { output, status: result.status ?? 1 };
+}
+
+// Conta asserções linha a linha (nunca assume que toda linha é asserção —
+// há saída intercalada como [provision <id>] ... em test-provision-runner).
+//
+// Dois padrões de saída coexistem no repo:
+//   Padrão A (harness.mjs):   "✅ PASS  <nome>" / "❌ FAIL  <nome>"
+//   Padrão B (scripts legados): "✅ <nome>" / "❌ <nome>"  (sem a palavra PASS/FAIL)
+//
+// Para distinguir o ✅ de asserção do 🎉 de resumo (que também pode conter ✅),
+// contamos apenas linhas que começam com ✅ ou ❌ (após trim), excluindo linhas
+// de resumo finais (🎉 / 💥).
+function countAssertions(output) {
+  let passed = 0;
+  let failed = 0;
+  const skipLines = [];
+  for (const line of output.split('\n')) {
+    const t = line.trim();
+    // Linhas de resumo final — não contar como asserção.
+    if (t.startsWith('🎉') || t.startsWith('💥')) continue;
+    if (t.startsWith('✅')) passed++;
+    else if (t.startsWith('❌')) failed++;
+    // Detecta skip declarado pelo harness (⏭️) ou por testes que imprimem ⏭️ sem prefixo fixo.
+    else if (t.startsWith('⏭️')) skipLines.push(t);
+  }
+  return { passed, failed, skipLines };
+}
+
+// ─── main ────────────────────────────────────────────────────────────────────
+
+const files = discoverTests();
+console.log(`\n⚙️  Equipe Invisível — suíte de testes`);
+console.log(`   ${files.length} arquivo(s) encontrado(s) via git ls-files\n`);
+console.log('─'.repeat(72));
+
+let tmpDir;
+// Cria tmpdir uma vez só para test-wire (reutilizado — o teste sobrescreve o que precisa).
+if (files.some((f) => f.endsWith('test-wire.mjs'))) {
+  tmpDir = mkdtempSync(join(tmpdir(), 'run-tests-wire-'));
+}
+
+let totalPassed = 0;
+let totalFailed = 0;
+let totalSkipped = 0;
+let anyFailure = false;
+const results = [];
+
+for (const file of files) {
+  const extraArgs = argsFor(file, tmpDir);
+  const { output, status } = runFile(file, extraArgs);
+  const { passed, failed, skipLines } = countAssertions(output);
+
+  const isSkippedEntirely =
+    status === 0 && passed === 0 && failed === 0 && skipLines.length > 0;
+
+  let statusLabel;
+  if (failed > 0 || (status !== 0 && !isSkippedEntirely)) {
+    statusLabel = '❌ FAIL';
+    anyFailure = true;
+  } else if (isSkippedEntirely) {
+    statusLabel = '⏭️  SKIP';
+  } else {
+    statusLabel = '✅ PASS';
+  }
+
+  totalPassed += passed;
+  totalFailed += failed;
+  if (skipLines.length > 0) totalSkipped += skipLines.length;
+
+  const countStr = isSkippedEntirely
+    ? ''
+    : ` (${passed}/${passed + failed} asserções)`;
+
+  console.log(`\n${statusLabel}  ${file}${countStr}`);
+
+  if (skipLines.length > 0) {
+    for (const sl of skipLines) {
+      console.log(`        ${sl}`);
+    }
+  }
+
+  // Em falha: mostra a saída completa para diagnóstico.
+  if (failed > 0 || (status !== 0 && !isSkippedEntirely)) {
+    const indent = output.split('\n').map((l) => '    ' + l).join('\n');
+    console.log(indent);
+  }
+
+  results.push({ file, statusLabel, passed, failed, skipLines, isSkippedEntirely });
+}
+
+// Limpa tmpdir do wire.
+if (tmpDir) {
+  try { rmSync(tmpDir, { recursive: true, force: true }); } catch {}
+}
+
+// ─── resumo final ─────────────────────────────────────────────────────────────
+console.log('\n' + '─'.repeat(72));
+console.log(`\n📋 RESUMO — ${files.length} arquivo(s)\n`);
+
+for (const r of results) {
+  const countStr = r.isSkippedEntirely ? '' : ` — ${r.passed}/${r.passed + r.failed} asserções`;
+  console.log(`  ${r.statusLabel}  ${r.file}${countStr}`);
+  if (r.skipLines.length > 0 && !r.isSkippedEntirely) {
+    for (const sl of r.skipLines) console.log(`           ${sl}`);
+  }
+  if (r.isSkippedEntirely) {
+    for (const sl of r.skipLines) console.log(`           ${sl}`);
+  }
+}
+
+const skippedCount = results.filter((r) => r.isSkippedEntirely).length;
+const partialSkips = results.filter((r) => !r.isSkippedEntirely && r.skipLines.length > 0);
+
+console.log(`\n  Asserções executadas : ${totalPassed + totalFailed}`);
+console.log(`  Passaram             : ${totalPassed}`);
+console.log(`  Falharam             : ${totalFailed}`);
+if (skippedCount > 0) {
+  console.log(`  Arquivos skiped      : ${skippedCount} (recurso externo indisponível)`);
+}
+if (partialSkips.length > 0) {
+  console.log(`  Skips parciais       : ${partialSkips.length} arquivo(s) com casos pulados`);
+}
+
+if (anyFailure) {
+  console.log('\n💥 FALHA — um ou mais testes não passaram.\n');
+  process.exit(1);
+} else {
+  console.log('\n🎉 TUDO PASSOU\n');
+  process.exit(0);
+}
