@@ -92,7 +92,7 @@ Content-Type: application/json
   "currentPassword": "<senha atual>"
 }
 ```
-→ `200 OK`. **`currentPassword` é obrigatório** — a variante sem `currentPassword` falha (mas com `401 Unauthorized`, porque nesse teste o cookie já estava obsoleto pela rotação da chamada anterior; não foi isolado se a ausência de `currentPassword` sozinha causaria um erro diferente, ex. `400`). A resposta traz um **`Set-Cookie` novo** que precisa substituir o cookie anterior nas chamadas seguintes.
+→ `200 OK`. **`currentPassword` é obrigatório** — confirmado por um probe isolado (`control-plane/provisioner/probe-currentpassword-me.mjs`, ver `.superpowers/sdd/task-1-report.md` seção "Fix 2") que controlou as duas variáveis que os runs anteriores deste spike não isolavam: cookie sempre recém-rotacionado (nunca reusado de uma chamada antiga) e e-mail-alvo sempre genuinamente diferente do e-mail atual da conta (nunca um no-op). Com esses controles, `PATCH /rest/me` sem `currentPassword` retorna **`400 Bad Request`** com `{"code":400,"message":"Current password is required to change email"}` — reproduzido em 2 execuções independentes contra instâncias n8n 2.33.7 novas. (Nota: os runs anteriores deste spike registraram um `401` para essa variante, mas por causa de um cookie obsoleto, não da ausência do campo — ver investigação acima; o `400` medido pelo probe isolado é a evidência real do comportamento do campo.) A resposta bem-sucedida traz um **`Set-Cookie` novo** que precisa substituir o cookie anterior nas chamadas seguintes.
 
 **Troca de senha** — `PATCH /rest/me/password`
 ```
@@ -112,7 +112,7 @@ Content-Type: application/json
 ```
 → `200 OK` com as credenciais novas; `401` com as antigas.
 
-**API key** — sobrevive à troca inteira. `GET /api/v1/api-keys` a chave criada antes da troca segue funcionando em `GET /api/v1/workflows` com `X-N8N-API-KEY` em todas as etapas testadas.
+**API key** — sobrevive à troca inteira. A chave criada antes da troca segue funcionando em `GET /api/v1/workflows` com `X-N8N-API-KEY` em todas as etapas testadas.
 
 ## Implicação para a assinatura da Task 6
 
@@ -125,7 +125,10 @@ A assinatura proposta no plano, `swapOwnerIdentity(n8nUrl, cookie, { currentPass
 
 Isso é uma nota de design para quem implementar a Task 6 — não um bloqueio à viabilidade.
 
+A assinatura proposta já **envia** `currentPassword` em `PATCH /rest/me` — a variante que este spike comprova retornar `200 OK`. O achado de que `currentPassword` é obrigatório (400 sem ele) não muda nada na implementação da Task 6; ele só corrige uma afirmação deste note que antes não tinha sido testada de forma isolada.
+
 ## Arquivos
 
 - `control-plane/provisioner/spike-owner-swap.mjs` — script do spike, corrigido pós-review (rotação de cookie, rota `GET /rest/login`, veredito explícito). Ver `.superpowers/sdd/task-1-report.md`.
+- `control-plane/provisioner/probe-currentpassword-me.mjs` — probe isolado pós-re-review que resolve se `currentPassword` é obrigatório em `PATCH /rest/me`. Ver `.superpowers/sdd/task-1-report.md` seção "Fix 2".
 - Este arquivo.
