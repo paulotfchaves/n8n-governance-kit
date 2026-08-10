@@ -398,7 +398,7 @@ export default function Home() {
           </div>
           <div className="col">
             <h4>How it works</h4>
-            <p>Purchase on hub.la → provisioning → kit download</p>
+            <p>Paste your Railway token → provisioning → kit download</p>
           </div>
         </div>
         <span className="fbrand">© 2026 Paulo Chaves · n8n-governance-kit</span>
