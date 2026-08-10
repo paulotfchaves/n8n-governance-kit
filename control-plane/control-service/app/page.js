@@ -205,6 +205,7 @@ export default function Home() {
   const [status, setStatus] = useState(null);
   const [guide, setGuide] = useState(false);
   const timer = useRef(null);
+  const inFlight = useRef(false);
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
 
   async function submit() {
@@ -232,13 +233,18 @@ export default function Home() {
   useEffect(() => {
     if (!provId) return undefined;
     const poll = async () => {
+      // A leitura de status é destrutiva para a credencial (sai uma vez só): dois polls sobrepostos
+      // brigariam pelo claim e o perdedor não recebe nada — daí o guard de in-flight e o merge abaixo.
+      if (inFlight.current) return;
+      inFlight.current = true;
       try {
         const r = await fetch('/api/status/' + provId);
         const d = await r.json();
-        setStatus(d);
+        // Nunca deixa uma resposta posterior apagar credencial já recebida (ela não volta).
+        setStatus((prev) => ({ ...d, n8n_owner: d.n8n_owner ?? prev?.n8n_owner }));
         if (d.download_url || d.state === 'ready') { setScreen('done'); clearInterval(timer.current); }
         else if (String(d.state || '').startsWith('error')) { setScreen('error'); clearInterval(timer.current); }
-      } catch { /* mantém o poll */ }
+      } catch { /* mantém o poll */ } finally { inFlight.current = false; }
     };
     poll();
     timer.current = setInterval(poll, 3000);

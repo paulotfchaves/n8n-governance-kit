@@ -49,29 +49,30 @@ export async function handleProvisionStart(pool, input, deps) {
   return { status: 202, body: { provision_id, status: 'requested' } };
 }
 
+// Claim atomico da credencial do owner n8n: UMA unica instrucao le o pre-image e apaga a coluna.
+// `old` (self-join) varre sob o snapshot da instrucao, entao RETURNING devolve os valores de ANTES
+// do UPDATE; o lock de linha do proprio UPDATE + o re-check de `p.n8n_owner_email IS NOT NULL` sob
+// READ COMMITTED (EvalPlanQual) serializa concorrentes: quem chega depois re-avalia a qual contra a
+// versao nova (ja NULL), falha, e recebe 0 linhas. Nada aqui depende de ordem de avaliacao de CTE —
+// o Postgres nao documenta que um `WITH claimed` roda antes de um `WITH wiped`, e se invertesse o
+// vencedor perderia a credencial apagando-a sem nunca devolve-la.
+// HAZARD (at-most-once, nao exactly-once): se a conexao cair depois do commit, a credencial ja foi
+// apagada e o chamador ve um erro — ela esta perdida, sem recuperacao. Tradeoff aceito de proposito:
+// a propriedade que importa aqui e deteccao (duas entregas = alguem mais leu a senha), nao entrega
+// garantida; a recuperacao do leigo e trocar a senha pelo proprio n8n.
+export const CLAIM_OWNER_SQL = `UPDATE provisions p
+   SET n8n_owner_email=NULL, n8n_owner_password=NULL, updated_at=now()
+  FROM provisions old
+ WHERE p.id=$1 AND old.id=p.id AND p.n8n_owner_email IS NOT NULL
+RETURNING old.n8n_owner_email AS email, old.n8n_owner_password AS password`;
+
 // GET /api/status/:id — estado faseado (sem token). Credencial gerada sai UMA vez, num claim atomico.
 export async function handleStatus(pool, provisionId) {
   const r = await pool.query('SELECT id, state, phases, n8n_url, download_token FROM provisions WHERE id=$1', [provisionId]);
   if (!r.rowCount) return { status: 404, body: { error: 'provision_nao_encontrado' } };
   const row = r.rows[0];
 
-  // Claim atomico: so UMA chamada concorrente consegue a credencial. As demais recebem 0 linhas.
-  // Sem isso, duas chamadas simultaneas leem a senha antes de qualquer UPDATE, e a entrega unica
-  // deixa de servir como sinal de que alguem mais leu.
-  const c = await pool.query(
-    `WITH claimed AS (
-       SELECT n8n_owner_email AS email, n8n_owner_password AS password
-         FROM provisions
-        WHERE id=$1 AND n8n_owner_email IS NOT NULL
-        FOR UPDATE
-     ), wiped AS (
-       UPDATE provisions SET n8n_owner_email=NULL, n8n_owner_password=NULL, updated_at=now()
-        WHERE id=$1 AND n8n_owner_email IS NOT NULL
-       RETURNING id
-     )
-     SELECT email, password FROM claimed`,
-    [provisionId],
-  );
+  const c = await pool.query(CLAIM_OWNER_SQL, [provisionId]);
   const owner = c.rowCount ? { email: c.rows[0].email, password: c.rows[0].password } : null;
 
   return {

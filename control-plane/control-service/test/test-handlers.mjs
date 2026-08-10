@@ -42,31 +42,45 @@ t('token Railway nao aparece na resposta', !JSON.stringify(r.body).includes('rwt
 
 // --- handleStatus: claim atomico da credencial (pool falso, distingue por SQL) ---
 {
-  let row = {
-    id: 'p1', state: 'ready', phases: [], n8n_url: 'https://x.up.railway.app',
-    download_token: 'tok', n8n_owner_email: 'a@b.c', n8n_owner_password: 'A9segredo1z',
+  // Estado da credencial fora da linha "publica": o SELECT geral NAO seleciona essas colunas
+  // (handlers.mjs), entao o mock nao pode devolve-las — se devolvesse, uma regressao que servisse a
+  // senha pela query geral passaria todos os asserts.
+  let cred = { email: 'a@b.c', password: 'A9segredo1z' };
+  const publicRow = {
+    id: 'p1', state: 'ready', phases: [], n8n_url: 'https://x.up.railway.app', download_token: 'tok',
+  };
+  const seen = [];
+  // Normaliza espacos e o espacamento de `=` antes de discriminar: a distincao e semantica
+  // (instrucao que apaga as colunas de credencial), nao um fragmento literal de SQL formatado.
+  const isClaim = (sql) => {
+    const s = String(sql).replace(/\s+/g, ' ').replace(/\s*=\s*/g, '=').trim();
+    return /^UPDATE\b/i.test(s) && /n8n_owner_email=NULL/i.test(s) && /n8n_owner_password=NULL/i.test(s);
   };
   const pool = {
     // Distingue as duas queries pelo SQL, nao pela ordem de chamada. O claim so devolve linha
     // enquanto a credencial ainda estiver presente — depois disso simula 0 linhas, como o
-    // `WHERE ... AND n8n_owner_email IS NOT NULL` faria no Postgres real.
+    // `AND p.n8n_owner_email IS NOT NULL` faria no Postgres real.
     query: async (sql) => {
-      if (/UPDATE provisions SET n8n_owner_email=NULL/.test(sql)) {
-        if (row.n8n_owner_email === null) return { rowCount: 0, rows: [] };
-        const claimed = { email: row.n8n_owner_email, password: row.n8n_owner_password };
-        row = { ...row, n8n_owner_email: null, n8n_owner_password: null };
+      seen.push(String(sql));
+      if (isClaim(sql)) {
+        if (!cred) return { rowCount: 0, rows: [] };
+        const claimed = cred;
+        cred = null;
         return { rowCount: 1, rows: [claimed] };
       }
-      return { rowCount: 1, rows: [row] };
+      return { rowCount: 1, rows: [publicRow] };
     },
   };
 
   const first = await handleStatus(pool, 'p1');
   t('1a leitura devolve a senha', first.body.n8n_owner?.password === 'A9segredo1z');
+  t('1a leitura devolve o email do owner', first.body.n8n_owner?.email === 'a@b.c');
+  t('query geral nao menciona as colunas de credencial', !/n8n_owner_(email|password)/i.test(seen[0]));
 
   const second = await handleStatus(pool, 'p1');
   t('2a leitura devolve n8n_owner null', second.body.n8n_owner === null);
-  t('2a leitura ainda devolve o resto', second.body.n8n_url === 'https://x.up.railway.app');
+  t('2a leitura ainda devolve o resto', second.body.n8n_url === 'https://x.up.railway.app'
+    && second.body.state === 'ready' && Array.isArray(second.body.phases) && second.body.download_url === '/api/download/tok');
 }
 
 // --- INTEGRACAO (precisa de Postgres) ---
