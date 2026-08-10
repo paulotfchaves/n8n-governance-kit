@@ -172,9 +172,9 @@ echo ""
 
 # ─── Varredura 2: marcas de cliente e domínio do autor ───────────────────────
 echo "▶  Varredura 2 — marcas de cliente / domínio do autor em arquivos rastreados"
-echo "   Padrões: cliente-a, cliente/cliente, \bdgk\b, cliente-c, the-erp,"
-echo "            agency, <SEU-DOMINIO-SLUG>, <CONTA-CLOUDFLARE>,"
-echo "            g[eê]nio-da-loja, <OPERADOR>, <DOMINIO-DO-OPERADOR>, <seu-servico>"
+echo "   Padrões: kimonosdragao, dragao/dragão, \bdgk\b, esstorini, nibo,"
+echo "            xflow, paulostark, siriuswebcreative,"
+echo "            g[eê]nio-da-loja, siriustrack, cofounder.ia.br, control-service-production-ce70"
 echo ""
 
 SCAN2_TMP=$(mktemp); SCAN2_ERR=$(mktemp); SCAN2_EXIT=0
@@ -182,7 +182,7 @@ git ls-files -z | \
   grep -z -v '\.env\.example$' | \
   grep -z -v 'scripts/secret-gate\.sh$' | \
   xargs -0 -r grep -niE \
-    'cliente-a|cliente|drag[aã]o|\bdgk\b|cliente-c|the-erp|agency|<SEU-DOMINIO-SLUG>|<CONTA-CLOUDFLARE>|g[e\xea]nio[-_. ]?da[-_. ]?loja|<OPERADOR>|cofounder\.ia\.br|<seu-servico>' \
+    'kimonosdragao|dragao|drag[aã]o|\bdgk\b|esstorini|nibo|xflow|paulostark|siriuswebcreative|g[e\xea]nio[-_. ]?da[-_. ]?loja|siriustrack|cofounder\.ia\.br|control-service-production-ce70' \
   2>"$SCAN2_ERR" | \
   grep -v '^Binary' | sort -u > "$SCAN2_TMP" || SCAN2_EXIT=$?
 
@@ -245,7 +245,7 @@ else
   # Marcas no histórico (mesmos padrões da varredura 2)
   SCAN3_BRANDS=$(grep -E '^[+]' "$GITLOG_OUT" | \
     grep -v '^+++' | \
-    grep -iE 'cliente-a|cliente|drag[aã]o|\bdgk\b|cliente-c|the-erp|agency|<SEU-DOMINIO-SLUG>|<CONTA-CLOUDFLARE>' | \
+    grep -iE 'kimonosdragao|dragao|drag[aã]o|\bdgk\b|esstorini|nibo|xflow|paulostark|siriuswebcreative' | \
     head -50 || true)
 
   rm -f "$GITLOG_OUT"
