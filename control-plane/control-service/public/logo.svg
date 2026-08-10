@@ -11,8 +11,8 @@
     <path d="M22 40 L22 80 L46 92 L46 52 Z" fill="none" stroke="#ffffff" stroke-width="2.6" stroke-linejoin="round" opacity="0.55"/>
   </g>
   <g font-family="'Geist Mono',ui-monospace,monospace" letter-spacing="6">
-    <text x="150" y="74" fill="#ffffff" font-size="30" font-weight="600">EQUIPE</text>
-    <text x="150" y="74" fill="#ffffff" font-size="30" font-weight="600" opacity="0.5" dx="148">INVISÍVEL</text>
+    <text x="150" y="74" fill="#ffffff" font-size="30" font-weight="600">GHOST</text>
+    <text x="150" y="74" fill="#ffffff" font-size="30" font-weight="600" opacity="0.5" dx="148">TEAM</text>
     <text x="150" y="104" fill="#54545b" font-size="13" letter-spacing="4">BY PAULO CHAVES</text>
   </g>
 </svg>

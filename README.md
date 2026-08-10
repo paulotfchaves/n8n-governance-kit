@@ -4,6 +4,12 @@
 
 The CI enforces: full test suite (with a real Postgres database, zero skips tolerated) + a secret scanner that checks files, client markers, and git history on every push.
 
+## ▶ Try it live
+
+**[n8n.paulochaves.dev](https://n8n.paulochaves.dev)** — the free 1-click provisioner, running the exact code in this repo. Paste your own Railway account token and it deploys a governed n8n **into your own Railway account** (the token is never stored — there is a regression test asserting it never reaches the database), then hands you the ready-to-use kit.
+
+You need a Railway account (a free or ~$5 plan is enough) to actually provision. To see the whole flow without doing it yourself, watch the demo below.
+
 > **n8n-governance-kit** — a team of agents that operates your n8n instance in the background.
 > It packages a **governed** way to run n8n through AI agents (Claude Code first; Codex later)
 > and provisions the infrastructure for a non-technical user.

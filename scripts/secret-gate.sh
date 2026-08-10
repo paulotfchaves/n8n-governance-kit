@@ -180,7 +180,7 @@ git ls-files -z | \
   grep -z -v '\.env\.example$' | \
   grep -z -v 'scripts/secret-gate\.sh$' | \
   xargs -0 -r grep -niE \
-    'kimonosdragao|dragao|drag[aã]o|\bdgk\b|esstorini|nibo|xflow|paulostark|siriuswebcreative|g[e\xea]nio[-_. ]?da[-_. ]?loja|siriustrack|cofounder\.ia\.br|control-service-production-ce70' \
+    'kimonosdragao|dragao|drag[aã]o|\bdgk\b|esstorini|nibo|xflow|paulo[-_. ]?stark|siriuswebcreative|g[e\xea]nio[-_. ]?da[-_. ]?loja|siriustrack|cofounder\.ia\.br|control-service-production-ce70' \
   2>"$SCAN2_ERR" | \
   grep -v '^Binary' | sort -u > "$SCAN2_TMP" || SCAN2_EXIT=$?
 
@@ -242,7 +242,7 @@ else
   # Brands in the history (same patterns as scan 2)
   SCAN3_BRANDS=$(grep -E '^[+]' "$GITLOG_OUT" | \
     grep -v '^+++' | \
-    grep -iE 'kimonosdragao|dragao|drag[aã]o|\bdgk\b|esstorini|nibo|xflow|paulostark|siriuswebcreative' | \
+    grep -iE 'kimonosdragao|dragao|drag[aã]o|\bdgk\b|esstorini|nibo|xflow|paulo[-_. ]?stark|siriuswebcreative' | \
     head -50 || true)
 
   rm -f "$GITLOG_OUT"

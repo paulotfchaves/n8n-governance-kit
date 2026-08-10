@@ -272,7 +272,7 @@ export default function Home() {
       <header className="nav">
         <div className="brand">
           <Mark />
-          <span className="wordmark">INVISIBLE <span className="inv">TEAM</span></span>
+          <span className="wordmark">GHOST <span className="inv">TEAM</span></span>
         </div>
         <span className="by">BY PAULO CHAVES</span>
       </header>
@@ -281,7 +281,7 @@ export default function Home() {
         <GlassCube />
         <div className="hero-copy">
           <span className="eyebrow rise d1">AUTONOMOUS PROVISIONING</span>
-          <h1 className="rise d2">Your <span className="inv">invisible</span> team,<br />live in minutes.</h1>
+          <h1 className="rise d2">Your <span className="inv">ghost</span> team,<br />live in minutes.</h1>
           <p className="lede rise d3">A dedicated, licensed and hardened n8n — provisioned in your own Railway account and delivered as a ready-to-use kit for Claude Code. You keep full control. The kit does the setup.</p>
           <ul className="facts rise d4">
             <li>Dedicated n8n</li>

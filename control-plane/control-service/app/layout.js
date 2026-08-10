@@ -1,12 +1,12 @@
 import './globals.css';
 
 export const metadata = {
-  title: 'n8n-governance-kit',
-  description: 'Deploy your own governed n8n on your Railway account in one click — free, self-hosted, delivered as a ready-to-use kit for Claude Code.',
+  title: 'Ghost Team',
+  description: 'Your ghost team, live in minutes — a governed n8n provisioned into your own Railway account, delivered as a ready-to-use kit for Claude Code.',
   metadataBase: new URL(process.env.CONTROL_URL || 'http://localhost:3000'),
   openGraph: {
-    title: 'n8n-governance-kit',
-    description: 'Your own governed n8n, live in minutes.',
+    title: 'Ghost Team',
+    description: 'Your ghost team, live in minutes.',
     type: 'website',
   },
 };
