@@ -69,4 +69,24 @@ t('dryRun nao baka kit (sem identity)', dry.identity === undefined);
   const r2 = await runProvision({ projectName: 'p', masterSecret: SECRET }, deps);
   t('control_url é null quando não configurado', r2.identity.control_url === null);
 }
+
+// --- o token Railway não pode alcançar NADA que é persistido ---
+{
+  const TOKEN = 'rw-token-secretissimo-9f8e7d';
+  const persistedRows = [];
+  const builtPayloads = [];
+  const r = await runProvision(
+    { buyer: { provisioning_id: 'B1', email: 'a@b.com', plano: 'default' }, projectName: 'Loja', railwayToken: TOKEN, masterSecret: SECRET, controlUrl: 'https://c.exemplo' },
+    {
+      provision: fakeProvision,
+      buildKitZip: (kitDir, root, jobId, tokens, identity) => { builtPayloads.push({ tokens, identity }); return { zipPath: '/tmp/z.zip', sizeBytes: 1 }; },
+      persistProvision: async (id, row) => { persistedRows.push(row); },
+    },
+  );
+  const hay = (o) => JSON.stringify(o).includes(TOKEN);
+  t('token não vai para persistProvision', !persistedRows.some(hay));
+  t('token não vai para o kit (tokens nem identity)', !builtPayloads.some(hay));
+  t('token não vai no retorno de runProvision', !hay(r));
+}
+
 done();
