@@ -6,6 +6,7 @@ import { recordRequest } from './provision-requests.mjs';
 import { verifyUpdateToken, newProvisioningId } from './identity.mjs';
 import { checkProvisionLimit } from './limits.mjs';
 import { isFreeMode } from './free-mode.mjs';
+import { ensureRetentionTimer } from './purge.mjs';
 
 // O e-mail escolhido no modo grátis vira o login do n8n, e quem valida de verdade é o n8n com
 // `z.string().email()`. Este regex é **o mesmo** do zod 3.25.67 embarcado no n8n 2.33.7 (extraído de
@@ -33,21 +34,23 @@ export async function handleHublaWebhook(pool, { token, idempotencyKey, body, ex
   return { status: 200, body: { ok: true, action: parsed.action, email: buyer?.email ?? null, status: buyer?.status ?? null } };
 }
 
-// POST /api/solicitar — registra a solicitacao (IP) + gate. No modo grátis autoriza sem comprador.
-export async function handleSolicitar(pool, { request_ip, email, project_name, user_agent }, deps = {}) {
+// POST /api/solicitar — registra a solicitacao + gate. No modo grátis autoriza sem comprador.
+// request_ip não é mais encanado para o record (recordRequest grava NULL de qualquer forma).
+export async function handleSolicitar(pool, { email, project_name, user_agent }, deps = {}) {
   const { getBuyer = getBuyerByEmail, record = recordRequest } = deps;
   if (!isEmail(email)) return { status: 400, body: { authorized: false, reason: 'email_invalido' } };
+  ensureRetentionTimer(pool); // sem boot próprio (Next.js): a retenção arma no 1º handler, no-op depois.
 
   if (isFreeMode()) {
     // sem comprador: a tentativa continua registrada, e o id é efêmero (não há linha em buyers).
-    await record(pool, { request_ip, email, project_name, user_agent, gate_result: 'free_mode' });
+    await record(pool, { email, project_name, user_agent, gate_result: 'free_mode' });
     return { status: 200, body: { authorized: true, provisioning_id: newProvisioningId() } };
   }
 
   const buyer = await getBuyer(pool, email);
   const authorized = !!buyer && buyer.status === 'whitelisted';
   const gate_result = authorized ? 'authorized' : (buyer ? `nao_elegivel_${buyer.status}` : 'nao_assinante');
-  await record(pool, { request_ip, email, project_name, user_agent, gate_result });
+  await record(pool, { email, project_name, user_agent, gate_result });
   return authorized
     ? { status: 200, body: { authorized: true, provisioning_id: buyer.provisioning_id } }
     : { status: 403, body: { authorized: false, reason: gate_result } };
@@ -62,6 +65,7 @@ export async function handleProvisionStart(pool, input, deps) {
   if (!name) return { status: 400, body: { error: 'faltam_campos', need: ['name', 'railway_token'] } };
   if (!dry_run && !railway_token) return { status: 400, body: { error: 'faltam_campos', need: ['railway_token'] } };
   if (!isEmail(email)) return { status: 400, body: { error: 'email_invalido' } };
+  ensureRetentionTimer(pool); // sem boot próprio (Next.js): a retenção arma no 1º handler, no-op depois.
 
   let buyer = null;
   if (isFreeMode()) {

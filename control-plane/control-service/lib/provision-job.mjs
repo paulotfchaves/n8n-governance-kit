@@ -6,6 +6,8 @@ import { runProvision } from './provision-runner.mjs';
 import { provision as realProvision } from '../../provisioner/railway-provision.mjs';
 import { buildKitZip } from '../../onboarding/kit-builder.mjs';
 import { registerDownload } from './downloads.mjs';
+import { purgeProvisionPii } from './purge.mjs';
+import { isFreeMode } from './free-mode.mjs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 
@@ -42,6 +44,10 @@ export function startProvisionJob(pool, { buyer, projectName, railwayToken, work
       [provisionId, result.n8n_url ?? null, result.identity?.kit_version ?? null, token,
         result.n8n_owner?.email ?? null, result.n8n_owner?.password ?? null],
     );
+    // Swap completo (password NULL): o e-mail escolhido virou o login do n8n e não tem mais função —
+    // purga imediata no modo grátis. purgeProvisionPii só limpa quando a senha é NULL (a show-once
+    // sobrevive até a retenção por idade).
+    if (isFreeMode()) await purgeProvisionPii(pool, provisionId);
   }).catch(() => { /* erro de fase ja foi marcado pelo runProvision via persistProvision */ });
 
   return provisionId;
